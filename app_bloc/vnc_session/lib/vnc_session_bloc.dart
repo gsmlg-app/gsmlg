@@ -9,12 +9,19 @@ export 'package:app_vnc/app_vnc.dart'
         VncCursorData,
         VncDesktopInfo,
         VncException,
+        VncFrameConsumptionOutcome,
         VncFrameData,
+        VncFrameRateTarget,
+        VncFrameToken,
+        VncPipelineDiagnostics,
         VncProtocolException,
         VncScreenInfo,
         VncSessionClient,
         VncSshTunnelConfig,
         VncSshTunnelException,
-        VncUnsupportedSecurityTypeException;
+        VncUiFrameMetric,
+        VncUiMetrics,
+        VncUnsupportedSecurityTypeException,
+        VncWorkerMetrics;
 
 export 'src/bloc.dart';

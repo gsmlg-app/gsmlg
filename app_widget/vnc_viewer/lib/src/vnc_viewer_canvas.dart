@@ -16,6 +16,49 @@ enum VncScaleMode { fit, actualSize }
 /// How touch gestures are translated into remote pointer events.
 enum VncTouchMode { direct, trackpad }
 
+/// Async raw-RGBA pixel buffer to [ui.Image] converter used by [VncViewerCanvas].
+typedef VncFrameImageDecoder = Future<ui.Image> Function(VncFrameData frame);
+
+/// Primary canvas consumer visibility and attachment state reported to the
+/// VNC session controller/worker.
+@immutable
+class VncFrameConsumerState {
+  const VncFrameConsumerState({
+    required this.consumerId,
+    required this.active,
+    this.needsInitialFrame = false,
+  });
+
+  final int consumerId;
+  final bool active;
+  final bool needsInitialFrame;
+}
+
+/// Converts a raw RGBA8888 [VncFrameData] into a [ui.Image], deterministically
+/// disposing the intermediate [ui.ImmutableBuffer], [ui.ImageDescriptor], and
+/// [ui.Codec] on both success and failure.
+Future<ui.Image> decodeVncFrameImage(VncFrameData frame) async {
+  ui.ImmutableBuffer? buffer;
+  ui.ImageDescriptor? descriptor;
+  ui.Codec? codec;
+  try {
+    buffer = await ui.ImmutableBuffer.fromUint8List(frame.rgbaPixels);
+    descriptor = ui.ImageDescriptor.raw(
+      buffer,
+      width: frame.width,
+      height: frame.height,
+      pixelFormat: ui.PixelFormat.rgba8888,
+    );
+    codec = await descriptor.instantiateCodec();
+    final frameInfo = await codec.getNextFrame();
+    return frameInfo.image;
+  } finally {
+    codec?.dispose();
+    descriptor?.dispose();
+    buffer?.dispose();
+  }
+}
+
 /// Pure coordinate transformation helpers for mapping viewport coordinates
 /// onto the remote VNC framebuffer.
 abstract final class VncCoordinateMapper {
@@ -165,6 +208,8 @@ class VncViewerCanvas extends StatefulWidget {
     this.initialFrame,
     required this.framebufferWidth,
     required this.framebufferHeight,
+    this.sessionGeneration = 0,
+    this.surfaceEpoch = 0,
     this.activeRegion,
     this.cursor,
     this.scaleMode = VncScaleMode.fit,
@@ -173,12 +218,20 @@ class VncViewerCanvas extends StatefulWidget {
     this.focusNode,
     this.onPointerEvent,
     this.onKeyEvent,
+    this.onConsumerStateChanged,
+    this.onFrameReceived,
+    this.onFrameConsumed,
+    this.onUiFrameMetric,
+    this.onPaintCommitted,
+    this.imageDecoder,
   });
 
   final Stream<VncFrameData> frames;
   final VncFrameData? initialFrame;
   final int framebufferWidth;
   final int framebufferHeight;
+  final int sessionGeneration;
+  final int surfaceEpoch;
   final VncScreenInfo? activeRegion;
   final VncCursorData? cursor;
   final VncScaleMode scaleMode;
@@ -187,29 +240,61 @@ class VncViewerCanvas extends StatefulWidget {
   final FocusNode? focusNode;
   final void Function(int x, int y, int buttonMask)? onPointerEvent;
   final void Function(int keysym, bool down)? onKeyEvent;
+  final void Function(VncFrameConsumerState state)? onConsumerStateChanged;
+  final void Function(VncFrameToken token)? onFrameReceived;
+  final void Function(VncFrameToken token, VncFrameConsumptionOutcome outcome)?
+  onFrameConsumed;
+  final void Function(VncUiFrameMetric metric)? onUiFrameMetric;
+  final void Function(bool isNewRemoteImage)? onPaintCommitted;
+  final VncFrameImageDecoder? imageDecoder;
 
   @override
   State<VncViewerCanvas> createState() => _VncViewerCanvasState();
 }
 
-class _VncViewerCanvasState extends State<VncViewerCanvas> {
-  static const double _trackpadTapSlop = 8.0;
+typedef _FrameIdentityKey = (
+  int sessionGeneration,
+  int surfaceEpoch,
+  int frameId,
+);
 
+class _VncViewerCanvasState extends State<VncViewerCanvas>
+    with WidgetsBindingObserver {
+  static const double _trackpadTapSlop = 8.0;
+  static int _nextConsumerId = 0;
+
+  late final int _consumerId = ++_nextConsumerId;
   late final TransformationController _transformationController;
   FocusNode? _ownedFocusNode;
   StreamSubscription<VncFrameData>? _frameSub;
 
   ui.Image? _image;
-  int _frameStreamGeneration = 0;
-  int _latestDecodedFrameId = -1;
-  bool _isDecodingFrame = false;
-  VncFrameData? _pendingFrame;
+  ui.Image? _lastPaintedImage;
+  int _imageSessionGeneration = 0;
+  int _imageSurfaceEpoch = 0;
+
+  int _latestAcceptedSurfaceEpoch = -1;
+  int _latestAcceptedFrameId = -1;
+  _FrameIdentityKey? _lastAcceptedKey;
+
+  int _activeConversions = 0;
+  _FrameIdentityKey? _inFlightKey;
+  bool _inFlightRequiresAck = false;
+  VncFrameToken? _inFlightAckToken;
+
+  ({VncFrameData frame, bool requiresAck})? _pendingEntry;
   Size? _lastViewportSize;
 
   ui.Image? _cursorImage;
   int _cursorGeneration = 0;
 
   bool _disposed = false;
+  bool _widgetActive = true;
+  bool _routeVisible = true;
+  AppLifecycleState _appLifecycleState = AppLifecycleState.resumed;
+  bool? _lastReportedActive;
+  bool _needsInitialFrameOnResume = false;
+  bool _sawAheadOfEpochFrame = false;
 
   Rect _contentRect = Rect.zero;
   Matrix4? _scrollGuardMatrix;
@@ -224,6 +309,17 @@ class _VncViewerCanvasState extends State<VncViewerCanvas> {
   bool _trackpadMoved = false;
 
   final Map<LogicalKeyboardKey, int> _pressedKeysyms = {};
+
+  VncFrameImageDecoder get _effectiveImageDecoder =>
+      widget.imageDecoder ?? decodeVncFrameImage;
+
+  bool get _isAppVisible =>
+      _appLifecycleState != AppLifecycleState.hidden &&
+      _appLifecycleState != AppLifecycleState.paused &&
+      _appLifecycleState != AppLifecycleState.detached;
+
+  bool get _isConsumerActive =>
+      !_disposed && _widgetActive && _routeVisible && _isAppVisible;
 
   Rect get _sourceRect => VncCoordinateMapper.resolveSourceRect(
     framebufferWidth: widget.framebufferWidth,
@@ -248,32 +344,179 @@ class _VncViewerCanvasState extends State<VncViewerCanvas> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _appLifecycleState =
+        WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
     _transformationController = TransformationController();
     _subscribeFrames();
-    if (widget.initialFrame != null) {
-      _decodeFrame(widget.initialFrame!);
-    }
     if (widget.cursor != null) {
       _decodeCursor(widget.cursor, notify: false);
     }
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _routeVisible =
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        TickerMode.valuesOf(context).enabled;
+    _syncConsumerState();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _widgetActive = true;
+    _syncConsumerState();
+  }
+
+  @override
+  void deactivate() {
+    _widgetActive = false;
+    _syncConsumerState();
+    super.deactivate();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appLifecycleState = state;
+    _syncConsumerState();
+  }
+
+  void _syncConsumerState({bool forceNotify = false}) {
+    final active = _isConsumerActive;
+    if (!forceNotify && _lastReportedActive == active) {
+      return;
+    }
+    _lastReportedActive = active;
+
+    if (!active) {
+      _dropPendingEntry();
+      widget.onConsumerStateChanged?.call(
+        VncFrameConsumerState(
+          consumerId: _consumerId,
+          active: false,
+          needsInitialFrame: false,
+        ),
+      );
+      return;
+    }
+
+    final needsInitial =
+        _needsInitialFrameOnResume ||
+        _image == null ||
+        (widget.sessionGeneration != 0 &&
+            _imageSessionGeneration != widget.sessionGeneration) ||
+        (widget.surfaceEpoch != 0 && _imageSurfaceEpoch != widget.surfaceEpoch);
+    _needsInitialFrameOnResume = false;
+
+    widget.onConsumerStateChanged?.call(
+      VncFrameConsumerState(
+        consumerId: _consumerId,
+        active: true,
+        needsInitialFrame: needsInitial,
+      ),
+    );
+    if (needsInitial && widget.initialFrame != null) {
+      _submitFrame(widget.initialFrame!, requiresAck: false);
+    }
+  }
+
+  void _disposeCurrentImage() {
+    final previous = _image;
+    _image = null;
+    _lastPaintedImage = null;
+    _imageSessionGeneration = 0;
+    _imageSurfaceEpoch = 0;
+    previous?.dispose();
+  }
+
+  void _dropPendingEntry() {
+    final pending = _pendingEntry;
+    if (pending == null) {
+      return;
+    }
+    _pendingEntry = null;
+    _finalizeImmediate(
+      pending.frame,
+      requiresAck: pending.requiresAck,
+      outcome: VncFrameConsumptionOutcome.discarded,
+    );
+  }
+
+  @override
   void didUpdateWidget(covariant VncViewerCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (widget.frames != oldWidget.frames) {
+    final streamChanged = widget.frames != oldWidget.frames;
+    final sessionChanged =
+        streamChanged ||
+        widget.sessionGeneration != oldWidget.sessionGeneration;
+    final surfaceEpochChanged = widget.surfaceEpoch != oldWidget.surfaceEpoch;
+    final dimensionsChanged =
+        widget.framebufferWidth != oldWidget.framebufferWidth ||
+        widget.framebufferHeight != oldWidget.framebufferHeight;
+    final surfaceChanged = surfaceEpochChanged || dimensionsChanged;
+
+    if (streamChanged) {
       _frameSub?.cancel();
-      _frameStreamGeneration++;
-      _latestDecodedFrameId = -1;
-      _isDecodingFrame = false;
-      _pendingFrame = null;
       _subscribeFrames();
     }
 
-    if (widget.initialFrame != oldWidget.initialFrame &&
-        widget.initialFrame != null) {
-      _decodeFrame(widget.initialFrame!);
+    if (sessionChanged) {
+      _latestAcceptedSurfaceEpoch = -1;
+      _latestAcceptedFrameId = -1;
+      _lastAcceptedKey = null;
+      _sawAheadOfEpochFrame = false;
+      _dropPendingEntry();
+      _disposeCurrentImage();
+      _scrollGuardMatrix = null;
+      _transformationController.value = Matrix4.identity();
+      if (_isConsumerActive) {
+        _syncConsumerState(forceNotify: true);
+      }
+    } else if (surfaceChanged) {
+      _latestAcceptedFrameId = -1;
+      _lastAcceptedKey = null;
+      _scrollGuardMatrix = null;
+      _transformationController.value = Matrix4.identity();
+
+      final shouldClearImage =
+          surfaceEpochChanged ||
+          (_image != null &&
+              (_image!.width != widget.framebufferWidth ||
+                  _image!.height != widget.framebufferHeight));
+      if (shouldClearImage) {
+        _disposeCurrentImage();
+      }
+      if (_pendingEntry != null &&
+          !_matchesCurrentSurface(_pendingEntry!.frame)) {
+        _dropPendingEntry();
+      }
+      if (_sawAheadOfEpochFrame) {
+        _sawAheadOfEpochFrame = false;
+        if (_isConsumerActive && _image == null) {
+          if (widget.initialFrame != null &&
+              _matchesCurrentSurface(widget.initialFrame!)) {
+            _submitFrame(widget.initialFrame!, requiresAck: false);
+          } else {
+            _needsInitialFrameOnResume = true;
+            _syncConsumerState(forceNotify: true);
+          }
+        }
+      }
+    }
+
+    if (widget.onConsumerStateChanged != oldWidget.onConsumerStateChanged &&
+        _isConsumerActive) {
+      _syncConsumerState(forceNotify: true);
+    }
+
+    if (widget.initialFrame != null &&
+        (widget.initialFrame != oldWidget.initialFrame ||
+            sessionChanged ||
+            surfaceChanged)) {
+      _submitFrame(widget.initialFrame!, requiresAck: false);
     }
 
     if (widget.scaleMode != oldWidget.scaleMode) {
@@ -282,26 +525,9 @@ class _VncViewerCanvasState extends State<VncViewerCanvas> {
     }
 
     final srcRect = _sourceRect;
-    final dimensionsChanged =
-        widget.framebufferWidth != oldWidget.framebufferWidth ||
-        widget.framebufferHeight != oldWidget.framebufferHeight;
-    if (widget.activeRegion != oldWidget.activeRegion || dimensionsChanged) {
+    if (widget.activeRegion != oldWidget.activeRegion || surfaceChanged) {
       _scrollGuardMatrix = null;
       _transformationController.value = Matrix4.identity();
-      if (dimensionsChanged) {
-        if (_image != null &&
-            (_image!.width != widget.framebufferWidth ||
-                _image!.height != widget.framebufferHeight)) {
-          final previous = _image;
-          _image = null;
-          previous?.dispose();
-        }
-        if (_pendingFrame != null &&
-            (_pendingFrame!.width != widget.framebufferWidth ||
-                _pendingFrame!.height != widget.framebufferHeight)) {
-          _pendingFrame = null;
-        }
-      }
       if (_virtualCursor != null && !srcRect.isEmpty) {
         _virtualCursor = _clampToSourceRect(srcRect.center, srcRect);
       }
@@ -337,11 +563,14 @@ class _VncViewerCanvasState extends State<VncViewerCanvas> {
   @override
   void dispose() {
     _disposed = true;
+    _widgetActive = false;
+    WidgetsBinding.instance.removeObserver(this);
     _releasePressedKeys();
     _frameSub?.cancel();
     _frameSub = null;
-    _image?.dispose();
-    _image = null;
+    _dropPendingEntry();
+    _syncConsumerState();
+    _disposeCurrentImage();
     _cursorImage?.dispose();
     _cursorImage = null;
     _transformationController.dispose();
@@ -352,70 +581,276 @@ class _VncViewerCanvasState extends State<VncViewerCanvas> {
 
   void _subscribeFrames() {
     _frameSub = widget.frames.listen(
-      _decodeFrame,
+      (frame) => _submitFrame(frame, requiresAck: true),
       onError: (Object _, StackTrace _) {},
     );
   }
 
-  void _decodeFrame(VncFrameData frame) {
-    if (_disposed) return;
-    if (frame.width <= 0 || frame.height <= 0) return;
-    if (frame.rgbaPixels.length < frame.width * frame.height * 4) return;
+  bool _matchesCurrentSurface(VncFrameData frame) {
+    if (widget.sessionGeneration != 0 &&
+        frame.sessionGeneration != 0 &&
+        frame.sessionGeneration != widget.sessionGeneration) {
+      return false;
+    }
+    if (widget.surfaceEpoch != 0 &&
+        frame.surfaceEpoch != 0 &&
+        frame.surfaceEpoch != widget.surfaceEpoch) {
+      return false;
+    }
     if (widget.framebufferWidth > 0 &&
         widget.framebufferHeight > 0 &&
         (frame.width != widget.framebufferWidth ||
             frame.height != widget.framebufferHeight)) {
+      return false;
+    }
+    return true;
+  }
+
+  void _finalizeImmediate(
+    VncFrameData frame, {
+    required bool requiresAck,
+    required VncFrameConsumptionOutcome outcome,
+  }) {
+    widget.onUiFrameMetric?.call(
+      VncUiFrameMetric(
+        outcome: outcome,
+        decodeDurationUs: 0,
+        activeConversions: _activeConversions,
+        hasPendingFrame: _pendingEntry != null,
+      ),
+    );
+    if (requiresAck) {
+      widget.onFrameConsumed?.call(frame.token, outcome);
+    }
+  }
+
+  void _submitFrame(VncFrameData frame, {required bool requiresAck}) {
+    if (requiresAck) {
+      widget.onFrameReceived?.call(frame.token);
+    }
+    if (_disposed || !_isConsumerActive) {
+      if (!_disposed && !_isConsumerActive) {
+        _needsInitialFrameOnResume = true;
+      }
+      _finalizeImmediate(
+        frame,
+        requiresAck: requiresAck,
+        outcome: VncFrameConsumptionOutcome.discarded,
+      );
       return;
     }
-    if (frame.frameId < _latestDecodedFrameId) return;
+    if (frame.width <= 0 ||
+        frame.height <= 0 ||
+        frame.rgbaPixels.length < frame.width * frame.height * 4) {
+      _finalizeImmediate(
+        frame,
+        requiresAck: requiresAck,
+        outcome: VncFrameConsumptionOutcome.failed,
+      );
+      return;
+    }
+    if (widget.surfaceEpoch != 0 &&
+        frame.surfaceEpoch != 0 &&
+        frame.surfaceEpoch > widget.surfaceEpoch) {
+      _sawAheadOfEpochFrame = true;
+      _finalizeImmediate(
+        frame,
+        requiresAck: requiresAck,
+        outcome: VncFrameConsumptionOutcome.discarded,
+      );
+      return;
+    }
+    if (!_matchesCurrentSurface(frame)) {
+      _finalizeImmediate(
+        frame,
+        requiresAck: requiresAck,
+        outcome: VncFrameConsumptionOutcome.discarded,
+      );
+      return;
+    }
 
-    if (_isDecodingFrame) {
-      final pending = _pendingFrame;
-      if (pending == null || frame.frameId >= pending.frameId) {
-        _pendingFrame = frame;
+    final key = (frame.sessionGeneration, frame.surfaceEpoch, frame.frameId);
+    if (key == _lastAcceptedKey) {
+      if (requiresAck) {
+        _finalizeImmediate(
+          frame,
+          requiresAck: true,
+          outcome: VncFrameConsumptionOutcome.discarded,
+        );
+      }
+      return;
+    }
+    if (key == _inFlightKey) {
+      if (requiresAck) {
+        if (!_inFlightRequiresAck) {
+          _inFlightRequiresAck = true;
+          _inFlightAckToken = frame.token;
+        } else {
+          _finalizeImmediate(
+            frame,
+            requiresAck: true,
+            outcome: VncFrameConsumptionOutcome.discarded,
+          );
+        }
+      }
+      return;
+    }
+    if (frame.surfaceEpoch == _latestAcceptedSurfaceEpoch &&
+        frame.frameId < _latestAcceptedFrameId) {
+      _finalizeImmediate(
+        frame,
+        requiresAck: requiresAck,
+        outcome: VncFrameConsumptionOutcome.discarded,
+      );
+      return;
+    }
+
+    if (_activeConversions > 0) {
+      final pending = _pendingEntry;
+      if (pending == null) {
+        _pendingEntry = (frame: frame, requiresAck: requiresAck);
+        return;
+      }
+      final pendingKey = (
+        pending.frame.sessionGeneration,
+        pending.frame.surfaceEpoch,
+        pending.frame.frameId,
+      );
+      if (key == pendingKey) {
+        if (requiresAck && !pending.requiresAck) {
+          _pendingEntry = (frame: frame, requiresAck: true);
+        } else if (requiresAck) {
+          _finalizeImmediate(
+            frame,
+            requiresAck: true,
+            outcome: VncFrameConsumptionOutcome.discarded,
+          );
+        }
+        return;
+      }
+      final isNewerThanPending =
+          frame.surfaceEpoch > pending.frame.surfaceEpoch ||
+          (frame.surfaceEpoch == pending.frame.surfaceEpoch &&
+              frame.frameId >= pending.frame.frameId);
+      if (isNewerThanPending) {
+        _pendingEntry = (frame: frame, requiresAck: requiresAck);
+        _finalizeImmediate(
+          pending.frame,
+          requiresAck: pending.requiresAck,
+          outcome: VncFrameConsumptionOutcome.discarded,
+        );
+      } else {
+        _finalizeImmediate(
+          frame,
+          requiresAck: requiresAck,
+          outcome: VncFrameConsumptionOutcome.discarded,
+        );
       }
       return;
     }
 
-    _isDecodingFrame = true;
-    final generation = _frameStreamGeneration;
-    final frameId = frame.frameId;
-    ui.decodeImageFromPixels(
-      frame.rgbaPixels,
-      frame.width,
-      frame.height,
-      ui.PixelFormat.rgba8888,
-      (ui.Image image) {
-        if (generation == _frameStreamGeneration) {
-          _isDecodingFrame = false;
+    unawaited(_convertFrame(frame, key: key, requiresAck: requiresAck));
+  }
+
+  Future<void> _convertFrame(
+    VncFrameData frame, {
+    required _FrameIdentityKey key,
+    required bool requiresAck,
+  }) async {
+    _activeConversions++;
+    _inFlightKey = key;
+    _inFlightRequiresAck = requiresAck;
+    _inFlightAckToken = requiresAck ? frame.token : null;
+
+    ui.Image? decoded;
+    var outcome = VncFrameConsumptionOutcome.discarded;
+    final sw = Stopwatch()..start();
+    try {
+      decoded = await _effectiveImageDecoder(frame);
+      sw.stop();
+      final isFreshOrder =
+          frame.surfaceEpoch > _latestAcceptedSurfaceEpoch ||
+          (frame.surfaceEpoch == _latestAcceptedSurfaceEpoch &&
+              frame.frameId >= _latestAcceptedFrameId);
+      final canAdopt =
+          !_disposed &&
+          mounted &&
+          _isConsumerActive &&
+          _matchesCurrentSurface(frame) &&
+          isFreshOrder;
+      if (!canAdopt) {
+        decoded.dispose();
+        decoded = null;
+        outcome = VncFrameConsumptionOutcome.discarded;
+      } else {
+        _latestAcceptedSurfaceEpoch = frame.surfaceEpoch;
+        _latestAcceptedFrameId = frame.frameId;
+        _lastAcceptedKey = key;
+        final previous = _image;
+        _image = decoded;
+        _imageSessionGeneration = frame.sessionGeneration;
+        _imageSurfaceEpoch = frame.surfaceEpoch;
+        decoded = null;
+        if (identical(_lastPaintedImage, previous)) {
+          _lastPaintedImage = null;
         }
-        final dimensionsMismatch =
-            widget.framebufferWidth > 0 &&
-            widget.framebufferHeight > 0 &&
-            (image.width != widget.framebufferWidth ||
-                image.height != widget.framebufferHeight);
-        if (_disposed ||
-            !mounted ||
-            generation != _frameStreamGeneration ||
-            frameId < _latestDecodedFrameId ||
-            dimensionsMismatch) {
-          image.dispose();
-        } else {
-          _latestDecodedFrameId = frameId;
-          final previous = _image;
-          _image = image;
-          previous?.dispose();
-          setState(() {});
+        previous?.dispose();
+        outcome = VncFrameConsumptionOutcome.accepted;
+        setState(() {});
+      }
+    } catch (_) {
+      sw.stop();
+      decoded?.dispose();
+      decoded = null;
+      outcome = VncFrameConsumptionOutcome.failed;
+    } finally {
+      _activeConversions--;
+      final ackNeeded = _inFlightKey == key
+          ? _inFlightRequiresAck
+          : requiresAck;
+      final ackToken =
+          (_inFlightKey == key ? _inFlightAckToken : null) ?? frame.token;
+      if (_inFlightKey == key) {
+        _inFlightKey = null;
+        _inFlightRequiresAck = false;
+        _inFlightAckToken = null;
+      }
+      if (outcome != VncFrameConsumptionOutcome.accepted &&
+          !_isConsumerActive &&
+          !_disposed) {
+        _needsInitialFrameOnResume = true;
+      }
+      widget.onUiFrameMetric?.call(
+        VncUiFrameMetric(
+          outcome: outcome,
+          decodeDurationUs: sw.elapsedMicroseconds,
+          activeConversions: _activeConversions,
+          hasPendingFrame: _pendingEntry != null,
+        ),
+      );
+      if (ackNeeded) {
+        widget.onFrameConsumed?.call(ackToken, outcome);
+      }
+      if (!_disposed &&
+          mounted &&
+          _isConsumerActive &&
+          _activeConversions == 0) {
+        final next = _pendingEntry;
+        if (next != null) {
+          _pendingEntry = null;
+          _submitFrame(next.frame, requiresAck: next.requiresAck);
         }
-        if (!_disposed && mounted && generation == _frameStreamGeneration) {
-          final next = _pendingFrame;
-          if (next != null) {
-            _pendingFrame = null;
-            _decodeFrame(next);
-          }
-        }
-      },
-    );
+      }
+    }
+  }
+
+  void _handlePaintImage(ui.Image? paintedImage) {
+    final isNewRemoteImage =
+        paintedImage != null && !identical(paintedImage, _lastPaintedImage);
+    if (isNewRemoteImage) {
+      _lastPaintedImage = paintedImage;
+    }
+    widget.onPaintCommitted?.call(isNewRemoteImage);
   }
 
   void _decodeCursor(VncCursorData? cursor, {bool notify = true}) {
@@ -897,6 +1332,9 @@ class _VncViewerCanvasState extends State<VncViewerCanvas> {
                             backgroundColor: colorScheme.surfaceContainerLowest,
                             cursorFillColor: colorScheme.primary,
                             cursorStrokeColor: colorScheme.onPrimary,
+                            onPaintImage: widget.onPaintCommitted != null
+                                ? _handlePaintImage
+                                : null,
                           ),
                         ),
                       ),
@@ -951,6 +1389,7 @@ class _VncCanvasPainter extends CustomPainter {
     required this.backgroundColor,
     required this.cursorFillColor,
     required this.cursorStrokeColor,
+    this.onPaintImage,
   });
 
   final ui.Image? image;
@@ -963,11 +1402,13 @@ class _VncCanvasPainter extends CustomPainter {
   final Color backgroundColor;
   final Color cursorFillColor;
   final Color cursorStrokeColor;
+  final void Function(ui.Image? image)? onPaintImage;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = backgroundColor);
 
+    ui.Image? drawnImage;
     if (image != null && !contentRect.isEmpty && !sourceRect.isEmpty) {
       final imgW = image!.width.toDouble();
       final imgH = image!.height.toDouble();
@@ -988,8 +1429,10 @@ class _VncCanvasPainter extends CustomPainter {
           contentRect,
           Paint()..filterQuality = FilterQuality.medium,
         );
+        drawnImage = image;
       }
     }
+    onPaintImage?.call(drawnImage);
 
     if (!sourceRect.isEmpty && !contentRect.isEmpty && cursorPosition != null) {
       final cx = cursorPosition!.dx;

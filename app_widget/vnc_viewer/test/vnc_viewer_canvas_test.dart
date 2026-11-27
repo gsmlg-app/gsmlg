@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:app_vnc/app_vnc.dart';
 import 'package:flutter/gestures.dart';
@@ -14,8 +15,11 @@ VncFrameData _makeSolidFrame(
   int height,
   int r,
   int g,
-  int b,
-) {
+  int b, {
+  int sessionGeneration = 0,
+  int surfaceEpoch = 0,
+  int consumerId = 0,
+}) {
   final pixels = Uint8List(width * height * 4);
   for (var i = 0; i < pixels.length; i += 4) {
     pixels[i] = r;
@@ -28,7 +32,23 @@ VncFrameData _makeSolidFrame(
     width: width,
     height: height,
     rgbaPixels: pixels,
+    sessionGeneration: sessionGeneration,
+    surfaceEpoch: surfaceEpoch,
+    consumerId: consumerId,
   );
+}
+
+Future<ui.Image> _createTestImage(int width, int height) {
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  canvas.drawRect(
+    ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    ui.Paint()..color = const ui.Color(0xFF112233),
+  );
+  final picture = recorder.endRecording();
+  final future = picture.toImage(width, height);
+  picture.dispose();
+  return future;
 }
 
 void main() {
@@ -794,6 +814,388 @@ void main() {
         expect(pointerEvents[1].$3, 0);
 
         await controller.close();
+      },
+    );
+
+    testWidgets(
+      'holds ACK until image conversion finishes, recovers from conversion errors and invalid frames, and bounds pending/active conversions',
+      (tester) async {
+        final controller = StreamController<VncFrameData>.broadcast();
+        addTearDown(controller.close);
+
+        final decodeQueue =
+            <({VncFrameData frame, Completer<ui.Image> completer})>[];
+        final consumed =
+            <({VncFrameToken token, VncFrameConsumptionOutcome outcome})>[];
+        final paintNewImageFlags = <bool>[];
+        final metrics = <VncUiFrameMetric>[];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 200,
+                height: 200,
+                child: VncViewerCanvas(
+                  frames: controller.stream,
+                  framebufferWidth: 4,
+                  framebufferHeight: 4,
+                  sessionGeneration: 1,
+                  surfaceEpoch: 1,
+                  imageDecoder: (frame) {
+                    final c = Completer<ui.Image>();
+                    decodeQueue.add((frame: frame, completer: c));
+                    return c.future;
+                  },
+                  onFrameConsumed: (token, outcome) =>
+                      consumed.add((token: token, outcome: outcome)),
+                  onUiFrameMetric: metrics.add,
+                  onPaintCommitted: paintNewImageFlags.add,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final f1 = _makeSolidFrame(
+          1,
+          4,
+          4,
+          10,
+          20,
+          30,
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: 1,
+        );
+        final f2 = _makeSolidFrame(
+          2,
+          4,
+          4,
+          40,
+          50,
+          60,
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: 1,
+        );
+        final f3 = _makeSolidFrame(
+          3,
+          4,
+          4,
+          70,
+          80,
+          90,
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: 1,
+        );
+
+        // Stream delivery alone must NOT acknowledge f1 while conversion is in flight.
+        controller.add(f1);
+        await tester.pump();
+        expect(decodeQueue, hasLength(1));
+        expect(consumed, isEmpty);
+
+        // Slow consumer: f2 becomes pending; f3 replaces f2 (terminating f2 as discarded).
+        controller.add(f2);
+        controller.add(f3);
+        await tester.pump();
+        expect(decodeQueue, hasLength(1));
+        expect(consumed, hasLength(1));
+        expect(consumed.single.token, f2.token);
+        expect(consumed.single.outcome, VncFrameConsumptionOutcome.discarded);
+
+        // Fail f1 conversion -> emits failed ACK and automatically starts pending f3!
+        decodeQueue[0].completer.completeError(StateError('codec failure'));
+        await tester.runAsync(() async {
+          await Future<void>.delayed(Duration.zero);
+        });
+        await tester.pump();
+        expect(consumed, hasLength(2));
+        expect(consumed[1].token, f1.token);
+        expect(consumed[1].outcome, VncFrameConsumptionOutcome.failed);
+        expect(decodeQueue, hasLength(2));
+        expect(decodeQueue[1].frame.frameId, 3);
+
+        // Succeed f3 conversion -> emits accepted ACK and paints unique remote image once.
+        final img3 = await tester.runAsync(() => _createTestImage(4, 4));
+        decodeQueue[1].completer.complete(img3!);
+        await tester.runAsync(() async {
+          await Future<void>.delayed(Duration.zero);
+        });
+        await tester.pump();
+        expect(consumed, hasLength(3));
+        expect(consumed[2].token, f3.token);
+        expect(consumed[2].outcome, VncFrameConsumptionOutcome.accepted);
+        expect(paintNewImageFlags.where((isNew) => isNew), hasLength(1));
+
+        // Repainting the same image (e.g. rebuild) does not increment unique remote image paints.
+        final prevUnique = paintNewImageFlags.where((v) => v).length;
+        await tester.pump();
+        expect(paintNewImageFlags.where((v) => v).length, prevUnique);
+
+        // Invalid short buffer & mismatched dimensions terminate immediately with ACK.
+        final badShort = VncFrameData(
+          frameId: 4,
+          width: 4,
+          height: 4,
+          rgbaPixels: Uint8List(4),
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: 1,
+        );
+        final badSize = _makeSolidFrame(
+          5,
+          8,
+          8,
+          1,
+          2,
+          3,
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: 1,
+        );
+        controller.add(badShort);
+        controller.add(badSize);
+        await tester.pump();
+
+        expect(consumed, hasLength(5));
+        expect(consumed[3].token, badShort.token);
+        expect(consumed[3].outcome, VncFrameConsumptionOutcome.failed);
+        expect(consumed[4].token, badSize.token);
+        expect(consumed[4].outcome, VncFrameConsumptionOutcome.discarded);
+        expect(metrics.every((m) => m.activeConversions <= 1), isTrue);
+      },
+    );
+
+    testWidgets(
+      'deduplicates initialFrame against stream delivery and never ACKs cached initialFrame replay',
+      (tester) async {
+        final controller = StreamController<VncFrameData>.broadcast();
+        addTearDown(controller.close);
+
+        var decodeCalls = 0;
+        final consumed =
+            <({VncFrameToken token, VncFrameConsumptionOutcome outcome})>[];
+        final frame1 = _makeSolidFrame(
+          1,
+          4,
+          4,
+          10,
+          20,
+          30,
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: 1,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 200,
+                height: 200,
+                child: VncViewerCanvas(
+                  frames: controller.stream,
+                  initialFrame: frame1,
+                  framebufferWidth: 4,
+                  framebufferHeight: 4,
+                  sessionGeneration: 1,
+                  surfaceEpoch: 1,
+                  imageDecoder: (frame) {
+                    decodeCalls++;
+                    return _createTestImage(frame.width, frame.height);
+                  },
+                  onFrameConsumed: (token, outcome) =>
+                      consumed.add((token: token, outcome: outcome)),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+        await tester.pump();
+
+        // initialFrame decoded once and emitted ZERO ACKs.
+        expect(decodeCalls, 1);
+        expect(consumed, isEmpty);
+
+        // Same frame arriving on live stream is NOT decoded a second time,
+        // and its live token is finalized once.
+        controller.add(frame1);
+        await tester.pump();
+        expect(decodeCalls, 1);
+        expect(consumed, hasLength(1));
+        expect(consumed.single.token, frame1.token);
+      },
+    );
+
+    testWidgets(
+      'handles same-size display switch (surfaceEpoch), reconnect on same stream (sessionGeneration), dispose mid-decode, and background/hidden pause-resume',
+      (tester) async {
+        final sharedStream = StreamController<VncFrameData>.broadcast();
+        addTearDown(sharedStream.close);
+
+        final decodeQueue =
+            <({VncFrameData frame, Completer<ui.Image> completer})>[];
+        final consumerStates = <VncFrameConsumerState>[];
+        final consumed =
+            <({VncFrameToken token, VncFrameConsumptionOutcome outcome})>[];
+
+        Widget build({
+          required int sessionGeneration,
+          required int surfaceEpoch,
+          bool tickerEnabled = true,
+        }) {
+          return MaterialApp(
+            home: Scaffold(
+              body: TickerMode(
+                enabled: tickerEnabled,
+                child: SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: VncViewerCanvas(
+                    frames: sharedStream.stream,
+                    framebufferWidth: 4,
+                    framebufferHeight: 4,
+                    sessionGeneration: sessionGeneration,
+                    surfaceEpoch: surfaceEpoch,
+                    imageDecoder: (frame) {
+                      final c = Completer<ui.Image>();
+                      decodeQueue.add((frame: frame, completer: c));
+                      return c.future;
+                    },
+                    onConsumerStateChanged: consumerStates.add,
+                    onFrameConsumed: (token, outcome) =>
+                        consumed.add((token: token, outcome: outcome)),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        await tester.pumpWidget(build(sessionGeneration: 1, surfaceEpoch: 1));
+        expect(consumerStates.last.active, isTrue);
+
+        // Start converting epoch-1 frame.
+        final epoch1Frame = _makeSolidFrame(
+          1,
+          4,
+          4,
+          1,
+          2,
+          3,
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: consumerStates.last.consumerId,
+        );
+        sharedStream.add(epoch1Frame);
+        await tester.pump();
+        expect(decodeQueue, hasLength(1));
+        expect(consumed, isEmpty);
+
+        // Same-size 4x4 display switch increments surfaceEpoch -> 2 while
+        // epoch-1 conversion is still running. Must NOT prematurely ACK!
+        await tester.pumpWidget(build(sessionGeneration: 1, surfaceEpoch: 2));
+        expect(consumed, isEmpty);
+
+        // Physical conversion of epoch-1 finishes -> discarded & retired cleanly.
+        final staleImg = await tester.runAsync(() => _createTestImage(4, 4));
+        decodeQueue[0].completer.complete(staleImg!);
+        await tester.runAsync(() async {
+          await Future<void>.delayed(Duration.zero);
+        });
+        await tester.pump();
+        expect(consumed, hasLength(1));
+        expect(consumed.single.token, epoch1Frame.token);
+        expect(consumed.single.outcome, VncFrameConsumptionOutcome.discarded);
+
+        // Reconnect on the SAME broadcast stream increments sessionGeneration -> 2.
+        await tester.pumpWidget(build(sessionGeneration: 2, surfaceEpoch: 1));
+        expect(consumerStates.last.active, isTrue);
+        expect(consumerStates.last.needsInitialFrame, isTrue);
+
+        // Frame with lower frameId (1) on session 2 is accepted cleanly.
+        final session2Frame = _makeSolidFrame(
+          1,
+          4,
+          4,
+          9,
+          8,
+          7,
+          sessionGeneration: 2,
+          surfaceEpoch: 1,
+          consumerId: consumerStates.last.consumerId,
+        );
+        sharedStream.add(session2Frame);
+        await tester.pump();
+        final s2Img = await tester.runAsync(() => _createTestImage(4, 4));
+        decodeQueue[1].completer.complete(s2Img!);
+        await tester.runAsync(() async {
+          await Future<void>.delayed(Duration.zero);
+        });
+        await tester.pump();
+        expect(consumed.last.token, session2Frame.token);
+        expect(consumed.last.outcome, VncFrameConsumptionOutcome.accepted);
+
+        // Hide via TickerMode(enabled: false) -> consumer becomes inactive.
+        await tester.pumpWidget(
+          build(sessionGeneration: 2, surfaceEpoch: 1, tickerEnabled: false),
+        );
+        expect(consumerStates.last.active, isFalse);
+
+        // Resume via TickerMode(enabled: true) -> consumer becomes active again.
+        await tester.pumpWidget(
+          build(sessionGeneration: 2, surfaceEpoch: 1, tickerEnabled: true),
+        );
+        expect(consumerStates.last.active, isTrue);
+
+        // AppLifecycleState.paused -> inactive; resumed -> active.
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        expect(consumerStates.last.active, isFalse);
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        expect(consumerStates.last.active, isTrue);
+
+        // Start a conversion and dispose the widget mid-conversion:
+        // ACK must NOT fire prematurely on dispose, and MUST fire as discarded
+        // once the conversion Future completes!
+        final midDisposeFrame = _makeSolidFrame(
+          2,
+          4,
+          4,
+          5,
+          5,
+          5,
+          sessionGeneration: 2,
+          surfaceEpoch: 1,
+          consumerId: consumerStates.last.consumerId,
+        );
+        sharedStream.add(midDisposeFrame);
+        await tester.pump();
+        final consumedCountBeforeDispose = consumed.length;
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(consumerStates.last.active, isFalse);
+        expect(consumed, hasLength(consumedCountBeforeDispose));
+
+        final disposedImg = await tester.runAsync(() => _createTestImage(4, 4));
+        decodeQueue.last.completer.complete(disposedImg!);
+        await tester.runAsync(() async {
+          await Future<void>.delayed(Duration.zero);
+        });
+        expect(consumed, hasLength(consumedCountBeforeDispose + 1));
+        expect(consumed.last.token, midDisposeFrame.token);
+        expect(consumed.last.outcome, VncFrameConsumptionOutcome.discarded);
       },
     );
   });

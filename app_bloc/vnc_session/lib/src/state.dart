@@ -15,6 +15,8 @@ enum VncSessionStatus {
 class VncSessionState extends Equatable {
   const VncSessionState({
     this.status = VncSessionStatus.idle,
+    this.sessionGeneration = 0,
+    this.surfaceEpoch = 0,
     this.config,
     this.desktopInfo,
     this.width = 0,
@@ -35,6 +37,8 @@ class VncSessionState extends Equatable {
   });
 
   final VncSessionStatus status;
+  final int sessionGeneration;
+  final int surfaceEpoch;
   final VncConnectionConfig? config;
   final VncDesktopInfo? desktopInfo;
   final int width;
@@ -55,6 +59,8 @@ class VncSessionState extends Equatable {
 
   VncSessionState copyWith({
     VncSessionStatus? status,
+    int? sessionGeneration,
+    int? surfaceEpoch,
     VncConnectionConfig? config,
     VncDesktopInfo? desktopInfo,
     int? width,
@@ -82,6 +88,8 @@ class VncSessionState extends Equatable {
   }) {
     return VncSessionState(
       status: status ?? this.status,
+      sessionGeneration: sessionGeneration ?? this.sessionGeneration,
+      surfaceEpoch: surfaceEpoch ?? this.surfaceEpoch,
       config: config ?? this.config,
       desktopInfo: clearDesktopInfo ? null : (desktopInfo ?? this.desktopInfo),
       width: width ?? this.width,
@@ -116,6 +124,8 @@ class VncSessionState extends Equatable {
   @override
   List<Object?> get props => [
     status,
+    sessionGeneration,
+    surfaceEpoch,
     config,
     desktopInfo,
     width,

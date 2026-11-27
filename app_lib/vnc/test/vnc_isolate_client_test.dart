@@ -312,6 +312,11 @@ void main() {
 
         final client = VncIsolateClient();
         addTearDown(client.disconnect);
+        client.setFrameConsumer(
+          consumerId: 1,
+          active: true,
+          requestInitialFrame: true,
+        );
 
         final seenEvents = <VncClientEvent>[];
         final connectedCompleter = Completer<VncConnectedEvent>();
@@ -322,8 +327,11 @@ void main() {
           seenEvents.add(event);
           if (event is VncConnectedEvent && !connectedCompleter.isCompleted) {
             connectedCompleter.complete(event);
-          } else if (event is VncFrameEvent && !frameCompleter.isCompleted) {
-            frameCompleter.complete(event);
+          } else if (event is VncFrameEvent) {
+            client.acknowledgeFrame(event.frame.token);
+            if (!frameCompleter.isCompleted) {
+              frameCompleter.complete(event);
+            }
           } else if (event is VncDisconnectedEvent &&
               !disconnectedCompleter.isCompleted) {
             disconnectedCompleter.complete(event);
@@ -360,9 +368,9 @@ void main() {
         expect(frameEvent.frame.height, 4);
         expect(frameEvent.frame.rgbaPixels, equals(expectedRgba));
 
-        // Verify Connecting -> Connected -> Frame ordering (ignoring diagnostics).
+        // Verify Connecting -> Connected -> Frame ordering (ignoring diagnostics/metrics).
         final lifecycleEvents = seenEvents
-            .where((e) => e is! VncDiagnosticEvent)
+            .where((e) => e is! VncDiagnosticEvent && e is! VncMetricsEvent)
             .toList();
         expect(lifecycleEvents[0], isA<VncConnectingEvent>());
         expect(lifecycleEvents[1], isA<VncConnectedEvent>());
@@ -648,12 +656,18 @@ void main() {
           minFrameInterval: const Duration(milliseconds: 60),
         );
         addTearDown(client.disconnect);
+        client.setFrameConsumer(
+          consumerId: 1,
+          active: true,
+          requestInitialFrame: true,
+        );
 
         final frames = <VncFrameData>[];
         final finalFrameSeen = Completer<void>();
         final sub = client.events.listen((event) {
           if (event is VncFrameEvent) {
             frames.add(event.frame);
+            client.acknowledgeFrame(event.frame.token);
             if (event.frame.rgbaPixels[0] == 30 &&
                 event.frame.rgbaPixels[1] == 40 &&
                 event.frame.rgbaPixels[2] == 50 &&
@@ -1258,6 +1272,272 @@ void main() {
         );
 
         await client.disconnect().timeout(const Duration(seconds: 5));
+      },
+    );
+
+    test(
+      'enforces credit backpressure over isolate boundary, suppresses snapshots while consumer is detached, and delivers static framebuffer on reattach plus staged metrics',
+      () async {
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(server.close);
+
+        Uint8List pixelUpdate(int x, int y, int r, int g, int b) {
+          final header = ByteData(16)
+            ..setUint8(0, 0)
+            ..setUint8(1, 0)
+            ..setUint16(2, 1, Endian.big)
+            ..setUint16(4, x, Endian.big)
+            ..setUint16(6, y, Endian.big)
+            ..setUint16(8, 1, Endian.big)
+            ..setUint16(10, 1, Endian.big)
+            ..setInt32(12, RfbEncoding.raw, Endian.big);
+          return (BytesBuilder(copy: false)
+                ..add(header.buffer.asUint8List())
+                ..add([r, g, b, 0]))
+              .takeBytes();
+        }
+
+        final sendBatch2 = Completer<void>();
+        late StreamSubscription<Socket> serverSub;
+        serverSub = server.listen((socket) async {
+          final reader = BufferedByteReader(socket);
+          try {
+            socket.add(ascii.encode('RFB 003.008\n'));
+            await socket.flush();
+            await reader.readBytes(12);
+            socket.add([1, RfbSecurityType.none]);
+            await socket.flush();
+            await reader.readUint8();
+            socket.add([0, 0, 0, 0]);
+            await socket.flush();
+            await reader.readUint8();
+            socket.add(
+              _buildServerInit(width: 4, height: 1, name: 'Backpressure'),
+            );
+            await socket.flush();
+            await _consumeInitialSetMessages(reader);
+
+            // Initial non-incremental request -> send pixel 0 BEFORE any consumer attaches.
+            await reader.readBytes(10);
+            socket.add(pixelUpdate(0, 0, 10, 20, 30));
+            await socket.flush();
+
+            // Wait for test to trigger batch 2 (pixels 1, 2, 3 while consumer blocks ACK).
+            await sendBatch2.future;
+            await reader.readBytes(10);
+            socket.add(pixelUpdate(1, 0, 40, 50, 60));
+            await socket.flush();
+            await reader.readBytes(10);
+            socket.add(pixelUpdate(2, 0, 70, 80, 90));
+            await socket.flush();
+            await reader.readBytes(10);
+            socket.add(pixelUpdate(3, 0, 100, 110, 120));
+            await socket.flush();
+
+            // Wait for disconnect.
+            await reader.readBytes(100);
+          } catch (_) {
+            // Expected on disconnect.
+          } finally {
+            await reader.dispose();
+            await socket.close();
+          }
+        });
+        addTearDown(() => serverSub.cancel());
+
+        final client = VncIsolateClient(
+          minFrameInterval: Duration.zero,
+          sessionGeneration: 7,
+          metricsInterval: const Duration(milliseconds: 120),
+        );
+        addTearDown(client.disconnect);
+
+        final receivedFrames = <VncFrameData>[];
+        final metricsEvents = <VncWorkerMetrics>[];
+        final connected = Completer<VncConnectedEvent>();
+        final frame1Seen = Completer<VncFrameData>();
+        final frame2Seen = Completer<VncFrameData>();
+        final reattachFrameSeen = Completer<VncFrameData>();
+        final metricsSeen = Completer<VncWorkerMetrics>();
+
+        final sub = client.events.listen((event) {
+          if (event is VncConnectedEvent && !connected.isCompleted) {
+            connected.complete(event);
+          } else if (event is VncFrameEvent) {
+            receivedFrames.add(event.frame);
+            if (!frame1Seen.isCompleted) {
+              frame1Seen.complete(event.frame);
+            } else if (!frame2Seen.isCompleted) {
+              frame2Seen.complete(event.frame);
+            } else if (!reattachFrameSeen.isCompleted) {
+              reattachFrameSeen.complete(event.frame);
+            }
+          } else if (event is VncMetricsEvent) {
+            metricsEvents.add(event.metrics);
+            if (!metricsSeen.isCompleted &&
+                event.metrics.snapshotsPublished > 0) {
+              metricsSeen.complete(event.metrics);
+            }
+          }
+        });
+        addTearDown(sub.cancel);
+
+        await client.connect(
+          VncConnectionConfig(
+            host: InternetAddress.loopbackIPv4.address,
+            port: server.port,
+          ),
+        );
+        final connEvent = await connected.future.timeout(
+          const Duration(seconds: 5),
+        );
+        expect(connEvent.sessionGeneration, 7);
+        expect(connEvent.surfaceEpoch, 1);
+
+        // No consumer attached yet: worker decodes update 1 but emits ZERO frames.
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(receivedFrames, isEmpty);
+
+        // Attach consumer 1 on static desktop -> immediately gets committed pixel 0!
+        client.setFrameConsumer(
+          consumerId: 1,
+          active: true,
+          requestInitialFrame: true,
+        );
+        final f1 = await frame1Seen.future.timeout(const Duration(seconds: 5));
+        expect(f1.sessionGeneration, 7);
+        expect(f1.surfaceEpoch, 1);
+        expect(f1.consumerId, 1);
+        expect(f1.rgbaPixels.sublist(0, 4), [10, 20, 30, 255]);
+
+        // DO NOT ACK f1 yet! Send 3 more incremental updates from server.
+        // Worker must decode all 3 into its framebuffer but emit ZERO extra frames.
+        sendBatch2.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(receivedFrames, hasLength(1));
+
+        // Now ACK f1 -> worker publishes a single snapshot containing ALL 3
+        // accumulated pixel updates!
+        client.acknowledgeFrame(f1.token);
+        final f2 = await frame2Seen.future.timeout(const Duration(seconds: 5));
+        expect(f2.rgbaPixels, [
+          10, 20, 30, 255, // pixel 0
+          40, 50, 60, 255, // pixel 1
+          70, 80, 90, 255, // pixel 2
+          100, 110, 120, 255, // pixel 3
+        ]);
+        client.acknowledgeFrame(f2.token);
+
+        // Detach consumer 1, then attach consumer 2 on completely static desktop ->
+        // must immediately receive the latest committed framebuffer!
+        client.setFrameConsumer(consumerId: 1, active: false);
+        client.setFrameConsumer(
+          consumerId: 2,
+          active: true,
+          requestInitialFrame: true,
+        );
+        final f3 = await reattachFrameSeen.future.timeout(
+          const Duration(seconds: 5),
+        );
+        expect(f3.consumerId, 2);
+        expect(f3.rgbaPixels, equals(f2.rgbaPixels));
+        client.acknowledgeFrame(f3.token);
+
+        final metrics = await metricsSeen.future.timeout(
+          const Duration(seconds: 5),
+        );
+        expect(metrics.maxOutstanding, lessThanOrEqualTo(1));
+        expect(metrics.targetFrameIntervalUs, 0);
+        expect(metrics.framebufferWidth, 4);
+        expect(metrics.framebufferHeight, 1);
+
+        await client.disconnect().timeout(const Duration(seconds: 5));
+      },
+    );
+
+    test(
+      'preserves microsecond targetFrameRate (60 FPS = 16667us, 30 FPS = 33333us) without 4K/16M pixel-count throttling',
+      () async {
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(server.close);
+
+        late StreamSubscription<Socket> serverSub;
+        serverSub = server.listen((socket) async {
+          final reader = BufferedByteReader(socket);
+          try {
+            socket.add(ascii.encode('RFB 003.008\n'));
+            await socket.flush();
+            await reader.readBytes(12);
+            socket.add([1, RfbSecurityType.none]);
+            await socket.flush();
+            await reader.readUint8();
+            socket.add([0, 0, 0, 0]);
+            await socket.flush();
+            await reader.readUint8();
+            // 4100x4100 = 16,810,000 pixels (> 16M threshold of legacy 100ms cap).
+            socket.add(
+              _buildServerInit(width: 4100, height: 4100, name: 'Big4KPlus'),
+            );
+            await socket.flush();
+            await _consumeInitialSetMessages(reader);
+            await reader.readBytes(100);
+          } catch (_) {
+            // Expected on disconnect.
+          } finally {
+            await reader.dispose();
+            await socket.close();
+          }
+        });
+        addTearDown(() => serverSub.cancel());
+
+        // Default target is 60 FPS -> 16667us (NOT truncated to 16000us and NOT 100000us).
+        final client60 = VncIsolateClient(
+          metricsInterval: const Duration(milliseconds: 80),
+        );
+        addTearDown(client60.disconnect);
+        final m60 = Completer<VncWorkerMetrics>();
+        final sub60 = client60.events.listen((e) {
+          if (e is VncMetricsEvent && !m60.isCompleted) {
+            m60.complete(e.metrics);
+          }
+        });
+        addTearDown(sub60.cancel);
+
+        await client60.connect(
+          VncConnectionConfig(
+            host: InternetAddress.loopbackIPv4.address,
+            port: server.port,
+          ),
+        );
+        final metrics60 = await m60.future.timeout(const Duration(seconds: 5));
+        expect(metrics60.framebufferWidth, 4100);
+        expect(metrics60.framebufferHeight, 4100);
+        expect(metrics60.targetFrameIntervalUs, 16667);
+        await client60.disconnect().timeout(const Duration(seconds: 5));
+
+        // Explicit 30 FPS config -> 33333us.
+        final client30 = VncIsolateClient(
+          metricsInterval: const Duration(milliseconds: 80),
+        );
+        addTearDown(client30.disconnect);
+        final m30 = Completer<VncWorkerMetrics>();
+        final sub30 = client30.events.listen((e) {
+          if (e is VncMetricsEvent && !m30.isCompleted) {
+            m30.complete(e.metrics);
+          }
+        });
+        addTearDown(sub30.cancel);
+
+        await client30.connect(
+          VncConnectionConfig(
+            host: InternetAddress.loopbackIPv4.address,
+            port: server.port,
+            targetFrameRate: VncFrameRateTarget.fps30,
+          ),
+        );
+        final metrics30 = await m30.future.timeout(const Duration(seconds: 5));
+        expect(metrics30.targetFrameIntervalUs, 33333);
+        await client30.disconnect().timeout(const Duration(seconds: 5));
       },
     );
   });

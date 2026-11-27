@@ -33,6 +33,9 @@ class FakeVncSessionClient implements VncSessionClient {
   final List<VncCredentials> submittedCredentials = [];
   final List<VncScreenInfo?> activeRegionCalls = [];
   final List<int?> selectDisplayCalls = [];
+  final List<({int? consumerId, bool active, bool requestInitialFrame})>
+  frameConsumerCalls = [];
+  final List<VncFrameToken> acknowledgedTokens = [];
   int cancelCredentialsCount = 0;
   int disconnectCount = 0;
 
@@ -85,6 +88,24 @@ class FakeVncSessionClient implements VncSessionClient {
 
   @override
   void requestFullRefresh() {}
+
+  @override
+  void setFrameConsumer({
+    required int? consumerId,
+    required bool active,
+    bool requestInitialFrame = false,
+  }) {
+    frameConsumerCalls.add((
+      consumerId: consumerId,
+      active: active,
+      requestInitialFrame: requestInitialFrame,
+    ));
+  }
+
+  @override
+  void acknowledgeFrame(VncFrameToken token) {
+    acknowledgedTokens.add(token);
+  }
 
   @override
   Future<void> disconnect() async {
@@ -1165,6 +1186,71 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         expect(tester.takeException(), isNull);
         expect(find.byType(VncAuthDialog), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'wires primary frame consumer activation, lifecycle pause/resume, and detach into VncSessionBloc',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1200, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final fakeClient = FakeVncSessionClient();
+        final sessionBloc = VncSessionBloc(clientFactory: () => fakeClient);
+        addTearDown(() async {
+          await sessionBloc.close();
+          await fakeClient.dispose();
+        });
+
+        const launch = VncLaunchConfig(
+          title: '4K Mac Studio',
+          config: VncConnectionConfig(host: '192.168.1.90', port: 5900),
+        );
+
+        await tester.pumpWidget(
+          wrapWithApp(
+            VncSessionScreen(launchConfig: launch, blocOverride: sessionBloc),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        // Before connected, canvas is not mounted -> no consumer activated yet.
+        expect(fakeClient.frameConsumerCalls, isEmpty);
+
+        fakeClient.emitEvent(
+          const VncConnectedEvent(
+            VncDesktopInfo(
+              name: '4K Mac Studio',
+              width: 3840,
+              height: 2160,
+              protocolVersion: 'RFB 003.889',
+              securityType: 30,
+              isApple889: true,
+            ),
+            sessionGeneration: 1,
+            surfaceEpoch: 1,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(fakeClient.frameConsumerCalls, isNotEmpty);
+        expect(fakeClient.frameConsumerCalls.last.active, isTrue);
+
+        // Backgrounding app pauses consumer; resuming re-activates it.
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        await tester.pump();
+        expect(fakeClient.frameConsumerCalls.last.active, isFalse);
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        expect(fakeClient.frameConsumerCalls.last.active, isTrue);
+
+        // Leaving screen detaches consumer cleanly.
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(fakeClient.frameConsumerCalls.last.active, isFalse);
       },
     );
   });

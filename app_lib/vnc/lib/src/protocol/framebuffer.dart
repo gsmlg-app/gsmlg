@@ -219,6 +219,36 @@ class RfbRectDecoder {
 
   final AppleCursorCache _appleCursorCache = AppleCursorCache();
 
+  final Map<int, int> _encodingRectCounts = <int, int>{};
+  int _totalRectangles = 0;
+  int _totalPixelsProcessed = 0;
+  int _zrleCompressedBytes = 0;
+  int _zrleInflatedBytes = 0;
+  int _zrleInflateDurationUs = 0;
+  int _pixelCompositeDurationUs = 0;
+
+  /// Actual received rectangle counts keyed by RFB encoding ID.
+  Map<int, int> get encodingRectCounts => Map.unmodifiable(_encodingRectCounts);
+
+  /// Cumulative rectangles decoded (excluding LastRect terminators).
+  int get totalRectangles => _totalRectangles;
+
+  /// Cumulative framebuffer pixels updated across Raw/CopyRect/Hextile/ZRLE.
+  int get totalPixelsProcessed => _totalPixelsProcessed;
+
+  /// Cumulative compressed ZRLE payload bytes processed.
+  int get zrleCompressedBytes => _zrleCompressedBytes;
+
+  /// Cumulative inflated ZRLE payload bytes produced.
+  int get zrleInflatedBytes => _zrleInflatedBytes;
+
+  /// Cumulative CPU time spent inflating ZRLE zlib streams (microseconds).
+  int get zrleInflateDurationUs => _zrleInflateDurationUs;
+
+  /// Cumulative CPU time spent compositing pixels into the framebuffer
+  /// (microseconds, excluding network read waits).
+  int get pixelCompositeDurationUs => _pixelCompositeDurationUs;
+
   /// Decodes a single rectangle header payload from [reader] and applies it to
   /// [framebuffer].
   Future<RfbRectDecodeResult> decodeRectangle({
@@ -230,6 +260,10 @@ class RfbRectDecoder {
     required int height,
     required int encoding,
   }) async {
+    if (encoding != RfbEncoding.lastRect) {
+      _totalRectangles++;
+      _encodingRectCounts[encoding] = (_encodingRectCounts[encoding] ?? 0) + 1;
+    }
     switch (encoding) {
       case RfbEncoding.raw:
         return _decodeRaw(reader, framebuffer, x, y, width, height);
@@ -348,7 +382,11 @@ class RfbRectDecoder {
     }
 
     final data = await reader.readBytes(width * height * 4);
+    final sw = Stopwatch()..start();
     _blitWireRgba(framebuffer, x, y, width, height, data);
+    sw.stop();
+    _pixelCompositeDurationUs += sw.elapsedMicroseconds;
+    _totalPixelsProcessed += width * height;
     return const RfbRectDecodeResult(pixelsUpdated: true);
   }
 
@@ -387,7 +425,13 @@ class RfbRectDecoder {
     _validateRectBounds(framebuffer, x, y, width, height);
     final srcX = await reader.readUint16();
     final srcY = await reader.readUint16();
+    final sw = Stopwatch()..start();
     framebuffer.copyRect(srcX, srcY, x, y, width, height);
+    sw.stop();
+    _pixelCompositeDurationUs += sw.elapsedMicroseconds;
+    if (width > 0 && height > 0) {
+      _totalPixelsProcessed += width * height;
+    }
     return RfbRectDecodeResult(pixelsUpdated: width > 0 && height > 0);
   }
 
@@ -423,7 +467,10 @@ class RfbRectDecoder {
         if ((mask & 1) != 0) {
           // Raw tile
           final rawBytes = await reader.readBytes(tw * th * 4);
+          final sw = Stopwatch()..start();
           _blitWireRgba(framebuffer, tx, ty, tw, th, rawBytes);
+          sw.stop();
+          _pixelCompositeDurationUs += sw.elapsedMicroseconds;
           continue;
         }
 
@@ -434,7 +481,10 @@ class RfbRectDecoder {
           bgG = bg[1];
           bgB = bg[2];
         }
+        final bgWatch = Stopwatch()..start();
         framebuffer.fillRect(tx, ty, tw, th, bgR, bgG, bgB);
+        bgWatch.stop();
+        _pixelCompositeDurationUs += bgWatch.elapsedMicroseconds;
 
         if ((mask & 4) != 0) {
           // ForegroundSpecified
@@ -450,6 +500,7 @@ class RfbRectDecoder {
           final subrectsColoured = (mask & 16) != 0;
           final entryBytes = subrectsColoured ? 6 : 2;
           final subrectBytes = await reader.readBytes(numSubrects * entryBytes);
+          final subWatch = Stopwatch()..start();
           var off = 0;
           for (var i = 0; i < numSubrects; i++) {
             int srR;
@@ -479,10 +530,13 @@ class RfbRectDecoder {
             }
             framebuffer.fillRect(tx + sx, ty + sy, sw, sh, srR, srG, srB);
           }
+          subWatch.stop();
+          _pixelCompositeDurationUs += subWatch.elapsedMicroseconds;
         }
       }
     }
 
+    _totalPixelsProcessed += width * height;
     return const RfbRectDecodeResult(pixelsUpdated: true);
   }
 
@@ -504,12 +558,18 @@ class RfbRectDecoder {
     }
 
     final compressed = await reader.readBytes(compressedLength);
+    final inflateWatch = Stopwatch()..start();
     final inflated = _inflateZrle(compressed);
+    inflateWatch.stop();
+    _zrleCompressedBytes += compressedLength;
+    _zrleInflatedBytes += inflated.length;
+    _zrleInflateDurationUs += inflateWatch.elapsedMicroseconds;
 
     if (width == 0 || height == 0) {
       return const RfbRectDecodeResult();
     }
 
+    final compositeWatch = Stopwatch()..start();
     final cursor = _ByteCursor(inflated);
     final fbPixels = framebuffer.pixels;
     final fbWidth = framebuffer.width;
@@ -664,6 +724,9 @@ class RfbRectDecoder {
       }
     }
 
+    compositeWatch.stop();
+    _pixelCompositeDurationUs += compositeWatch.elapsedMicroseconds;
+    _totalPixelsProcessed += width * height;
     return const RfbRectDecodeResult(pixelsUpdated: true);
   }
 

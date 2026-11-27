@@ -1,6 +1,7 @@
 export 'src/crypto/ard_auth.dart';
 export 'src/crypto/vnc_des.dart';
 export 'src/discovery/vnc_mdns_discovery.dart';
+export 'src/isolate/vnc_frame_scheduler.dart';
 export 'src/isolate/vnc_isolate_client.dart';
 export 'src/models/vnc_exceptions.dart';
 export 'src/models/vnc_models.dart';

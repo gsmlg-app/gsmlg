@@ -36,6 +36,10 @@ class BufferedByteReader {
   final Queue<Uint8List> _chunks = Queue<Uint8List>();
   int _chunkOffset = 0;
   int _bufferedLength = 0;
+  int _totalBytesReceived = 0;
+
+  /// Cumulative bytes received from the underlying stream.
+  int get totalBytesReceived => _totalBytesReceived;
 
   late final StreamSubscription<Uint8List> _subscription;
   bool _paused = false;
@@ -74,6 +78,7 @@ class BufferedByteReader {
     if (chunk.isEmpty || _disposed) {
       return;
     }
+    _totalBytesReceived += chunk.length;
 
     final skipWaiter = _skipWaiter;
     if (skipWaiter != null) {

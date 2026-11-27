@@ -989,6 +989,11 @@ void main() {
 
         final client = VncIsolateClient(minFrameInterval: Duration.zero);
         addTearDown(client.disconnect);
+        client.setFrameConsumer(
+          consumerId: 1,
+          active: true,
+          requestInitialFrame: true,
+        );
 
         final connectedCompleter = Completer<VncConnectedEvent>();
         final firstLayoutCompleter = Completer<VncResizedEvent>();
@@ -1004,8 +1009,11 @@ void main() {
             } else if (!secondLayoutCompleter.isCompleted) {
               secondLayoutCompleter.complete(event);
             }
-          } else if (event is VncFrameEvent && !frameCompleter.isCompleted) {
-            frameCompleter.complete(event);
+          } else if (event is VncFrameEvent) {
+            client.acknowledgeFrame(event.frame.token);
+            if (!frameCompleter.isCompleted) {
+              frameCompleter.complete(event);
+            }
           }
         });
         addTearDown(sub.cancel);
@@ -1076,12 +1084,17 @@ void main() {
         expect(secondLayout.height, 2160);
         expect(secondLayout.hasCurrentDisplayId, isTrue);
         expect(secondLayout.currentDisplayId, 2);
+        expect(
+          secondLayout.surfaceEpoch,
+          greaterThan(firstLayout.surfaceEpoch),
+        );
 
         final frameEvent = await frameCompleter.future.timeout(
           const Duration(seconds: 5),
         );
         expect(frameEvent.frame.width, 3840);
         expect(frameEvent.frame.height, 2160);
+        expect(frameEvent.frame.surfaceEpoch, secondLayout.surfaceEpoch);
         expect(
           frameEvent.frame.rgbaPixels.sublist(0, 4),
           equals([0xAA, 0xBB, 0xCC, 0xFF]),

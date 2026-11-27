@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:app_vnc/app_vnc.dart';
@@ -121,6 +122,32 @@ void main() {
       expect(snap.sublist(0, 4), [1, 2, 3, 255]);
       expect(_pixelAt(fb, 0, 0), [9, 8, 7, 255]);
     });
+
+    test(
+      'TransferableTypedData constructed directly from fb.pixels is isolated from subsequent mutations and resize across isolates',
+      () async {
+        final fb = VncFramebuffer(4, 4);
+        fb.fillRect(0, 0, 4, 4, 12, 34, 56);
+        fb.setPixel(2, 1, 200, 150, 100);
+        final expected = Uint8List.fromList(fb.pixels);
+
+        final transferable = TransferableTypedData.fromList(<Uint8List>[
+          fb.pixels,
+        ]);
+
+        // Mutate pixels in-place and then resize (replacing backing Uint8List).
+        fb.fillRect(0, 0, 4, 4, 255, 255, 255);
+        fb.setPixel(2, 1, 1, 2, 3);
+        fb.resize(2, 2);
+        fb.fillRect(0, 0, 2, 2, 99, 88, 77);
+
+        // Materialize in a separate isolate to verify real cross-isolate transfer.
+        final received = await Isolate.run<Uint8List>(
+          () => transferable.materialize().asUint8List(),
+        );
+        expect(received, equals(expected));
+      },
+    );
   });
 
   group('RfbRectDecoder - Raw', () {
@@ -1056,5 +1083,47 @@ void main() {
         throwsA(isA<VncProtocolException>()),
       );
     });
+
+    test(
+      'records encoding distribution, rectangle/pixel totals, and ZRLE byte counters',
+      () async {
+        final fb = VncFramebuffer(8, 8);
+        final decoder = RfbRectDecoder();
+        final deflater = RawZLibFilter.deflateFilter();
+
+        final rawReader = _readerFromBytes([
+          for (var i = 0; i < 4; i++) ..._wirePixel(10, 20, 30),
+        ]);
+        await decoder.decodeRectangle(
+          reader: rawReader,
+          framebuffer: fb,
+          x: 0,
+          y: 0,
+          width: 2,
+          height: 2,
+          encoding: RfbEncoding.raw,
+        );
+
+        final zrleReader = _readerFromBytes(
+          _zrleMessage(deflater, [1, 40, 50, 60]),
+        );
+        await decoder.decodeRectangle(
+          reader: zrleReader,
+          framebuffer: fb,
+          x: 2,
+          y: 0,
+          width: 3,
+          height: 2,
+          encoding: RfbEncoding.zrle,
+        );
+
+        expect(decoder.totalRectangles, 2);
+        expect(decoder.encodingRectCounts[RfbEncoding.raw], 1);
+        expect(decoder.encodingRectCounts[RfbEncoding.zrle], 1);
+        expect(decoder.totalPixelsProcessed, 4 + 6);
+        expect(decoder.zrleCompressedBytes, greaterThan(0));
+        expect(decoder.zrleInflatedBytes, 4);
+      },
+    );
   });
 }

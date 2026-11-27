@@ -46,10 +46,17 @@ class RfbSession {
 
   VncScreenInfo? _activeRegion;
   bool _appleArmed = false;
+  int _framebufferUpdateCount = 0;
 
   /// Currently selected sub-region for scoped framebuffer updates, or `null`
   /// when requesting the full framebuffer.
   VncScreenInfo? get activeRegion => _activeRegion;
+
+  /// Cumulative RFB `FramebufferUpdate` messages decoded in this session.
+  int get framebufferUpdateCount => _framebufferUpdateCount;
+
+  /// Rectangle decoder used by this session (exposes cumulative decode metrics).
+  RfbRectDecoder get decoder => _decoder;
 
   VncScreenInfo? _clampRegion(VncScreenInfo region) {
     final fbW = _framebuffer.width;
@@ -221,6 +228,10 @@ class RfbSession {
   /// Runs the RFB server-to-client message loop until [shouldStop] returns
   /// `true` or the connection closes/errors.
   Future<void> runMessageLoop({
+    void Function()? onFramebufferUpdateBegin,
+    void Function({required bool pixelsUpdated})? onFramebufferUpdateEnd,
+    void Function()? onFramebufferUpdateAborted,
+    void Function()? onSurfaceReset,
     void Function()? onFrameUpdated,
     void Function(
       int width,
@@ -247,6 +258,10 @@ class RfbSession {
       switch (messageType) {
         case _msgFramebufferUpdate:
           await _handleFramebufferUpdate(
+            onFramebufferUpdateBegin: onFramebufferUpdateBegin,
+            onFramebufferUpdateEnd: onFramebufferUpdateEnd,
+            onFramebufferUpdateAborted: onFramebufferUpdateAborted,
+            onSurfaceReset: onSurfaceReset,
             onFrameUpdated: onFrameUpdated,
             onDesktopResized: onDesktopResized,
             onCursorUpdated: onCursorUpdated,
@@ -284,6 +299,10 @@ class RfbSession {
   }
 
   Future<void> _handleFramebufferUpdate({
+    void Function()? onFramebufferUpdateBegin,
+    void Function({required bool pixelsUpdated})? onFramebufferUpdateEnd,
+    void Function()? onFramebufferUpdateAborted,
+    void Function()? onSurfaceReset,
     void Function()? onFrameUpdated,
     void Function(
       int width,
@@ -297,108 +316,130 @@ class RfbSession {
     void Function(VncCursorData cursor)? onCursorUpdated,
     bool Function()? shouldStop,
   }) async {
-    await _reader.skip(1); // padding
-    final numRects = await _reader.readUint16();
+    // Enter applying gate synchronously before the first await so timers or
+    // ACKs arriving between rectangle awaits never export a half-updated
+    // framebuffer.
+    onFramebufferUpdateBegin?.call();
+    var committed = false;
+    try {
+      await _reader.skip(1); // padding
+      final numRects = await _reader.readUint16();
 
-    var anyPixels = false;
-    var anyResize = false;
-    var anyAppleLayout = false;
-    var hasCurrentDisplayId = false;
-    int? currentDisplayId;
-    VncCursorData? latestCursor;
-    List<VncScreenInfo>? latestScreens;
+      var anyPixels = false;
+      var anyResize = false;
+      var anyAppleLayout = false;
+      var hasCurrentDisplayId = false;
+      int? currentDisplayId;
+      VncCursorData? latestCursor;
+      List<VncScreenInfo>? latestScreens;
 
-    for (var i = 0; i < numRects; i++) {
-      final rx = await _reader.readUint16();
-      final ry = await _reader.readUint16();
-      final rw = await _reader.readUint16();
-      final rh = await _reader.readUint16();
-      final encoding = await _reader.readInt32();
+      for (var i = 0; i < numRects; i++) {
+        final rx = await _reader.readUint16();
+        final ry = await _reader.readUint16();
+        final rw = await _reader.readUint16();
+        final rh = await _reader.readUint16();
+        final encoding = await _reader.readInt32();
 
-      final result = await _decoder.decodeRectangle(
-        reader: _reader,
-        framebuffer: _framebuffer,
-        x: rx,
-        y: ry,
-        width: rw,
-        height: rh,
-        encoding: encoding,
-      );
-      if (result.isLastRect) {
-        break;
+        final result = await _decoder.decodeRectangle(
+          reader: _reader,
+          framebuffer: _framebuffer,
+          x: rx,
+          y: ry,
+          width: rw,
+          height: rh,
+          encoding: encoding,
+        );
+        if (result.isLastRect) {
+          break;
+        }
+        if (result.resized) {
+          anyResize = true;
+        }
+        if (result.screens != null) {
+          latestScreens = result.screens;
+        }
+        if (result.hasCurrentDisplayId) {
+          anyAppleLayout = true;
+          hasCurrentDisplayId = true;
+          currentDisplayId = result.currentDisplayId;
+        }
+        if (result.cursor != null) {
+          latestCursor = result.cursor;
+        }
+        if (result.pixelsUpdated) {
+          anyPixels = true;
+        }
       }
-      if (result.resized) {
-        anyResize = true;
-      }
-      if (result.screens != null) {
-        latestScreens = result.screens;
-      }
-      if (result.hasCurrentDisplayId) {
-        anyAppleLayout = true;
-        hasCurrentDisplayId = true;
-        currentDisplayId = result.currentDisplayId;
-      }
-      if (result.cursor != null) {
-        latestCursor = result.cursor;
-      }
-      if (result.pixelsUpdated) {
-        anyPixels = true;
-      }
-    }
 
-    if (anyResize || latestScreens != null) {
-      if (anyAppleLayout) {
-        _activeRegion = null;
-      } else {
-        final active = _activeRegion;
-        if (active != null) {
-          VncScreenInfo? matched;
-          if (latestScreens != null) {
-            for (final screen in latestScreens) {
-              if (screen.id == active.id) {
-                matched = screen;
-                break;
+      if (shouldStop?.call() ?? false) {
+        return;
+      }
+
+      _framebufferUpdateCount++;
+
+      if (anyResize || latestScreens != null) {
+        if (anyAppleLayout) {
+          _activeRegion = null;
+        } else {
+          final active = _activeRegion;
+          if (active != null) {
+            VncScreenInfo? matched;
+            if (latestScreens != null) {
+              for (final screen in latestScreens) {
+                if (screen.id == active.id) {
+                  matched = screen;
+                  break;
+                }
               }
             }
+            if (matched != null) {
+              _activeRegion = _clampRegion(matched);
+            } else if (active.x < 0 ||
+                active.y < 0 ||
+                active.x + active.width > _framebuffer.width ||
+                active.y + active.height > _framebuffer.height) {
+              _activeRegion = null;
+            }
           }
-          if (matched != null) {
-            _activeRegion = _clampRegion(matched);
-          } else if (active.x < 0 ||
-              active.y < 0 ||
-              active.x + active.width > _framebuffer.width ||
-              active.y + active.height > _framebuffer.height) {
-            _activeRegion = null;
+        }
+        if (anyResize) {
+          onSurfaceReset?.call();
+        }
+        onDesktopResized?.call(
+          _framebuffer.width,
+          _framebuffer.height,
+          latestScreens ?? const <VncScreenInfo>[],
+          hasScreens: latestScreens != null,
+          hasCurrentDisplayId: hasCurrentDisplayId,
+          currentDisplayId: currentDisplayId,
+        );
+      }
+      if (latestCursor != null) {
+        onCursorUpdated?.call(latestCursor);
+      }
+      if (anyPixels) {
+        onFrameUpdated?.call();
+      }
+      committed = true;
+      onFramebufferUpdateEnd?.call(pixelsUpdated: anyPixels);
+
+      if (!(shouldStop?.call() ?? false)) {
+        if (isApple889) {
+          if (anyAppleLayout) {
+            armAppleAutoUpdate();
+            requestFramebufferUpdate(incremental: false);
+          } else if (anyResize) {
+            requestFramebufferUpdate(incremental: false);
+          } else if (!_appleArmed) {
+            requestFramebufferUpdate(incremental: true);
           }
+        } else {
+          requestFramebufferUpdate(incremental: !anyResize);
         }
       }
-      onDesktopResized?.call(
-        _framebuffer.width,
-        _framebuffer.height,
-        latestScreens ?? const <VncScreenInfo>[],
-        hasScreens: latestScreens != null,
-        hasCurrentDisplayId: hasCurrentDisplayId,
-        currentDisplayId: currentDisplayId,
-      );
-    }
-    if (latestCursor != null) {
-      onCursorUpdated?.call(latestCursor);
-    }
-    if (anyPixels) {
-      onFrameUpdated?.call();
-    }
-
-    if (!(shouldStop?.call() ?? false)) {
-      if (isApple889) {
-        if (anyAppleLayout) {
-          armAppleAutoUpdate();
-          requestFramebufferUpdate(incremental: false);
-        } else if (anyResize) {
-          requestFramebufferUpdate(incremental: false);
-        } else if (!_appleArmed) {
-          requestFramebufferUpdate(incremental: true);
-        }
-      } else {
-        requestFramebufferUpdate(incremental: !anyResize);
+    } finally {
+      if (!committed) {
+        onFramebufferUpdateAborted?.call();
       }
     }
   }

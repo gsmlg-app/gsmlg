@@ -546,5 +546,127 @@ void main() {
         await loopFuture;
       },
     );
+
+    test(
+      'enforces stable FramebufferUpdate commit boundary across async rectangle awaits and aborts cleanly on error',
+      () async {
+        final fb = VncFramebuffer(4, 4);
+        final localSession = RfbSession(
+          transport: pipe,
+          reader: pipe.clientReader,
+          framebuffer: fb,
+        );
+        final scheduler = VncFrameScheduler(
+          sessionGeneration: 1,
+          minFrameIntervalUs: 0,
+        );
+        scheduler.setConsumerState(consumerId: 1, active: true, nowUs: 0);
+
+        final publishedSnapshots = <Uint8List>[];
+        var beginCount = 0;
+        var commitCount = 0;
+        var abortCount = 0;
+        var stop = false;
+
+        final loopFuture = localSession.runMessageLoop(
+          onFramebufferUpdateBegin: () {
+            beginCount++;
+            scheduler.onUpdateBegin();
+          },
+          onFramebufferUpdateEnd: ({required bool pixelsUpdated}) {
+            commitCount++;
+            final decision = scheduler.onUpdateCommitted(
+              pixelsUpdated: pixelsUpdated,
+              nowUs: 1000,
+            );
+            if (decision.action == VncScheduleAction.publishNow) {
+              publishedSnapshots.add(fb.snapshot());
+              scheduler.onFrameAcknowledged(decision.token!, nowUs: 1001);
+            }
+          },
+          onFramebufferUpdateAborted: () {
+            abortCount++;
+            scheduler.onUpdateAborted();
+          },
+          onBell: () => stop = true,
+          shouldStop: () => stop,
+        );
+
+        await pipe.serverReader.readBytes(10);
+
+        // Send a 2-rectangle FramebufferUpdate split across async network chunks:
+        // Rect 1 arrives first, then pause so timer fires mid-update before Rect 2.
+        pipe.serverSend([0, 0]);
+        pipe.serverSendUint16(2);
+        pipe.serverSendRectHeader(
+          x: 0,
+          y: 0,
+          width: 1,
+          height: 1,
+          encoding: RfbEncoding.raw,
+        );
+        pipe.serverSend([11, 22, 33, 0]);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        expect(beginCount, 1);
+        expect(commitCount, 0);
+        expect(scheduler.isApplyingUpdate, isTrue);
+        // Timer fired mid-update must NOT publish half-updated framebuffer!
+        expect(scheduler.onTimerFired(500).action, VncScheduleAction.none);
+        expect(publishedSnapshots, isEmpty);
+
+        // Now deliver Rect 2 to complete the update.
+        pipe.serverSendRectHeader(
+          x: 1,
+          y: 0,
+          width: 1,
+          height: 1,
+          encoding: RfbEncoding.raw,
+        );
+        pipe.serverSend([44, 55, 66, 0]);
+        await pipe.serverReader.readBytes(10); // incremental request
+
+        expect(commitCount, 1);
+        expect(abortCount, 0);
+        expect(publishedSnapshots, hasLength(1));
+        // Published snapshot contains BOTH Rect 1 and Rect 2 atomically.
+        expect(publishedSnapshots.single.sublist(0, 8), [
+          11,
+          22,
+          33,
+          255,
+          44,
+          55,
+          66,
+          255,
+        ]);
+
+        // Next update: Rect 1 mutates pixel (0,0), then Rect 2 has an unknown
+        // encoding and throws -> must abort and NEVER publish partial state.
+        pipe.serverSend([0, 0]);
+        pipe.serverSendUint16(2);
+        pipe.serverSendRectHeader(
+          x: 0,
+          y: 0,
+          width: 1,
+          height: 1,
+          encoding: RfbEncoding.raw,
+        );
+        pipe.serverSend([99, 99, 99, 0]);
+        pipe.serverSendRectHeader(
+          x: 0,
+          y: 0,
+          width: 1,
+          height: 1,
+          encoding: 7777,
+        );
+
+        await expectLater(loopFuture, throwsA(isA<VncProtocolException>()));
+        expect(commitCount, 1);
+        expect(abortCount, 1);
+        expect(publishedSnapshots, hasLength(1));
+        expect(scheduler.isStopped, isTrue);
+      },
+    );
   });
 }

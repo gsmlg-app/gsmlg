@@ -10,7 +10,9 @@ import '../protocol/byte_reader.dart';
 import '../protocol/framebuffer.dart';
 import '../protocol/rfb_handshake.dart';
 import '../protocol/rfb_session.dart';
+import '../transport/apple_record_transport.dart';
 import '../transport/vnc_transport.dart';
+import 'vnc_frame_scheduler.dart';
 
 /// Events emitted by a [VncSessionClient] during a VNC session lifecycle.
 @immutable
@@ -33,9 +35,15 @@ final class VncAuthRequiredEvent extends VncClientEvent {
 }
 
 final class VncConnectedEvent extends VncClientEvent {
-  const VncConnectedEvent(this.desktopInfo);
+  const VncConnectedEvent(
+    this.desktopInfo, {
+    this.sessionGeneration = 0,
+    this.surfaceEpoch = 1,
+  });
 
   final VncDesktopInfo desktopInfo;
+  final int sessionGeneration;
+  final int surfaceEpoch;
 }
 
 final class VncFrameEvent extends VncClientEvent {
@@ -52,6 +60,8 @@ final class VncResizedEvent extends VncClientEvent {
     bool? hasScreens,
     this.hasCurrentDisplayId = false,
     this.currentDisplayId,
+    this.sessionGeneration = 0,
+    this.surfaceEpoch = 0,
   }) : _hasScreens = hasScreens;
 
   final int width;
@@ -60,6 +70,8 @@ final class VncResizedEvent extends VncClientEvent {
   final bool? _hasScreens;
   final bool hasCurrentDisplayId;
   final int? currentDisplayId;
+  final int sessionGeneration;
+  final int surfaceEpoch;
 
   /// Whether this resize event carries an authoritative screen list (e.g.
   /// `ExtendedDesktopSize` or `AppleDisplayLayout`), as opposed to a bare
@@ -71,6 +83,12 @@ final class VncDiagnosticEvent extends VncClientEvent {
   const VncDiagnosticEvent(this.message);
 
   final String message;
+}
+
+final class VncMetricsEvent extends VncClientEvent {
+  const VncMetricsEvent(this.metrics);
+
+  final VncWorkerMetrics metrics;
 }
 
 final class VncCursorEvent extends VncClientEvent {
@@ -121,18 +139,47 @@ abstract interface class VncSessionClient {
 
   void requestFullRefresh();
 
+  /// Updates the primary frame consumer's attachment and visibility state.
+  ///
+  /// Only an active primary consumer receives worker-to-UI RGBA snapshots.
+  void setFrameConsumer({
+    required int? consumerId,
+    required bool active,
+    bool requestInitialFrame = false,
+  });
+
+  /// Acknowledges completion (accepted, discarded, or failed) of the frame
+  /// identified by [token], releasing the worker's single in-flight slot when
+  /// [token] matches the current outstanding token.
+  void acknowledgeFrame(VncFrameToken token);
+
   Future<void> disconnect();
 }
 
 /// Runs VNC transport (direct TCP or `app_ssh` tunnel), RFB handshake, and the
 /// post-handshake [RfbSession] message loop in a dedicated background
-/// [Isolate], transferring throttled RGBA frames via [TransferableTypedData].
+/// [Isolate], transferring consumer-paced RGBA frames via
+/// [TransferableTypedData].
 class VncIsolateClient implements VncSessionClient {
   VncIsolateClient({
-    Duration minFrameInterval = const Duration(milliseconds: 25),
-  }) : _minFrameInterval = minFrameInterval;
+    Duration? minFrameInterval,
+    this.sessionGeneration = 1,
+    Duration metricsInterval = const Duration(seconds: 1),
+  }) : _minFrameInterval = minFrameInterval,
+       _metricsInterval = metricsInterval;
 
-  final Duration _minFrameInterval;
+  /// Explicit override for the minimum interval between snapshots.
+  ///
+  /// When `null`, uses `config.targetFrameRate.frameInterval` (default 60 FPS /
+  /// 16,667 μs). When [Duration.zero], disables pacing timers while remaining
+  /// strictly gated by consumer acknowledgement credit.
+  final Duration? _minFrameInterval;
+
+  /// Monotonic session generation stamped onto frames and resize events to
+  /// isolate reconnects from stale ACKs.
+  final int sessionGeneration;
+
+  final Duration _metricsInterval;
   final StreamController<VncClientEvent> _eventsController =
       StreamController<VncClientEvent>.broadcast();
 
@@ -143,6 +190,11 @@ class VncIsolateClient implements VncSessionClient {
   SendPort? _workerCommandPort;
   Completer<void>? _exitCompleter;
   Completer<void>? _readyCompleter;
+
+  bool _hasPendingConsumer = false;
+  int? _pendingConsumerId;
+  bool _pendingConsumerActive = false;
+  bool _pendingConsumerRequestInitial = false;
 
   bool _connectStarted = false;
   bool _terminalEventEmitted = false;
@@ -211,10 +263,21 @@ class VncIsolateClient implements VncSessionClient {
       }
     });
 
+    final effectiveIntervalUs =
+        (_minFrameInterval ?? config.targetFrameRate.frameInterval)
+            .inMicroseconds
+            .clamp(0, 10 * Duration.microsecondsPerSecond);
+    final metricsIntervalUs = _metricsInterval.inMicroseconds.clamp(
+      0,
+      60 * Duration.microsecondsPerSecond,
+    );
+
     final startMessage = _encodeStartMessage(
       replyPort: receivePort.sendPort,
       config: config,
-      minFrameIntervalMs: _minFrameInterval.inMilliseconds,
+      minFrameIntervalUs: effectiveIntervalUs,
+      sessionGeneration: sessionGeneration,
+      metricsIntervalUs: metricsIntervalUs,
     );
 
     try {
@@ -283,6 +346,15 @@ class VncIsolateClient implements VncSessionClient {
       }
       if (port is SendPort) {
         _workerCommandPort = port;
+        if (_hasPendingConsumer) {
+          _hasPendingConsumer = false;
+          port.send(<String, Object?>{
+            'type': 'setFrameConsumer',
+            'consumerId': _pendingConsumerId,
+            'active': _pendingConsumerActive,
+            'requestInitialFrame': _pendingConsumerRequestInitial,
+          });
+        }
       }
       return;
     }
@@ -319,6 +391,9 @@ class VncIsolateClient implements VncSessionClient {
               securityType: message['securityType'] as int,
               isApple889: message['isApple889'] as bool? ?? false,
             ),
+            sessionGeneration:
+                message['sessionGeneration'] as int? ?? sessionGeneration,
+            surfaceEpoch: message['surfaceEpoch'] as int? ?? 1,
           ),
         );
       case 'frame':
@@ -331,6 +406,11 @@ class VncIsolateClient implements VncSessionClient {
               width: message['width'] as int,
               height: message['height'] as int,
               rgbaPixels: rgbaPixels,
+              sessionGeneration:
+                  message['sessionGeneration'] as int? ?? sessionGeneration,
+              surfaceEpoch: message['surfaceEpoch'] as int? ?? 0,
+              consumerId: message['consumerId'] as int? ?? 0,
+              committedVersion: message['committedVersion'] as int? ?? 0,
             ),
           ),
         );
@@ -359,6 +439,9 @@ class VncIsolateClient implements VncSessionClient {
             hasCurrentDisplayId:
                 message['hasCurrentDisplayId'] as bool? ?? false,
             currentDisplayId: message['currentDisplayId'] as int?,
+            sessionGeneration:
+                message['sessionGeneration'] as int? ?? sessionGeneration,
+            surfaceEpoch: message['surfaceEpoch'] as int? ?? 0,
           ),
         );
       case 'diagnostic':
@@ -366,6 +449,8 @@ class VncIsolateClient implements VncSessionClient {
         if (text != null && text.isNotEmpty) {
           _emit(VncDiagnosticEvent(text));
         }
+      case 'metrics':
+        _emit(VncMetricsEvent(_deserializeWorkerMetrics(message)));
       case 'cursor':
         final transferable = message['pixels'] as TransferableTypedData;
         final rgbaPixels = transferable.materialize().asUint8List();
@@ -478,6 +563,46 @@ class VncIsolateClient implements VncSessionClient {
   }
 
   @override
+  void setFrameConsumer({
+    required int? consumerId,
+    required bool active,
+    bool requestInitialFrame = false,
+  }) {
+    if (_disconnectFuture != null) {
+      return;
+    }
+    final port = _workerCommandPort;
+    if (port == null) {
+      _hasPendingConsumer = true;
+      _pendingConsumerId = consumerId;
+      _pendingConsumerActive = active;
+      _pendingConsumerRequestInitial = requestInitialFrame;
+      return;
+    }
+    port.send(<String, Object?>{
+      'type': 'setFrameConsumer',
+      'consumerId': consumerId,
+      'active': active,
+      'requestInitialFrame': requestInitialFrame,
+    });
+  }
+
+  @override
+  void acknowledgeFrame(VncFrameToken token) {
+    if (_disconnectFuture != null ||
+        token.sessionGeneration != sessionGeneration) {
+      return;
+    }
+    _workerCommandPort?.send(<String, Object?>{
+      'type': 'ackFrame',
+      'sessionGeneration': token.sessionGeneration,
+      'surfaceEpoch': token.surfaceEpoch,
+      'frameId': token.frameId,
+      'consumerId': token.consumerId,
+    });
+  }
+
+  @override
   Future<void> disconnect() => _disconnectFuture ??= _disconnectInternal();
 
   Future<void> _disconnectInternal() async {
@@ -517,7 +642,9 @@ class VncIsolateClient implements VncSessionClient {
 Map<String, Object?> _encodeStartMessage({
   required SendPort replyPort,
   required VncConnectionConfig config,
-  required int minFrameIntervalMs,
+  required int minFrameIntervalUs,
+  required int sessionGeneration,
+  required int metricsIntervalUs,
 }) {
   final ssh = config.sshTunnel;
   return <String, Object?>{
@@ -531,7 +658,10 @@ Map<String, Object?> _encodeStartMessage({
     'sharedDesktop': config.sharedDesktop,
     'connectTimeoutMs': config.connectTimeout.inMilliseconds,
     'enableAppleExtensions': config.enableAppleExtensions,
-    'minFrameIntervalMs': minFrameIntervalMs,
+    'targetFrameRateFps': config.targetFrameRate.fps,
+    'minFrameIntervalUs': minFrameIntervalUs,
+    'sessionGeneration': sessionGeneration,
+    'metricsIntervalUs': metricsIntervalUs,
     if (ssh != null)
       'sshTunnel': <String, Object?>{
         'host': ssh.host,
@@ -571,6 +701,9 @@ VncConnectionConfig _decodeConfig(Map<String, Object?> message) {
     sharedDesktop: message['sharedDesktop'] as bool,
     connectTimeout: Duration(milliseconds: message['connectTimeoutMs'] as int),
     enableAppleExtensions: message['enableAppleExtensions'] as bool? ?? true,
+    targetFrameRate: VncFrameRateTarget.fromFps(
+      message['targetFrameRateFps'] as int? ?? 60,
+    ),
   );
 }
 
@@ -641,11 +774,70 @@ VncException _deserializeVncException(Map<Object?, Object?> message) {
   };
 }
 
+VncWorkerMetrics _deserializeWorkerMetrics(Map<Object?, Object?> message) {
+  final rawEnc = message['encodingRectCounts'] as Map<Object?, Object?>?;
+  final encCounts = <int, int>{};
+  if (rawEnc != null) {
+    for (final entry in rawEnc.entries) {
+      if (entry.key is int && entry.value is int) {
+        encCounts[entry.key! as int] = entry.value! as int;
+      }
+    }
+  }
+  return VncWorkerMetrics(
+    windowDurationUs: message['windowDurationUs'] as int? ?? 0,
+    protocolVersion: message['protocolVersion'] as String? ?? '',
+    isApple889: message['isApple889'] as bool? ?? false,
+    viaSshTunnel: message['viaSshTunnel'] as bool? ?? false,
+    framebufferWidth: message['framebufferWidth'] as int? ?? 0,
+    framebufferHeight: message['framebufferHeight'] as int? ?? 0,
+    targetFrameIntervalUs: message['targetFrameIntervalUs'] as int? ?? 0,
+    transportBytesReceived: message['transportBytesReceived'] as int? ?? 0,
+    protocolPayloadBytes: message['protocolPayloadBytes'] as int? ?? 0,
+    decryptDurationUs: message['decryptDurationUs'] as int? ?? 0,
+    updateMessages: message['updateMessages'] as int? ?? 0,
+    rectanglesDecoded: message['rectanglesDecoded'] as int? ?? 0,
+    pixelsProcessed: message['pixelsProcessed'] as int? ?? 0,
+    encodingRectCounts: Map<int, int>.unmodifiable(encCounts),
+    zrleCompressedBytes: message['zrleCompressedBytes'] as int? ?? 0,
+    zrleInflatedBytes: message['zrleInflatedBytes'] as int? ?? 0,
+    zrleInflateDurationUs: message['zrleInflateDurationUs'] as int? ?? 0,
+    pixelCompositeDurationUs: message['pixelCompositeDurationUs'] as int? ?? 0,
+    committedVersions: message['committedVersions'] as int? ?? 0,
+    snapshotsPublished: message['snapshotsPublished'] as int? ?? 0,
+    coalescedDemands: message['coalescedDemands'] as int? ?? 0,
+    ttdConstructP50Us: message['ttdConstructP50Us'] as int? ?? 0,
+    ttdConstructP95Us: message['ttdConstructP95Us'] as int? ?? 0,
+    maxOutstanding: message['maxOutstanding'] as int? ?? 0,
+    currentOutstanding: message['currentOutstanding'] as int? ?? 0,
+    ignoredAcks: message['ignoredAcks'] as int? ?? 0,
+  );
+}
+
+int _percentileUs(List<int> samples, double quantile) {
+  if (samples.isEmpty) {
+    return 0;
+  }
+  final sorted = List<int>.of(samples)..sort();
+  final index = ((sorted.length - 1) * quantile).round().clamp(
+    0,
+    sorted.length - 1,
+  );
+  return sorted[index];
+}
+
 Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
   final replyPort = startMessage['replyPort'] as SendPort;
   final config = _decodeConfig(startMessage);
-  final minFrameIntervalMs = (startMessage['minFrameIntervalMs'] as int? ?? 25)
-      .clamp(0, 10000);
+  final minFrameIntervalUs =
+      (startMessage['minFrameIntervalUs'] as int? ??
+              VncFrameRateTarget.fps60.frameIntervalUs)
+          .clamp(0, 10 * Duration.microsecondsPerSecond);
+  final sessionGeneration = startMessage['sessionGeneration'] as int? ?? 1;
+  final metricsIntervalUs =
+      (startMessage['metricsIntervalUs'] as int? ??
+              Duration.microsecondsPerSecond)
+          .clamp(0, 60 * Duration.microsecondsPerSecond);
 
   final commandPort = ReceivePort();
   replyPort.send(<String, Object?>{
@@ -660,11 +852,89 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
   VncScreenInfo? pendingRegion;
   var hasPendingDisplaySelection = false;
   int? pendingDisplayId;
+  var hasPendingConsumer = false;
+  int? pendingConsumerId;
+  var pendingConsumerActive = false;
+  var pendingConsumerRequestInitial = false;
+
   Completer<VncCredentials?>? pendingCredentials;
   VncTransport? transport;
   BufferedByteReader? reader;
   RfbSession? session;
-  Timer? trailingTimer;
+  VncFramebuffer? activeFramebuffer;
+  VncFrameScheduler? scheduler;
+  Timer? flushTimer;
+  Timer? metricsTimer;
+
+  final clock = Stopwatch()..start();
+  final ttdSamplesUs = <int>[];
+  var windowMaxOutstanding = 0;
+
+  void applyScheduleDecision(VncScheduleDecision decision) {
+    if (decision.cancelExistingTimer) {
+      flushTimer?.cancel();
+      flushTimer = null;
+    }
+    if (stopping) {
+      return;
+    }
+    switch (decision.action) {
+      case VncScheduleAction.none:
+      case VncScheduleAction.cancelTimer:
+        return;
+      case VncScheduleAction.scheduleTimer:
+        flushTimer?.cancel();
+        final delayUs = decision.timerDelayUs ?? 0;
+        flushTimer = Timer(
+          Duration(microseconds: delayUs < 0 ? 0 : delayUs),
+          () {
+            flushTimer = null;
+            final activeScheduler = scheduler;
+            if (stopping || activeScheduler == null) {
+              return;
+            }
+            applyScheduleDecision(
+              activeScheduler.onTimerFired(clock.elapsedMicroseconds),
+            );
+          },
+        );
+      case VncScheduleAction.publishNow:
+        final fb = activeFramebuffer;
+        final token = decision.token;
+        final committedVersion = decision.committedVersion;
+        if (fb == null || token == null || committedVersion == null) {
+          return;
+        }
+        // Synchronously capture dimensions and construct TransferableTypedData
+        // directly from the worker-owned framebuffer pixels inside the stable
+        // commit boundary (no awaits between capture and TTD copy).
+        final width = fb.width;
+        final height = fb.height;
+        final pixels = fb.pixels;
+        final ttdStartUs = clock.elapsedMicroseconds;
+        final transferable = TransferableTypedData.fromList(<Uint8List>[
+          pixels,
+        ]);
+        final ttdDurationUs = clock.elapsedMicroseconds - ttdStartUs;
+        if (ttdSamplesUs.length < 256) {
+          ttdSamplesUs.add(ttdDurationUs);
+        }
+        if (windowMaxOutstanding < 1) {
+          windowMaxOutstanding = 1;
+        }
+        replyPort.send(<String, Object?>{
+          'type': 'frame',
+          'frameId': token.frameId,
+          'sessionGeneration': token.sessionGeneration,
+          'surfaceEpoch': token.surfaceEpoch,
+          'consumerId': token.consumerId,
+          'committedVersion': committedVersion,
+          'width': width,
+          'height': height,
+          'pixels': transferable,
+        });
+    }
+  }
 
   void safeSessionCall(void Function(RfbSession active) action) {
     if (stopping) {
@@ -764,10 +1034,50 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
         }
       case 'refresh':
         safeSessionCall((s) => s.requestFramebufferUpdate(incremental: false));
+      case 'setFrameConsumer':
+        final consumerId = rawCommand['consumerId'] as int?;
+        final active = rawCommand['active'] as bool? ?? false;
+        final requestInitial =
+            rawCommand['requestInitialFrame'] as bool? ?? false;
+        final activeScheduler = scheduler;
+        if (activeScheduler != null) {
+          applyScheduleDecision(
+            activeScheduler.setConsumerState(
+              consumerId: consumerId,
+              active: active,
+              requestInitialFrame: requestInitial,
+              nowUs: clock.elapsedMicroseconds,
+            ),
+          );
+        } else {
+          hasPendingConsumer = true;
+          pendingConsumerId = consumerId;
+          pendingConsumerActive = active;
+          pendingConsumerRequestInitial = requestInitial;
+        }
+      case 'ackFrame':
+        final activeScheduler = scheduler;
+        if (activeScheduler != null) {
+          final token = VncFrameToken(
+            sessionGeneration: rawCommand['sessionGeneration'] as int,
+            surfaceEpoch: rawCommand['surfaceEpoch'] as int,
+            frameId: rawCommand['frameId'] as int,
+            consumerId: rawCommand['consumerId'] as int,
+          );
+          applyScheduleDecision(
+            activeScheduler.onFrameAcknowledged(
+              token,
+              nowUs: clock.elapsedMicroseconds,
+            ),
+          );
+        }
       case 'disconnect':
         stopping = true;
-        trailingTimer?.cancel();
-        trailingTimer = null;
+        flushTimer?.cancel();
+        flushTimer = null;
+        metricsTimer?.cancel();
+        metricsTimer = null;
+        scheduler?.stop();
         final completer = pendingCredentials;
         if (completer != null && !completer.isCompleted) {
           pendingCredentials = null;
@@ -835,13 +1145,26 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
       return;
     }
 
+    final framebuffer = VncFramebuffer(desktopInfo.width, desktopInfo.height);
+    activeFramebuffer = framebuffer;
+    final frameScheduler = VncFrameScheduler(
+      sessionGeneration: sessionGeneration,
+      minFrameIntervalUs: minFrameIntervalUs,
+      initialSurfaceEpoch: 1,
+    );
+    scheduler = frameScheduler;
+
+    final targetSummary = minFrameIntervalUs == 0
+        ? 'uncapped'
+        : '${(1000000 / minFrameIntervalUs).round()}fps(${minFrameIntervalUs}us)';
     replyPort.send(<String, Object?>{
       'type': 'diagnostic',
       'message':
           'Connected (${desktopInfo.protocolVersion}, '
           'securityType=${desktopInfo.securityType}, '
           'apple889=${desktopInfo.isApple889}, '
-          '${desktopInfo.width}x${desktopInfo.height})',
+          '${desktopInfo.width}x${desktopInfo.height}, '
+          'target=$targetSummary)',
     });
     replyPort.send(<String, Object?>{
       'type': 'connected',
@@ -851,15 +1174,29 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
       'protocolVersion': desktopInfo.protocolVersion,
       'securityType': desktopInfo.securityType,
       'isApple889': desktopInfo.isApple889,
+      'sessionGeneration': sessionGeneration,
+      'surfaceEpoch': frameScheduler.surfaceEpoch,
     });
 
-    final framebuffer = VncFramebuffer(desktopInfo.width, desktopInfo.height);
-    session = RfbSession(
+    final rfbSession = RfbSession(
       transport: transport,
       reader: reader,
       framebuffer: framebuffer,
       isApple889: desktopInfo.isApple889,
     );
+    session = rfbSession;
+
+    if (hasPendingConsumer) {
+      hasPendingConsumer = false;
+      applyScheduleDecision(
+        frameScheduler.setConsumerState(
+          consumerId: pendingConsumerId,
+          active: pendingConsumerActive,
+          requestInitialFrame: pendingConsumerRequestInitial,
+          nowUs: clock.elapsedMicroseconds,
+        ),
+      );
+    }
     if (hasPendingRegion) {
       hasPendingRegion = false;
       safeSessionCall((s) => s.setActiveRegion(pendingRegion));
@@ -869,66 +1206,148 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
       safeSessionCall((s) => s.selectAppleDisplay(pendingDisplayId));
     }
 
-    var frameId = 0;
-    var dirty = false;
-    final stopwatch = Stopwatch()..start();
-    var lastSentElapsedMs = -minFrameIntervalMs;
+    // Periodic worker metrics aggregation (default 1s).
+    final activeTransport = transport;
+    final activeReader = reader;
+    final decoder = rfbSession.decoder;
+    final appleTransport = activeTransport is AppleRecordVncTransport
+        ? activeTransport
+        : null;
+    var lastMetricsUs = clock.elapsedMicroseconds;
+    var prevTransportBytes =
+        appleTransport?.ciphertextBytesReceived ??
+        activeReader.totalBytesReceived;
+    var prevProtocolBytes = activeReader.totalBytesReceived;
+    var prevDecryptUs = appleTransport?.decryptDurationUs ?? 0;
+    var prevUpdateMsgs = rfbSession.framebufferUpdateCount;
+    var prevRects = decoder.totalRectangles;
+    var prevPixels = decoder.totalPixelsProcessed;
+    var prevZrleComp = decoder.zrleCompressedBytes;
+    var prevZrleInfl = decoder.zrleInflatedBytes;
+    var prevZrleUs = decoder.zrleInflateDurationUs;
+    var prevBlitUs = decoder.pixelCompositeDurationUs;
+    var prevCommitted = frameScheduler.totalCommittedVersions;
+    var prevPublished = frameScheduler.snapshotsPublished;
+    var prevCoalesced = frameScheduler.coalescedDemands;
+    var prevIgnoredAcks = frameScheduler.ignoredAcks;
+    var prevEncCounts = Map<int, int>.of(decoder.encodingRectCounts);
 
-    void sendFrameNow() {
-      if (stopping) {
-        return;
-      }
-      dirty = false;
-      trailingTimer?.cancel();
-      trailingTimer = null;
-      lastSentElapsedMs = stopwatch.elapsedMilliseconds;
-      frameId++;
-      final snapshot = framebuffer.snapshot();
-      replyPort.send(<String, Object?>{
-        'type': 'frame',
-        'frameId': frameId,
-        'width': framebuffer.width,
-        'height': framebuffer.height,
-        'pixels': TransferableTypedData.fromList(<Uint8List>[snapshot]),
+    if (metricsIntervalUs > 0) {
+      metricsTimer = Timer.periodic(Duration(microseconds: metricsIntervalUs), (
+        _,
+      ) {
+        if (stopping) {
+          return;
+        }
+        final nowUs = clock.elapsedMicroseconds;
+        final windowUs = nowUs - lastMetricsUs;
+        lastMetricsUs = nowUs;
+
+        final curTransportBytes =
+            appleTransport?.ciphertextBytesReceived ??
+            activeReader.totalBytesReceived;
+        final curProtocolBytes = activeReader.totalBytesReceived;
+        final curDecryptUs = appleTransport?.decryptDurationUs ?? 0;
+        final curUpdateMsgs = rfbSession.framebufferUpdateCount;
+        final curRects = decoder.totalRectangles;
+        final curPixels = decoder.totalPixelsProcessed;
+        final curZrleComp = decoder.zrleCompressedBytes;
+        final curZrleInfl = decoder.zrleInflatedBytes;
+        final curZrleUs = decoder.zrleInflateDurationUs;
+        final curBlitUs = decoder.pixelCompositeDurationUs;
+        final curCommitted = frameScheduler.totalCommittedVersions;
+        final curPublished = frameScheduler.snapshotsPublished;
+        final curCoalesced = frameScheduler.coalescedDemands;
+        final curIgnoredAcks = frameScheduler.ignoredAcks;
+        final curEncCounts = decoder.encodingRectCounts;
+
+        final deltaEncCounts = <int, int>{};
+        for (final entry in curEncCounts.entries) {
+          final delta = entry.value - (prevEncCounts[entry.key] ?? 0);
+          if (delta > 0) {
+            deltaEncCounts[entry.key] = delta;
+          }
+        }
+        prevEncCounts = Map<int, int>.of(curEncCounts);
+
+        final ttdP50 = _percentileUs(ttdSamplesUs, 0.50);
+        final ttdP95 = _percentileUs(ttdSamplesUs, 0.95);
+        ttdSamplesUs.clear();
+
+        final currentOut = frameScheduler.currentOutstanding;
+        final maxOut = windowMaxOutstanding > currentOut
+            ? windowMaxOutstanding
+            : currentOut;
+        windowMaxOutstanding = currentOut;
+
+        replyPort.send(<String, Object?>{
+          'type': 'metrics',
+          'windowDurationUs': windowUs,
+          'protocolVersion': desktopInfo.protocolVersion,
+          'isApple889': desktopInfo.isApple889,
+          'viaSshTunnel': config.sshTunnel != null,
+          'framebufferWidth': framebuffer.width,
+          'framebufferHeight': framebuffer.height,
+          'targetFrameIntervalUs': minFrameIntervalUs,
+          'transportBytesReceived': curTransportBytes - prevTransportBytes,
+          'protocolPayloadBytes': curProtocolBytes - prevProtocolBytes,
+          'decryptDurationUs': curDecryptUs - prevDecryptUs,
+          'updateMessages': curUpdateMsgs - prevUpdateMsgs,
+          'rectanglesDecoded': curRects - prevRects,
+          'pixelsProcessed': curPixels - prevPixels,
+          'encodingRectCounts': deltaEncCounts,
+          'zrleCompressedBytes': curZrleComp - prevZrleComp,
+          'zrleInflatedBytes': curZrleInfl - prevZrleInfl,
+          'zrleInflateDurationUs': curZrleUs - prevZrleUs,
+          'pixelCompositeDurationUs': curBlitUs - prevBlitUs,
+          'committedVersions': curCommitted - prevCommitted,
+          'snapshotsPublished': curPublished - prevPublished,
+          'coalescedDemands': curCoalesced - prevCoalesced,
+          'ttdConstructP50Us': ttdP50,
+          'ttdConstructP95Us': ttdP95,
+          'maxOutstanding': maxOut,
+          'currentOutstanding': currentOut,
+          'ignoredAcks': curIgnoredAcks - prevIgnoredAcks,
+        });
+
+        prevTransportBytes = curTransportBytes;
+        prevProtocolBytes = curProtocolBytes;
+        prevDecryptUs = curDecryptUs;
+        prevUpdateMsgs = curUpdateMsgs;
+        prevRects = curRects;
+        prevPixels = curPixels;
+        prevZrleComp = curZrleComp;
+        prevZrleInfl = curZrleInfl;
+        prevZrleUs = curZrleUs;
+        prevBlitUs = curBlitUs;
+        prevCommitted = curCommitted;
+        prevPublished = curPublished;
+        prevCoalesced = curCoalesced;
+        prevIgnoredAcks = curIgnoredAcks;
       });
     }
 
-    int effectiveFrameIntervalMs() {
-      final pixels = framebuffer.width * framebuffer.height;
-      if (pixels > 16000000) {
-        return minFrameIntervalMs > 100 ? minFrameIntervalMs : 100;
-      }
-      if (pixels > 4000000) {
-        return minFrameIntervalMs > 50 ? minFrameIntervalMs : 50;
-      }
-      return minFrameIntervalMs;
-    }
-
-    void scheduleFrameFlush() {
-      if (stopping) {
-        return;
-      }
-      final intervalMs = effectiveFrameIntervalMs();
-      final elapsedSinceLast =
-          stopwatch.elapsedMilliseconds - lastSentElapsedMs;
-      if (elapsedSinceLast >= intervalMs) {
-        sendFrameNow();
-      } else {
-        dirty = true;
-        trailingTimer ??= Timer(
-          Duration(milliseconds: intervalMs - elapsedSinceLast),
-          () {
-            trailingTimer = null;
-            if (dirty && !stopping) {
-              sendFrameNow();
-            }
-          },
+    await rfbSession.runMessageLoop(
+      onFramebufferUpdateBegin: frameScheduler.onUpdateBegin,
+      onFramebufferUpdateEnd: ({required bool pixelsUpdated}) {
+        if (stopping) {
+          return;
+        }
+        applyScheduleDecision(
+          frameScheduler.onUpdateCommitted(
+            pixelsUpdated: pixelsUpdated,
+            nowUs: clock.elapsedMicroseconds,
+          ),
         );
-      }
-    }
-
-    await session.runMessageLoop(
-      onFrameUpdated: scheduleFrameFlush,
+      },
+      onFramebufferUpdateAborted: () {
+        applyScheduleDecision(frameScheduler.onUpdateAborted());
+      },
+      onSurfaceReset: () {
+        if (!stopping) {
+          frameScheduler.onSurfaceReset();
+        }
+      },
       onDesktopResized:
           (
             width,
@@ -941,10 +1360,7 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
             if (stopping) {
               return;
             }
-            dirty = false;
-            trailingTimer?.cancel();
-            trailingTimer = null;
-            lastSentElapsedMs = -minFrameIntervalMs;
+            final epoch = frameScheduler.surfaceEpoch;
             final screensSummary = hasScreens
                 ? screens
                       .map(
@@ -958,7 +1374,8 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
               'type': 'diagnostic',
               'message':
                   'Desktop resized to ${width}x$height '
-                  '(hasScreens=$hasScreens, screens=[$screensSummary]'
+                  '(epoch=$epoch, hasScreens=$hasScreens, '
+                  'screens=[$screensSummary]'
                   '${hasCurrentDisplayId ? ', currentDisplayId=${currentDisplayId ?? "all"}' : ''})',
             });
             replyPort.send(<String, Object?>{
@@ -979,6 +1396,8 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
               ],
               'hasCurrentDisplayId': hasCurrentDisplayId,
               'currentDisplayId': currentDisplayId,
+              'sessionGeneration': sessionGeneration,
+              'surfaceEpoch': epoch,
             });
           },
       onCursorUpdated: (cursor) {
@@ -1011,8 +1430,11 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
     }
   } finally {
     stopping = true;
-    trailingTimer?.cancel();
-    trailingTimer = null;
+    flushTimer?.cancel();
+    flushTimer = null;
+    metricsTimer?.cancel();
+    metricsTimer = null;
+    scheduler?.stop();
 
     final completer = pendingCredentials;
     if (completer != null && !completer.isCompleted) {

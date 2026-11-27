@@ -4,6 +4,7 @@ import 'package:app_locale/app_locale.dart';
 import 'package:app_logging/app_logging.dart';
 import 'package:duskmoon_ui/duskmoon_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gsmlg/screens/toolbox/vnc/vnc_launch_config.dart';
@@ -55,10 +56,25 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
       }
       _bloc!.add(VncSessionConnect(launch.config));
     }
+    SchedulerBinding.instance.addTimingsCallback(_handleFrameTimings);
+  }
+
+  void _handleFrameTimings(List<FrameTiming> timings) {
+    final bloc = _bloc;
+    if (bloc == null || bloc.isClosed) {
+      return;
+    }
+    for (final timing in timings) {
+      bloc.recordFlutterFrameTiming(
+        buildUs: timing.buildDuration.inMicroseconds,
+        rasterUs: timing.rasterDuration.inMicroseconds,
+      );
+    }
   }
 
   @override
   void dispose() {
+    SchedulerBinding.instance.removeTimingsCallback(_handleFrameTimings);
     if (_isFullscreen) {
       _setWakelock(false);
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
@@ -490,6 +506,8 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
           initialFrame: bloc.latestFrame,
           framebufferWidth: state.width,
           framebufferHeight: state.height,
+          sessionGeneration: state.sessionGeneration,
+          surfaceEpoch: state.surfaceEpoch,
           activeRegion: state.serverSideDisplaySwitch
               ? null
               : state.activeRegion,
@@ -499,6 +517,17 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
           viewOnly: state.viewOnly,
           onPointerEvent: bloc.sendPointer,
           onKeyEvent: (keysym, down) => bloc.sendKey(keysym, down: down),
+          onConsumerStateChanged: (consumer) => bloc.updateFrameConsumer(
+            consumerId: consumer.consumerId,
+            active: consumer.active,
+            requestInitialFrame: consumer.needsInitialFrame,
+          ),
+          onFrameReceived: bloc.markFrameReceived,
+          onFrameConsumed: (token, outcome) =>
+              bloc.acknowledgeFrame(token, outcome: outcome),
+          onUiFrameMetric: bloc.recordUiFrameMetric,
+          onPaintCommitted: (isNewRemoteImage) =>
+              bloc.recordPaintCommit(isNewRemoteImage: isNewRemoteImage),
         );
       case VncSessionStatus.disconnected:
         return Center(

@@ -103,6 +103,23 @@ class AppleRecordVncTransport implements VncTransport {
 
   int _encSeq = 0;
   int _decSeq = 0;
+  int _ciphertextBytesReceived = 0;
+  int _plaintextBytesDelivered = 0;
+  int _decryptedRecordCount = 0;
+  int _decryptDurationUs = 0;
+
+  /// Cumulative ciphertext + record-header bytes read from the inner transport.
+  int get ciphertextBytesReceived => _ciphertextBytesReceived;
+
+  /// Cumulative decrypted RFB payload bytes delivered downstream.
+  int get plaintextBytesDelivered => _plaintextBytesDelivered;
+
+  /// Cumulative Apple records decrypted and authenticated.
+  int get decryptedRecordCount => _decryptedRecordCount;
+
+  /// Cumulative CPU time spent in AES-128-CBC decryption and SHA-1 verification
+  /// (microseconds, excluding network read waits).
+  int get decryptDurationUs => _decryptDurationUs;
 
   final Completer<void> _doneCompleter = Completer<void>();
   late final StreamController<Uint8List> _controller;
@@ -232,6 +249,8 @@ class AppleRecordVncTransport implements VncTransport {
           break;
         }
 
+        final decryptWatch = Stopwatch()..start();
+
         // CBC-decrypt in-place, advancing the persistent receive chain.
         for (var pos = 0; pos < ctLen; pos += blockSize) {
           savedCt.setRange(0, blockSize, buf, pos);
@@ -253,6 +272,11 @@ class AppleRecordVncTransport implements VncTransport {
         for (var i = 0; i < trailerLength; i++) {
           diff |= buf[coveredLen + i] ^ expectedTrailer[i];
         }
+        decryptWatch.stop();
+        _decryptDurationUs += decryptWatch.elapsedMicroseconds;
+        _ciphertextBytesReceived += 2 + ctLen;
+        _decryptedRecordCount++;
+
         if (diff != 0) {
           throw const VncProtocolException(
             'Apple record integrity check failed',
@@ -267,6 +291,7 @@ class AppleRecordVncTransport implements VncTransport {
         }
 
         if (bodyLen > 0 && !_controller.isClosed) {
+          _plaintextBytesDelivered += bodyLen;
           _controller.add(buf.sublist(2, 2 + bodyLen));
         }
       }

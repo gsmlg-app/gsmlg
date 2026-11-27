@@ -31,6 +31,9 @@ class FakeVncSessionClient implements VncSessionClient {
   final List<bool> setViewOnlyCalls = [];
   final List<VncScreenInfo?> setActiveRegionCalls = [];
   final List<int?> selectDisplayCalls = [];
+  final List<({int? consumerId, bool active, bool requestInitialFrame})>
+  frameConsumerCalls = [];
+  final List<VncFrameToken> acknowledgedTokens = [];
   int fullRefreshCount = 0;
   int disconnectCount = 0;
 
@@ -100,6 +103,24 @@ class FakeVncSessionClient implements VncSessionClient {
   @override
   void requestFullRefresh() {
     fullRefreshCount++;
+  }
+
+  @override
+  void setFrameConsumer({
+    required int? consumerId,
+    required bool active,
+    bool requestInitialFrame = false,
+  }) {
+    frameConsumerCalls.add((
+      consumerId: consumerId,
+      active: active,
+      requestInitialFrame: requestInitialFrame,
+    ));
+  }
+
+  @override
+  void acknowledgeFrame(VncFrameToken token) {
+    acknowledgedTokens.add(token);
   }
 
   @override
@@ -589,10 +610,13 @@ void main() {
       expect: () => [
         const VncSessionState(
           status: VncSessionStatus.connecting,
+          sessionGeneration: 1,
           config: testConfig,
         ),
         const VncSessionState(
           status: VncSessionStatus.connected,
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
           config: testConfig,
           desktopInfo: testDesktop,
           width: 1920,
@@ -600,6 +624,8 @@ void main() {
         ),
         const VncSessionState(
           status: VncSessionStatus.disconnected,
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
           config: testConfig,
           desktopInfo: testDesktop,
           width: 1920,
@@ -1207,6 +1233,210 @@ void main() {
         expect(bloc.state.activeDisplayId, isNull);
         expect(client.selectDisplayCalls, equals([1, null]));
         expect(diagnostics, isNotEmpty);
+      },
+    );
+
+    test(
+      'gates ACKs on primary consumer, isolates stale sessions/epochs, retires orphaned frames, and aggregates diagnostics',
+      () async {
+        final diagnostics = <String>[];
+        createdClients = [];
+        final bloc = VncSessionBloc(
+          onDiagnostic: diagnostics.add,
+          clientFactory: () {
+            final client = FakeVncSessionClient();
+            createdClients.add(client);
+            return client;
+          },
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VncSessionConnect(testConfig));
+        await Future<void>.delayed(Duration.zero);
+        final client1 = createdClients.single;
+        client1.emitEvent(
+          const VncConnectedEvent(
+            testDesktop,
+            sessionGeneration: 1,
+            surfaceEpoch: 1,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        // Attach primary consumer #1 and a secondary diagnostic listener.
+        bloc.updateFrameConsumer(
+          consumerId: 1,
+          active: true,
+          requestInitialFrame: true,
+        );
+        expect(client1.frameConsumerCalls.last.consumerId, 1);
+        expect(client1.frameConsumerCalls.last.active, isTrue);
+
+        final secondarySeen = <VncFrameData>[];
+        final secondarySub = bloc.frames.listen(secondarySeen.add);
+        addTearDown(secondarySub.cancel);
+
+        final frame1 = VncFrameData(
+          frameId: 1,
+          width: 4,
+          height: 4,
+          rgbaPixels: Uint8List(64),
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: 1,
+        );
+        client1.emitEvent(VncFrameEvent(frame1));
+        await Future<void>.delayed(Duration.zero);
+
+        // Forwarding via BLoC / stream.add / secondary listener MUST NOT ACK!
+        expect(secondarySeen, [frame1]);
+        expect(client1.acknowledgedTokens, isEmpty);
+
+        // Primary consumer receives and later acknowledges after conversion.
+        bloc.markFrameReceived(frame1.token);
+        bloc.acknowledgeFrame(
+          frame1.token,
+          outcome: VncFrameConsumptionOutcome.accepted,
+        );
+        expect(client1.acknowledgedTokens, [frame1.token]);
+
+        // Frame queued in stream (markFrameReceived NOT called yet) when
+        // consumer detaches -> BLoC retires the orphaned token & drops cache.
+        final frame2 = VncFrameData(
+          frameId: 2,
+          width: 4,
+          height: 4,
+          rgbaPixels: Uint8List(64),
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: 1,
+        );
+        client1.emitEvent(VncFrameEvent(frame2));
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.latestFrame, frame2);
+        bloc.updateFrameConsumer(consumerId: 1, active: false);
+        expect(bloc.latestFrame, isNull);
+        expect(client1.acknowledgedTokens, [frame1.token, frame2.token]);
+
+        // In-flight frame arriving while consumer is inactive is discarded &
+        // retired immediately without updating latestFrame.
+        final frame3 = VncFrameData(
+          frameId: 3,
+          width: 4,
+          height: 4,
+          rgbaPixels: Uint8List(64),
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: 1,
+        );
+        client1.emitEvent(VncFrameEvent(frame3));
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.latestFrame, isNull);
+        expect(client1.acknowledgedTokens.last, frame3.token);
+
+        // Same-size display switch advances surfaceEpoch -> stale-epoch frame
+        // is rejected & retired.
+        bloc.updateFrameConsumer(
+          consumerId: 1,
+          active: true,
+          requestInitialFrame: true,
+        );
+        client1.emitEvent(
+          const VncResizedEvent(
+            width: 1920,
+            height: 1080,
+            sessionGeneration: 1,
+            surfaceEpoch: 2,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.surfaceEpoch, 2);
+
+        final staleEpochFrame = VncFrameData(
+          frameId: 4,
+          width: 1920,
+          height: 1080,
+          rgbaPixels: Uint8List(16),
+          sessionGeneration: 1,
+          surfaceEpoch: 1,
+          consumerId: 1,
+        );
+        client1.emitEvent(VncFrameEvent(staleEpochFrame));
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.latestFrame, isNull);
+        expect(client1.acknowledgedTokens.last, staleEpochFrame.token);
+
+        // Worker metrics + UI metrics aggregate into latestDiagnostics.
+        bloc.recordUiFrameMetric(
+          const VncUiFrameMetric(
+            outcome: VncFrameConsumptionOutcome.accepted,
+            decodeDurationUs: 1200,
+            activeConversions: 0,
+            hasPendingFrame: false,
+          ),
+        );
+        bloc.recordPaintCommit(isNewRemoteImage: true);
+        bloc.recordPaintCommit(isNewRemoteImage: false);
+        bloc.recordFlutterFrameTiming(buildUs: 2500, rasterUs: 4100);
+        client1.emitEvent(
+          const VncMetricsEvent(
+            VncWorkerMetrics(
+              windowDurationUs: 1000000,
+              protocolVersion: 'RFB 003.889',
+              isApple889: true,
+              viaSshTunnel: false,
+              framebufferWidth: 3840,
+              framebufferHeight: 2160,
+              targetFrameIntervalUs: 16667,
+              transportBytesReceived: 512000,
+              protocolPayloadBytes: 500000,
+              decryptDurationUs: 1800,
+              updateMessages: 30,
+              rectanglesDecoded: 45,
+              pixelsProcessed: 8294400,
+              encodingRectCounts: {16: 45},
+              zrleCompressedBytes: 490000,
+              zrleInflatedBytes: 2400000,
+              zrleInflateDurationUs: 3200,
+              pixelCompositeDurationUs: 2100,
+              committedVersions: 30,
+              snapshotsPublished: 28,
+              coalescedDemands: 2,
+              ttdConstructP50Us: 1400,
+              ttdConstructP95Us: 2200,
+              maxOutstanding: 1,
+              currentOutstanding: 0,
+              ignoredAcks: 0,
+            ),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.latestDiagnostics, isNotNull);
+        expect(bloc.latestDiagnostics!.ui.flutterPaintCommits, 2);
+        expect(bloc.latestDiagnostics!.ui.uniqueRemoteImagesPainted, 1);
+        expect(bloc.latestDiagnostics!.ui.imageDecodeP50Us, 1200);
+        expect(bloc.latestDiagnostics!.ui.uiBuildP50Us, 2500);
+        expect(bloc.latestDiagnostics!.ui.rasterP50Us, 4100);
+        expect(diagnostics.last, contains('pipeline[RFB 003.889 3840x2160'));
+        expect(diagnostics.last, contains('ZRLE:45'));
+
+        // Reconnect creates sessionGeneration 2 -> stale session 1 ACK must
+        // NEVER be forwarded to client2!
+        bloc.add(const VncSessionReconnect());
+        await Future<void>.delayed(Duration.zero);
+        final client2 = createdClients.last;
+        expect(bloc.state.sessionGeneration, 2);
+        expect(client2.frameConsumerCalls.last.active, isTrue);
+
+        bloc.acknowledgeFrame(
+          const VncFrameToken(
+            sessionGeneration: 1,
+            surfaceEpoch: 2,
+            frameId: 5,
+            consumerId: 1,
+          ),
+        );
+        expect(client2.acknowledgedTokens, isEmpty);
       },
     );
   });

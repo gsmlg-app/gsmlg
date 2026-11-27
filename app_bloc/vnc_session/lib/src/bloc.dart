@@ -17,7 +17,7 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
     VncSessionClient Function()? clientFactory,
     this.autoSelectPrimaryDisplay = false,
     this.onDiagnostic,
-  }) : _clientFactory = clientFactory ?? VncIsolateClient.new,
+  }) : _clientFactory = clientFactory,
        super(const VncSessionState()) {
     on<VncSessionConnect>(_onConnect);
     on<VncSessionSubmitCredentials>(_onSubmitCredentials);
@@ -33,7 +33,7 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
     on<_VncClientEventReceived>(_onClientEventReceived);
   }
 
-  final VncSessionClient Function() _clientFactory;
+  final VncSessionClient Function()? _clientFactory;
 
   /// When `true` and a macOS `RFB 003.889` server opens on a combined
   /// multi-display view (`currentDisplayId == null` with multiple displays),
@@ -50,15 +50,172 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
   VncSessionClient? _client;
   StreamSubscription<VncClientEvent>? _subscription;
   int _sessionGeneration = 0;
+  int _currentSurfaceEpoch = 0;
   VncFrameData? _latestFrame;
   bool _didAutoSelectPrimary = false;
   bool _isClosing = false;
 
+  // Primary rendering consumer tracking.
+  bool _hasExplicitPrimaryConsumer = false;
+  int? _primaryConsumerId;
+  bool _primaryConsumerActive = false;
+  VncFrameToken? _inTransitToCanvasToken;
+
+  // Periodic UI-side diagnostics accumulator (combined with worker metrics).
+  final Stopwatch _uiWindowWatch = Stopwatch()..start();
+  int _uiWindowStartUs = 0;
+  int _uiFramesReceived = 0;
+  int _uiFramesAccepted = 0;
+  int _uiFramesDiscarded = 0;
+  int _uiFramesFailed = 0;
+  int _uiPaintCommits = 0;
+  int _uiUniqueRemoteImagesPainted = 0;
+  int _uiActiveConversions = 0;
+  int _uiMaxActiveConversions = 0;
+  int _uiPendingFrameSlots = 0;
+  final List<int> _uiDecodeSamplesUs = <int>[];
+  final List<int> _uiBuildSamplesUs = <int>[];
+  final List<int> _uiRasterSamplesUs = <int>[];
+  VncPipelineDiagnostics? _latestDiagnostics;
+
   /// Broadcast stream of decoded RGBA desktop frames for canvas rendering.
   Stream<VncFrameData> get frames => _framesController.stream;
 
-  /// Most recent frame received for the active session, if any.
+  /// Most recent frame received for the active session, if any (at most one
+  /// retained RGBA slot; cleared on disconnect, reconnect, surface reset, or
+  /// consumer hide/detach).
   VncFrameData? get latestFrame => _latestFrame;
+
+  /// Most recent combined worker + UI diagnostics snapshot, if any.
+  VncPipelineDiagnostics? get latestDiagnostics => _latestDiagnostics;
+
+  /// Updates the primary canvas consumer's attach/visibility state and forwards
+  /// it to the active VNC worker.
+  ///
+  /// Secondary/diagnostic listeners on [frames] must never call this method.
+  void updateFrameConsumer({
+    required int? consumerId,
+    required bool active,
+    bool requestInitialFrame = false,
+  }) {
+    if (_isClosing || isClosed) {
+      return;
+    }
+    _hasExplicitPrimaryConsumer = true;
+
+    if (!active) {
+      if (consumerId != null &&
+          _primaryConsumerId != null &&
+          consumerId != _primaryConsumerId) {
+        return;
+      }
+      _primaryConsumerActive = false;
+      _latestFrame = null;
+      final orphaned = _inTransitToCanvasToken;
+      _inTransitToCanvasToken = null;
+      if (orphaned != null) {
+        _client?.acknowledgeFrame(orphaned);
+      }
+      _client?.setFrameConsumer(
+        consumerId: consumerId,
+        active: false,
+        requestInitialFrame: false,
+      );
+      return;
+    }
+
+    if (consumerId == null) {
+      return;
+    }
+    if (_primaryConsumerId != null && consumerId < _primaryConsumerId!) {
+      return;
+    }
+    _primaryConsumerId = consumerId;
+    _primaryConsumerActive = true;
+    _client?.setFrameConsumer(
+      consumerId: consumerId,
+      active: true,
+      requestInitialFrame: requestInitialFrame,
+    );
+  }
+
+  /// Marks that the primary canvas renderer synchronously received a live
+  /// stream frame (clearing any in-transit stream-queue orphan tracking).
+  void markFrameReceived(VncFrameToken token) {
+    if (_inTransitToCanvasToken == token) {
+      _inTransitToCanvasToken = null;
+    }
+  }
+
+  /// Forwards a primary renderer's frame consumption acknowledgement to the
+  /// active client when [token] belongs to the current session.
+  void acknowledgeFrame(
+    VncFrameToken token, {
+    VncFrameConsumptionOutcome outcome = VncFrameConsumptionOutcome.accepted,
+  }) {
+    if (_inTransitToCanvasToken == token) {
+      _inTransitToCanvasToken = null;
+    }
+    if (_isClosing || isClosed) {
+      return;
+    }
+    if (token.sessionGeneration != 0 &&
+        token.sessionGeneration != _sessionGeneration) {
+      return;
+    }
+    _client?.acknowledgeFrame(token);
+  }
+
+  /// Records a single UI-isolate image conversion completion metric.
+  void recordUiFrameMetric(VncUiFrameMetric metric) {
+    if (_isClosing || isClosed) {
+      return;
+    }
+    switch (metric.outcome) {
+      case VncFrameConsumptionOutcome.accepted:
+        _uiFramesAccepted++;
+      case VncFrameConsumptionOutcome.discarded:
+        _uiFramesDiscarded++;
+      case VncFrameConsumptionOutcome.failed:
+        _uiFramesFailed++;
+    }
+    if (_uiDecodeSamplesUs.length < 256) {
+      _uiDecodeSamplesUs.add(metric.decodeDurationUs);
+    }
+    _uiActiveConversions = metric.activeConversions;
+    if (metric.activeConversions > _uiMaxActiveConversions) {
+      _uiMaxActiveConversions = metric.activeConversions;
+    }
+    _uiPendingFrameSlots = metric.hasPendingFrame ? 1 : 0;
+  }
+
+  /// Records a Flutter canvas paint commit.
+  ///
+  /// [isNewRemoteImage] must be `true` only the first time a newly accepted
+  /// remote `ui.Image` is painted (not on cursor/pan repaints of the same
+  /// image).
+  void recordPaintCommit({required bool isNewRemoteImage}) {
+    if (_isClosing || isClosed) {
+      return;
+    }
+    _uiPaintCommits++;
+    if (isNewRemoteImage) {
+      _uiUniqueRemoteImagesPainted++;
+    }
+  }
+
+  /// Records one Flutter frame's UI build and raster durations in microseconds.
+  void recordFlutterFrameTiming({required int buildUs, required int rasterUs}) {
+    if (_isClosing || isClosed) {
+      return;
+    }
+    if (_uiBuildSamplesUs.length < 256) {
+      _uiBuildSamplesUs.add(buildUs);
+    }
+    if (_uiRasterSamplesUs.length < 256) {
+      _uiRasterSamplesUs.add(rasterUs);
+    }
+  }
 
   /// Low-latency helper for sending pointer events directly to the active
   /// client when connected and not in view-only mode.
@@ -116,8 +273,11 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
       return;
     }
     final generation = ++_sessionGeneration;
+    _currentSurfaceEpoch = 0;
     _latestFrame = null;
+    _inTransitToCanvasToken = null;
     _didAutoSelectPrimary = false;
+    _resetUiDiagnosticsWindow();
     await _teardownClient();
 
     if (_isClosing || isClosed || generation != _sessionGeneration) {
@@ -131,6 +291,8 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
     emit(
       state.copyWith(
         status: VncSessionStatus.connecting,
+        sessionGeneration: generation,
+        surfaceEpoch: 0,
         config: effectiveConfig,
         clearDesktopInfo: true,
         width: 0,
@@ -149,18 +311,43 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
     );
 
     try {
-      final client = _clientFactory();
+      final client =
+          _clientFactory?.call() ??
+          VncIsolateClient(sessionGeneration: generation);
       _client = client;
+      if (_hasExplicitPrimaryConsumer &&
+          _primaryConsumerActive &&
+          _primaryConsumerId != null) {
+        client.setFrameConsumer(
+          consumerId: _primaryConsumerId,
+          active: true,
+          requestInitialFrame: true,
+        );
+      }
       _subscription = client.events.listen(
         (clientEvent) {
           if (_isClosing || isClosed || generation != _sessionGeneration) {
             return;
           }
-          if (clientEvent is VncFrameEvent) {
-            _latestFrame = clientEvent.frame;
-            if (!_framesController.isClosed) {
-              _framesController.add(clientEvent.frame);
+          if (clientEvent is VncConnectedEvent) {
+            if (clientEvent.surfaceEpoch > 0) {
+              _currentSurfaceEpoch = clientEvent.surfaceEpoch;
             }
+          } else if (clientEvent is VncResizedEvent) {
+            if (clientEvent.surfaceEpoch > 0 &&
+                clientEvent.surfaceEpoch != _currentSurfaceEpoch) {
+              _currentSurfaceEpoch = clientEvent.surfaceEpoch;
+              _latestFrame = null;
+            } else if (_latestFrame != null &&
+                (_latestFrame!.width != clientEvent.width ||
+                    _latestFrame!.height != clientEvent.height)) {
+              _latestFrame = null;
+            }
+          } else if (clientEvent is VncFrameEvent) {
+            _handleIncomingFrame(client, clientEvent.frame);
+            return;
+          } else if (clientEvent is VncMetricsEvent) {
+            _handleWorkerMetrics(clientEvent.metrics);
             return;
           }
           add(_VncClientEventReceived(generation, clientEvent));
@@ -196,6 +383,116 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
         ),
       );
     }
+  }
+
+  void _handleIncomingFrame(VncSessionClient client, VncFrameData frame) {
+    if (frame.surfaceEpoch != 0 &&
+        _currentSurfaceEpoch != 0 &&
+        frame.surfaceEpoch < _currentSurfaceEpoch) {
+      client.acknowledgeFrame(frame.token);
+      return;
+    }
+
+    if (_hasExplicitPrimaryConsumer) {
+      if (!_primaryConsumerActive ||
+          (frame.consumerId != 0 && frame.consumerId != _primaryConsumerId)) {
+        client.acknowledgeFrame(frame.token);
+        return;
+      }
+      _uiFramesReceived++;
+      _latestFrame = frame;
+      _inTransitToCanvasToken = frame.token;
+      if (!_framesController.isClosed) {
+        _framesController.add(frame);
+      }
+      return;
+    }
+
+    _latestFrame = frame;
+    if (!_framesController.isClosed) {
+      _framesController.add(frame);
+    }
+  }
+
+  void _handleWorkerMetrics(VncWorkerMetrics workerMetrics) {
+    final nowUs = _uiWindowWatch.elapsedMicroseconds;
+    final windowUs = nowUs - _uiWindowStartUs;
+    _uiWindowStartUs = nowUs;
+
+    final uiMetrics = VncUiMetrics(
+      windowDurationUs: windowUs > 0
+          ? windowUs
+          : workerMetrics.windowDurationUs,
+      framesReceived: _uiFramesReceived,
+      framesAccepted: _uiFramesAccepted,
+      framesDiscarded: _uiFramesDiscarded,
+      framesFailed: _uiFramesFailed,
+      imageDecodeP50Us: _percentileUs(_uiDecodeSamplesUs, 0.50),
+      imageDecodeP95Us: _percentileUs(_uiDecodeSamplesUs, 0.95),
+      flutterPaintCommits: _uiPaintCommits,
+      uniqueRemoteImagesPainted: _uiUniqueRemoteImagesPainted,
+      uiBuildP50Us: _percentileUs(_uiBuildSamplesUs, 0.50),
+      uiBuildP95Us: _percentileUs(_uiBuildSamplesUs, 0.95),
+      rasterP50Us: _percentileUs(_uiRasterSamplesUs, 0.50),
+      rasterP95Us: _percentileUs(_uiRasterSamplesUs, 0.95),
+      retainedRgbaSlots: _latestFrame != null ? 1 : 0,
+      activeConversions: _uiActiveConversions,
+      maxActiveConversions: _uiMaxActiveConversions,
+      pendingFrameSlots: _uiPendingFrameSlots,
+    );
+
+    _uiFramesReceived = 0;
+    _uiFramesAccepted = 0;
+    _uiFramesDiscarded = 0;
+    _uiFramesFailed = 0;
+    _uiPaintCommits = 0;
+    _uiUniqueRemoteImagesPainted = 0;
+    _uiMaxActiveConversions = _uiActiveConversions;
+    _uiDecodeSamplesUs.clear();
+    _uiBuildSamplesUs.clear();
+    _uiRasterSamplesUs.clear();
+
+    final diagnostics = VncPipelineDiagnostics(
+      worker: workerMetrics,
+      ui: uiMetrics,
+    );
+    _latestDiagnostics = diagnostics;
+
+    if (workerMetrics.updateMessages > 0 ||
+        workerMetrics.snapshotsPublished > 0 ||
+        uiMetrics.framesReceived > 0 ||
+        uiMetrics.framesAccepted > 0) {
+      onDiagnostic?.call(diagnostics.toSummaryString());
+    }
+  }
+
+  void _resetUiDiagnosticsWindow() {
+    _uiWindowStartUs = _uiWindowWatch.elapsedMicroseconds;
+    _uiFramesReceived = 0;
+    _uiFramesAccepted = 0;
+    _uiFramesDiscarded = 0;
+    _uiFramesFailed = 0;
+    _uiPaintCommits = 0;
+    _uiUniqueRemoteImagesPainted = 0;
+    _uiActiveConversions = 0;
+    _uiMaxActiveConversions = 0;
+    _uiPendingFrameSlots = 0;
+    _uiDecodeSamplesUs.clear();
+    _uiBuildSamplesUs.clear();
+    _uiRasterSamplesUs.clear();
+    _latestDiagnostics = null;
+  }
+
+  static int _percentileUs(List<int> samples, double quantile) {
+    if (samples.isEmpty) {
+      return 0;
+    }
+    final sorted = List<int>.of(samples)..sort();
+    final index = ((sorted.length - 1) * quantile).round().clamp(
+      0,
+      sorted.length - 1,
+    );
+    return sorted[index];
   }
 
   void _onSubmitCredentials(
@@ -241,7 +538,9 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
       return;
     }
     final generation = ++_sessionGeneration;
+    _currentSurfaceEpoch = 0;
     _latestFrame = null;
+    _inTransitToCanvasToken = null;
     _didAutoSelectPrimary = false;
     await _teardownClient();
     if (_isClosing || isClosed || generation != _sessionGeneration) {
@@ -250,6 +549,8 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
     emit(
       state.copyWith(
         status: VncSessionStatus.disconnected,
+        sessionGeneration: generation,
+        surfaceEpoch: 0,
         screens: const [],
         clearActiveRegion: true,
         serverSideDisplaySwitch: false,
@@ -378,10 +679,15 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
             clearError: true,
           ),
         );
-      case VncConnectedEvent(:final desktopInfo):
+      case VncConnectedEvent(:final desktopInfo, :final surfaceEpoch):
+        final effectiveEpoch = surfaceEpoch > 0
+            ? surfaceEpoch
+            : (state.surfaceEpoch > 0 ? state.surfaceEpoch : 1);
         emit(
           state.copyWith(
             status: VncSessionStatus.connected,
+            sessionGeneration: event.generation,
+            surfaceEpoch: effectiveEpoch,
             desktopInfo: desktopInfo,
             width: desktopInfo.width,
             height: desktopInfo.height,
@@ -403,9 +709,16 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
         :final hasScreens,
         :final hasCurrentDisplayId,
         :final currentDisplayId,
+        :final surfaceEpoch,
       ):
+        final nextEpoch = surfaceEpoch > 0
+            ? surfaceEpoch
+            : (state.surfaceEpoch + 1);
         if (_latestFrame != null &&
-            (_latestFrame!.width != width || _latestFrame!.height != height)) {
+            ((_latestFrame!.surfaceEpoch > 0 &&
+                    _latestFrame!.surfaceEpoch != nextEpoch) ||
+                _latestFrame!.width != width ||
+                _latestFrame!.height != height)) {
           _latestFrame = null;
         }
         final effectiveScreens = hasScreens ? screens : state.screens;
@@ -431,6 +744,7 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
           }
           emit(
             state.copyWith(
+              surfaceEpoch: nextEpoch,
               width: width,
               height: height,
               screens: effectiveScreens,
@@ -470,6 +784,7 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
           }
           emit(
             state.copyWith(
+              surfaceEpoch: nextEpoch,
               width: width,
               height: height,
               screens: effectiveScreens,
@@ -485,6 +800,8 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
         }
       case VncDiagnosticEvent(:final message):
         onDiagnostic?.call(message);
+      case VncMetricsEvent(:final metrics):
+        _handleWorkerMetrics(metrics);
       case VncCursorEvent(:final cursor):
         emit(state.copyWith(cursor: cursor));
       case VncClipboardEvent(:final text):
@@ -495,6 +812,8 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
           ),
         );
       case VncDisconnectedEvent(:final reason):
+        _latestFrame = null;
+        _inTransitToCanvasToken = null;
         onDiagnostic?.call('Disconnected${reason != null ? ": $reason" : ""}');
         emit(
           state.copyWith(
@@ -506,6 +825,8 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
           ),
         );
       case VncErrorEvent(:final error):
+        _latestFrame = null;
+        _inTransitToCanvasToken = null;
         onDiagnostic?.call('Error: ${error.message}');
         emit(
           state.copyWith(
@@ -533,6 +854,7 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
       sharedDesktop: base.sharedDesktop,
       connectTimeout: base.connectTimeout,
       enableAppleExtensions: base.enableAppleExtensions,
+      targetFrameRate: base.targetFrameRate,
     );
   }
 
@@ -565,6 +887,7 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
     _isClosing = true;
     _sessionGeneration++;
     _latestFrame = null;
+    _inTransitToCanvasToken = null;
     try {
       await _teardownClient();
     } finally {
