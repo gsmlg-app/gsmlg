@@ -134,11 +134,16 @@ class MainProvider extends StatelessWidget {
             semanticIndex: context.read<MediaPipeMemorySemanticIndex>(),
           ),
         ),
+        RepositoryProvider<ShellExecutionService?>(
+          create: (context) => createShellExecutionService(context, database),
+          dispose: (shell) => shell?.dispose(),
+        ),
         RepositoryProvider<AgentServicesServer>(
           create: (context) => AgentServicesServer(
             secrets: VaultSecretReader(vault),
             data: DatabaseToolDataSource(database),
             memory: context.read<ScopedMemoryProvider>(),
+            shell: context.read<ShellExecutionService?>(),
             sessionStore: context.read<ChatStorageRepository>(),
             // No lease here: ChatBloc holds the FIFO LocalModelAccess lease
             // for the whole local run, so leasing per generation would

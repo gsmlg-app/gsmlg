@@ -58,6 +58,16 @@ void main() {
 
   Future<void> save(WidgetTester tester, bool Function() done) async {
     final button = find.widgetWithText(FilledButton, 'Save');
+    await tester.scrollUntilVisible(
+      button,
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.ensureVisible(button);
     await tester.tap(button);
     for (var i = 0; i < 50 && !done(); i += 1) {
@@ -104,7 +114,18 @@ void main() {
     expect(agent.instructions, 'Write clearly.');
     // Turning "All tools" off starts from every tool; whois was unchecked.
     expect(agent.allowedTools, isNot(contains('whois_lookup')));
-    expect(agent.allowedTools, containsAll(['web_fetch', 'ip_geolocation']));
+    expect(
+      agent.allowedTools,
+      containsAll([
+        'web_fetch',
+        'ip_geolocation',
+        'list_shell_hosts',
+        'exec_command',
+        'write_stdin',
+        'read_process_output',
+        'terminate_session',
+      ]),
+    );
     // Saving a new agent lands on its sessions screen.
     final sessions = tester.widget<AgentSessionsScreen>(
       find.byType(AgentSessionsScreen),

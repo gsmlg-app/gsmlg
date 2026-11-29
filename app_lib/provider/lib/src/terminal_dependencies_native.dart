@@ -1,4 +1,8 @@
+import 'dart:io' show Platform;
+
+import 'package:app_agent/app_agent.dart';
 import 'package:app_database/app_database.dart';
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:app_secure_storage/app_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +13,24 @@ import 'package:terminal_hosts/terminal_hosts.dart';
 import 'package:terminal_tab_bloc/terminal_tab_bloc.dart';
 import 'package:terminal_settings_bloc/terminal_settings_bloc.dart';
 import 'terminal_session_bloc.dart';
+
+ShellExecutionService? createShellExecutionService(
+  BuildContext context,
+  AppDatabase database,
+) {
+  final credentials = context.read<SshCredentialRepository>();
+  final hostKeyStore = context.read<SshHostKeyStore>();
+  return ShellExecutionService(
+    hostResolver: DatabaseSshShellHostResolver(
+      database: database,
+      credentials: credentials,
+      hostKeyStore: hostKeyStore,
+    ),
+    mobileLocalHostProvider: Platform.isAndroid
+        ? () => AndroidConnector().createHost()
+        : (Platform.isIOS ? () => IosConnector().createHost() : null),
+  );
+}
 
 List<RepositoryProvider<dynamic>> terminalRepositories(AppDatabase database) =>
     [

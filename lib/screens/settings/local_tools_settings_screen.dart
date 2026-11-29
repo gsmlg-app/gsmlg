@@ -16,12 +16,15 @@ class LocalToolsSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tools = context.read<ToolExecutor>().toolDefinitions;
+    final executorTools = context.read<ToolExecutor>().toolDefinitions;
+    final shellTools = ShellExecutionService.defaultToolDefinitions;
+    final tools = [...executorTools, ...shellTools];
     final groups = <_ToolGroup>[
+      _ToolGroup(title: 'Shell Tools', icon: Icons.terminal, tools: shellTools),
       _ToolGroup(
         title: 'Lookup Tools',
         icon: Icons.search,
-        tools: tools
+        tools: executorTools
             .where(
               (tool) => const {
                 'whois_lookup',
@@ -35,14 +38,14 @@ class LocalToolsSettingsScreen extends StatelessWidget {
       _ToolGroup(
         title: 'Domain Tools',
         icon: Icons.dns,
-        tools: tools
+        tools: executorTools
             .where((tool) => tool.name.startsWith('domain_'))
             .toList(growable: false),
       ),
       _ToolGroup(
         title: 'Vultr Tools',
         icon: Icons.cloud_queue,
-        tools: tools
+        tools: executorTools
             .where((tool) => tool.name.startsWith('vultr_'))
             .toList(growable: false),
       ),

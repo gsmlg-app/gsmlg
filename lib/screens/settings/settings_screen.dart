@@ -173,10 +173,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               title: const Text('Local Tools'),
                               value: Builder(
                                 builder: (context) {
-                                  final count = context
-                                      .read<ToolExecutor>()
-                                      .toolDefinitions
-                                      .length;
+                                  final count =
+                                      context
+                                          .read<ToolExecutor>()
+                                          .toolDefinitions
+                                          .length +
+                                      ShellExecutionService
+                                          .defaultToolDefinitions
+                                          .length;
                                   return Text(
                                     '$count tool${count == 1 ? '' : 's'} available',
                                   );
