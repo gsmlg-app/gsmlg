@@ -215,10 +215,13 @@ class VncViewerCanvas extends StatefulWidget {
     this.scaleMode = VncScaleMode.fit,
     this.touchMode = VncTouchMode.direct,
     this.viewOnly = false,
+    this.requestFocusOnTouch = true,
     this.focusNode,
     this.onPointerEvent,
     this.onScrollEvent,
     this.onKeyEvent,
+    this.onTouchTap,
+    this.onThreeFingerTap,
     this.onConsumerStateChanged,
     this.onFrameReceived,
     this.onFrameConsumed,
@@ -238,6 +241,7 @@ class VncViewerCanvas extends StatefulWidget {
   final VncScaleMode scaleMode;
   final VncTouchMode touchMode;
   final bool viewOnly;
+  final bool requestFocusOnTouch;
   final FocusNode? focusNode;
   final void Function(int x, int y, int buttonMask)? onPointerEvent;
   final void Function({
@@ -251,6 +255,8 @@ class VncViewerCanvas extends StatefulWidget {
   })?
   onScrollEvent;
   final void Function(int keysym, bool down)? onKeyEvent;
+  final VoidCallback? onTouchTap;
+  final VoidCallback? onThreeFingerTap;
   final void Function(VncFrameConsumerState state)? onConsumerStateChanged;
   final void Function(VncFrameToken token)? onFrameReceived;
   final void Function(VncFrameToken token, VncFrameConsumptionOutcome outcome)?
@@ -318,7 +324,13 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
   final Map<int, Offset> _trackpadLastPositions = {};
   int _trackpadMaxPointers = 0;
   bool _trackpadMoved = false;
-  bool _touchTrackpadScrolling = false;
+
+  bool _touchTwoFingerScrolling = false;
+  Offset? _touchTwoFingerScrollRemote;
+
+  final Map<int, Offset> _threeFingerDownPositions = {};
+  int _threeFingerMaxPointers = 0;
+  bool _threeFingerMoved = false;
 
   bool _hardwareTrackpadScrolling = false;
   Offset? _hardwareTrackpadScrollRemote;
@@ -563,6 +575,7 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
     }
 
     if (widget.touchMode != oldWidget.touchMode) {
+      _cancelTouchTwoFingerScroll(ignoreViewOnly: true);
       _resetTrackpadGesture();
     }
 
@@ -570,6 +583,7 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
       _releasePressedKeys();
       _releaseDesktopMouseButtons(ignoreViewOnly: true);
       _cancelHardwareTrackpadScroll(ignoreViewOnly: true);
+      _cancelTouchTwoFingerScroll(ignoreViewOnly: true);
       _resetTrackpadGesture();
     }
 
@@ -585,6 +599,7 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
     WidgetsBinding.instance.removeObserver(this);
     _releasePressedKeys();
     _cancelHardwareTrackpadScroll();
+    _cancelTouchTwoFingerScroll();
     _frameSub?.cancel();
     _frameSub = null;
     _dropPendingEntry();
@@ -1142,14 +1157,83 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
     }
   }
 
-  void _resetTrackpadGesture() {
-    if (_touchTrackpadScrolling) {
-      _touchTrackpadScrolling = false;
-      final cursor = _virtualCursor;
-      if (cursor != null && widget.onScrollEvent != null) {
-        widget.onScrollEvent!(
-          x: cursor.dx.round(),
-          y: cursor.dy.round(),
+  void _handleTouchTwoFingerScrollStart(Offset globalMidpoint) {
+    if (widget.viewOnly) return;
+    if (widget.requestFocusOnTouch) {
+      _effectiveFocusNode.requestFocus();
+    }
+    Offset? remote;
+    if (widget.touchMode == VncTouchMode.trackpad) {
+      remote = _ensureVirtualCursor();
+    } else {
+      final box = context.findRenderObject() as RenderBox?;
+      if (box != null && box.hasSize) {
+        remote = _mapViewportPoint(box.globalToLocal(globalMidpoint));
+      }
+      if (remote != null) {
+        _lastRemotePointer = remote;
+        // Move the remote pointer under the two fingers before scrolling so
+        // macOS scrolls the pane/window directly beneath the user's touch.
+        _emitPointer(remote, 0);
+      }
+    }
+    if (remote == null) return;
+    _touchTwoFingerScrolling = true;
+    _touchTwoFingerScrollRemote = remote;
+    _emitScroll(
+      remote,
+      deltaX: 0,
+      deltaY: 0,
+      isContinuous: true,
+      scrollPhase: AppleRfbScrollPhase.began,
+    );
+  }
+
+  void _handleTouchTwoFingerScrollUpdate(Offset delta) {
+    if (widget.viewOnly || !_touchTwoFingerScrolling) return;
+    final remote = widget.touchMode == VncTouchMode.trackpad
+        ? (_virtualCursor ?? _touchTwoFingerScrollRemote)
+        : _touchTwoFingerScrollRemote;
+    if (remote == null || delta == Offset.zero) return;
+    _touchTwoFingerScrollRemote = remote;
+    _emitScroll(
+      remote,
+      deltaX: delta.dx,
+      deltaY: delta.dy,
+      isContinuous: true,
+      scrollPhase: AppleRfbScrollPhase.changed,
+    );
+  }
+
+  void _handleTouchTwoFingerScrollEnd({required bool cancelled}) {
+    if (!_touchTwoFingerScrolling) return;
+    final remote = _touchTwoFingerScrollRemote;
+    _touchTwoFingerScrolling = false;
+    _touchTwoFingerScrollRemote = null;
+    if (remote != null && !widget.viewOnly) {
+      _emitScroll(
+        remote,
+        deltaX: 0,
+        deltaY: 0,
+        isContinuous: true,
+        scrollPhase: cancelled
+            ? AppleRfbScrollPhase.cancelled
+            : AppleRfbScrollPhase.ended,
+      );
+    }
+  }
+
+  void _cancelTouchTwoFingerScroll({bool ignoreViewOnly = false}) {
+    if (!_touchTwoFingerScrolling) return;
+    final remote = _touchTwoFingerScrollRemote;
+    _touchTwoFingerScrolling = false;
+    _touchTwoFingerScrollRemote = null;
+    if (remote != null && (ignoreViewOnly || !widget.viewOnly)) {
+      final onScroll = widget.onScrollEvent;
+      if (onScroll != null) {
+        onScroll(
+          x: remote.dx.round(),
+          y: remote.dy.round(),
           deltaX: 0,
           deltaY: 0,
           isContinuous: true,
@@ -1157,6 +1241,9 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
         );
       }
     }
+  }
+
+  void _resetTrackpadGesture() {
     _trackpadDownPositions.clear();
     _trackpadLastPositions.clear();
     _trackpadMaxPointers = 0;
@@ -1218,48 +1305,12 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
       _virtualCursor = next;
       setState(() {});
       _emitPointer(next, 0);
-    } else if (_trackpadDownPositions.length == 2) {
-      final cursor = _ensureVirtualCursor();
-      if (cursor == null) return;
-      if (!_touchTrackpadScrolling) {
-        _touchTrackpadScrolling = true;
-        _emitScroll(
-          cursor,
-          deltaX: 0,
-          deltaY: 0,
-          isContinuous: true,
-          scrollPhase: AppleRfbScrollPhase.began,
-        );
-      }
-      // Both fingers emit PointerMoveEvent; halving each pointer's delta yields
-      // the exact two-finger centroid displacement.
-      _emitScroll(
-        cursor,
-        deltaX: delta.dx * 0.5,
-        deltaY: delta.dy * 0.5,
-        isContinuous: true,
-        scrollPhase: AppleRfbScrollPhase.changed,
-      );
     }
   }
 
   void _handleTrackpadPointerUp(PointerUpEvent event) {
     _trackpadDownPositions.remove(event.pointer);
     _trackpadLastPositions.remove(event.pointer);
-
-    if (_touchTrackpadScrolling && _trackpadDownPositions.length < 2) {
-      _touchTrackpadScrolling = false;
-      final cursor = _virtualCursor;
-      if (cursor != null && !widget.viewOnly) {
-        _emitScroll(
-          cursor,
-          deltaX: 0,
-          deltaY: 0,
-          isContinuous: true,
-          scrollPhase: AppleRfbScrollPhase.ended,
-        );
-      }
-    }
 
     if (_trackpadDownPositions.isEmpty) {
       if (!widget.viewOnly && !_trackpadMoved) {
@@ -1268,7 +1319,9 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
           if (_trackpadMaxPointers == 1) {
             _emitPointer(cursor, 1);
             _emitPointer(cursor, 0);
-          } else if (_trackpadMaxPointers >= 2) {
+            widget.onTouchTap?.call();
+          } else if (_trackpadMaxPointers == 2 ||
+              (_trackpadMaxPointers >= 3 && widget.onThreeFingerTap == null)) {
             _emitPointer(cursor, 4);
             _emitPointer(cursor, 0);
           }
@@ -1282,22 +1335,48 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
   void _handleTrackpadPointerCancel(PointerCancelEvent event) {
     _trackpadDownPositions.remove(event.pointer);
     _trackpadLastPositions.remove(event.pointer);
-    if (_touchTrackpadScrolling && _trackpadDownPositions.length < 2) {
-      _touchTrackpadScrolling = false;
-      final cursor = _virtualCursor;
-      if (cursor != null && !widget.viewOnly) {
-        _emitScroll(
-          cursor,
-          deltaX: 0,
-          deltaY: 0,
-          isContinuous: true,
-          scrollPhase: AppleRfbScrollPhase.cancelled,
-        );
-      }
-    }
     if (_trackpadDownPositions.isEmpty) {
       _trackpadMaxPointers = 0;
       _trackpadMoved = false;
+    }
+  }
+
+  void _handleThreeFingerPointerDown(PointerDownEvent event) {
+    _threeFingerDownPositions[event.pointer] = event.localPosition;
+    _threeFingerMaxPointers = math.max(
+      _threeFingerMaxPointers,
+      _threeFingerDownPositions.length,
+    );
+  }
+
+  void _handleThreeFingerPointerMove(PointerMoveEvent event) {
+    final origin = _threeFingerDownPositions[event.pointer];
+    if (origin != null &&
+        (event.localPosition - origin).distance > _trackpadTapSlop) {
+      _threeFingerMoved = true;
+    }
+  }
+
+  void _handleThreeFingerPointerUp(PointerUpEvent event) {
+    _threeFingerDownPositions.remove(event.pointer);
+    if (_threeFingerDownPositions.isEmpty) {
+      final shouldFire =
+          !widget.viewOnly &&
+          !_threeFingerMoved &&
+          _threeFingerMaxPointers == 3;
+      _threeFingerMaxPointers = 0;
+      _threeFingerMoved = false;
+      if (shouldFire) {
+        widget.onThreeFingerTap?.call();
+      }
+    }
+  }
+
+  void _handleThreeFingerPointerCancel(PointerCancelEvent event) {
+    _threeFingerDownPositions.remove(event.pointer);
+    if (_threeFingerDownPositions.isEmpty) {
+      _threeFingerMaxPointers = 0;
+      _threeFingerMoved = false;
     }
   }
 
@@ -1307,11 +1386,14 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
         details.kind != PointerDeviceKind.touch) {
       return;
     }
-    _effectiveFocusNode.requestFocus();
+    if (widget.requestFocusOnTouch) {
+      _effectiveFocusNode.requestFocus();
+    }
     final remote = _mapViewportPoint(details.localPosition);
     if (remote == null) return;
     _emitPointer(remote, 1);
     _emitPointer(remote, 0);
+    widget.onTouchTap?.call();
   }
 
   void _handleDirectLongPressStart(LongPressStartDetails details) {
@@ -1320,7 +1402,9 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
         _lastPointerDownKind != PointerDeviceKind.touch) {
       return;
     }
-    _effectiveFocusNode.requestFocus();
+    if (widget.requestFocusOnTouch) {
+      _effectiveFocusNode.requestFocus();
+    }
     final remote = _mapViewportPoint(details.localPosition);
     if (remote == null) return;
     _emitPointer(remote, 4);
@@ -1442,15 +1526,20 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
             onPointerPanZoomEnd: _handleHardwareTrackpadPanZoomEnd,
             onPointerDown: (event) {
               _lastPointerDownKind = event.kind;
-              _effectiveFocusNode.requestFocus();
+              if (event.kind != PointerDeviceKind.touch ||
+                  widget.requestFocusOnTouch) {
+                _effectiveFocusNode.requestFocus();
+              }
               if (_isDesktopPointer(event.kind)) {
                 _handleDesktopPointer(
                   event.localPosition,
                   _mapMouseButtons(event.buttons),
                 );
-              } else if (event.kind == PointerDeviceKind.touch &&
-                  widget.touchMode == VncTouchMode.trackpad) {
-                _handleTrackpadPointerDown(event);
+              } else if (event.kind == PointerDeviceKind.touch) {
+                _handleThreeFingerPointerDown(event);
+                if (widget.touchMode == VncTouchMode.trackpad) {
+                  _handleTrackpadPointerDown(event);
+                }
               }
             },
             onPointerMove: (event) {
@@ -1459,9 +1548,11 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
                   event.localPosition,
                   _mapMouseButtons(event.buttons),
                 );
-              } else if (event.kind == PointerDeviceKind.touch &&
-                  widget.touchMode == VncTouchMode.trackpad) {
-                _handleTrackpadPointerMove(event);
+              } else if (event.kind == PointerDeviceKind.touch) {
+                _handleThreeFingerPointerMove(event);
+                if (widget.touchMode == VncTouchMode.trackpad) {
+                  _handleTrackpadPointerMove(event);
+                }
               }
             },
             onPointerUp: (event) {
@@ -1470,9 +1561,11 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
                   event.localPosition,
                   _mapMouseButtons(event.buttons),
                 );
-              } else if (event.kind == PointerDeviceKind.touch &&
-                  widget.touchMode == VncTouchMode.trackpad) {
-                _handleTrackpadPointerUp(event);
+              } else if (event.kind == PointerDeviceKind.touch) {
+                _handleThreeFingerPointerUp(event);
+                if (widget.touchMode == VncTouchMode.trackpad) {
+                  _handleTrackpadPointerUp(event);
+                }
               }
             },
             onPointerCancel: (event) {
@@ -1482,9 +1575,11 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
                   _lastRemotePointer = remote;
                 }
                 _releaseDesktopMouseButtons();
-              } else if (event.kind == PointerDeviceKind.touch &&
-                  widget.touchMode == VncTouchMode.trackpad) {
-                _handleTrackpadPointerCancel(event);
+              } else if (event.kind == PointerDeviceKind.touch) {
+                _handleThreeFingerPointerCancel(event);
+                if (widget.touchMode == VncTouchMode.trackpad) {
+                  _handleTrackpadPointerCancel(event);
+                }
               }
             },
             onPointerSignal: (event) {
@@ -1545,6 +1640,18 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
                                     ),
                                     (_) {},
                                   ),
+                              _TwoFingerScrollRecognizer:
+                                  GestureRecognizerFactoryWithHandlers<
+                                    _TwoFingerScrollRecognizer
+                                  >(_TwoFingerScrollRecognizer.new, (instance) {
+                                    instance
+                                      ..onScrollStart =
+                                          _handleTouchTwoFingerScrollStart
+                                      ..onScrollUpdate =
+                                          _handleTouchTwoFingerScrollUpdate
+                                      ..onScrollEnd =
+                                          _handleTouchTwoFingerScrollEnd;
+                                  }),
                             },
                       child: SizedBox(
                         width: childSize.width,
@@ -1610,6 +1717,246 @@ class _MouseDragClaimRecognizer extends OneSequenceGestureRecognizer {
         event is PointerCancelEvent ||
         event is PointerPanZoomEndEvent) {
       stopTrackingPointer(event.pointer);
+    }
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {}
+}
+
+/// Disambiguates two-finger touch parallel drags (remote scroll) from
+/// two-finger pinch gestures (local [InteractiveViewer] zoom).
+///
+/// Placed inside [InteractiveViewer] so that once a parallel two-finger drag is
+/// detected below Flutter's touch/pan slop, accepting wins the gesture arena
+/// and rejects [InteractiveViewer]'s `ScaleGestureRecognizer` before it can
+/// zoom or pan the viewport. Conversely, a pinch/spread gesture rejects so
+/// [InteractiveViewer] zooms natively without emitting remote scroll events.
+class _TwoFingerScrollRecognizer extends OneSequenceGestureRecognizer {
+  _TwoFingerScrollRecognizer({
+    this.onScrollStart,
+    this.onScrollUpdate,
+    this.onScrollEnd,
+  }) : super(supportedDevices: const {PointerDeviceKind.touch});
+
+  void Function(Offset globalMidpoint)? onScrollStart;
+  void Function(Offset delta)? onScrollUpdate;
+  void Function({required bool cancelled})? onScrollEnd;
+
+  static const double _scrollSlop = 8.0;
+  static const double _pinchSlopBothMoved = 10.0;
+  static const double _pinchSlopSingleMoved = 16.0;
+  static const double _singleFingerRejectSlop = 10.0;
+  static const double _maxSpanToCentroidRatio = 0.65;
+  static const double _anchoredPinchMinRatio = 1.25;
+
+  final List<int> _pointers = <int>[];
+  final Map<int, Offset> _downPositions = <int, Offset>{};
+  final Map<int, Offset> _positions = <int, Offset>{};
+  final Set<int> _twoFingerMovedPointers = <int>{};
+
+  Offset? _twoFingerStartA;
+  Offset? _twoFingerStartB;
+  Offset? _twoFingerStartMid;
+  Offset? _twoFingerLastMid;
+  double _twoFingerStartSpan = 0.0;
+  bool _acceptedScroll = false;
+
+  @override
+  String get debugDescription => 'vncTwoFingerTouchScroll';
+
+  void _resetTwoFingerAnchor() {
+    _twoFingerMovedPointers.clear();
+    if (_pointers.length == 2) {
+      final a = _positions[_pointers[0]]!;
+      final b = _positions[_pointers[1]]!;
+      _twoFingerStartA = a;
+      _twoFingerStartB = b;
+      _twoFingerStartMid = (a + b) / 2.0;
+      _twoFingerLastMid = _twoFingerStartMid;
+      _twoFingerStartSpan = (a - b).distance;
+    } else {
+      _twoFingerStartA = null;
+      _twoFingerStartB = null;
+      _twoFingerStartMid = null;
+      _twoFingerLastMid = null;
+      _twoFingerStartSpan = 0.0;
+    }
+  }
+
+  void _clearState() {
+    _pointers.clear();
+    _downPositions.clear();
+    _positions.clear();
+    _twoFingerMovedPointers.clear();
+    _twoFingerStartA = null;
+    _twoFingerStartB = null;
+    _twoFingerStartMid = null;
+    _twoFingerLastMid = null;
+    _twoFingerStartSpan = 0.0;
+  }
+
+  void _rejectAndStopAll() {
+    if (_acceptedScroll) {
+      _acceptedScroll = false;
+      onScrollEnd?.call(cancelled: true);
+    }
+    final active = _pointers.toList(growable: false);
+    _clearState();
+    for (final p in active) {
+      resolvePointer(p, GestureDisposition.rejected);
+      stopTrackingPointer(p);
+    }
+  }
+
+  void _endAcceptedScroll({required bool cancelled}) {
+    if (!_acceptedScroll) return;
+    _acceptedScroll = false;
+    onScrollEnd?.call(cancelled: cancelled);
+    final active = _pointers.toList(growable: false);
+    _clearState();
+    for (final p in active) {
+      stopTrackingPointer(p);
+    }
+  }
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (_acceptedScroll) {
+      _endAcceptedScroll(cancelled: false);
+      return;
+    }
+    if (_pointers.length >= 2) {
+      _rejectAndStopAll();
+      return;
+    }
+    startTrackingPointer(event.pointer, event.transform);
+    _pointers.add(event.pointer);
+    _downPositions[event.pointer] = event.position;
+    _positions[event.pointer] = event.position;
+    if (_pointers.length == 2) {
+      _resetTwoFingerAnchor();
+    }
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (!_positions.containsKey(event.pointer)) {
+      return;
+    }
+
+    if (event is PointerMoveEvent) {
+      _positions[event.pointer] = event.position;
+
+      if (_acceptedScroll) {
+        if (_pointers.length == 2) {
+          final a = _positions[_pointers[0]];
+          final b = _positions[_pointers[1]];
+          if (a != null && b != null) {
+            final mid = (a + b) / 2.0;
+            final prev = _twoFingerLastMid ?? mid;
+            _twoFingerLastMid = mid;
+            final delta = mid - prev;
+            if (delta != Offset.zero) {
+              onScrollUpdate?.call(delta);
+            }
+          }
+        }
+        return;
+      }
+
+      if (_pointers.length == 1) {
+        final origin = _downPositions[event.pointer];
+        if (origin != null &&
+            (event.position - origin).distance > _singleFingerRejectSlop) {
+          _rejectAndStopAll();
+        }
+        return;
+      }
+
+      if (_pointers.length == 2) {
+        final pA = _pointers[0];
+        final pB = _pointers[1];
+        final a = _positions[pA]!;
+        final b = _positions[pB]!;
+        final startA = _twoFingerStartA ?? a;
+        final startB = _twoFingerStartB ?? b;
+        final startMid = _twoFingerStartMid ?? ((startA + startB) / 2.0);
+        final moveA = a - startA;
+        final moveB = b - startB;
+        if ((event.position - (event.pointer == pA ? startA : startB))
+                .distance >=
+            1.5) {
+          _twoFingerMovedPointers.add(event.pointer);
+        }
+
+        final currMid = (a + b) / 2.0;
+        final currSpan = (a - b).distance;
+        final centroidDelta = (currMid - startMid).distance;
+        final spanDelta = (currSpan - _twoFingerStartSpan).abs();
+        final dot = moveA.dx * moveB.dx + moveA.dy * moveB.dy;
+        final bothMoved = _twoFingerMovedPointers.length == 2;
+
+        final isBothMovedPinch =
+            bothMoved &&
+            spanDelta >= _pinchSlopBothMoved &&
+            (dot <= 0 || spanDelta > centroidDelta * _maxSpanToCentroidRatio);
+        final isAnchoredPinch =
+            spanDelta >= _pinchSlopSingleMoved &&
+            spanDelta > centroidDelta * _anchoredPinchMinRatio;
+        if (isBothMovedPinch || isAnchoredPinch) {
+          _rejectAndStopAll();
+          return;
+        }
+
+        if (bothMoved &&
+            centroidDelta >= _scrollSlop &&
+            spanDelta <= centroidDelta * _maxSpanToCentroidRatio &&
+            dot >= 0) {
+          _acceptedScroll = true;
+          resolve(GestureDisposition.accepted);
+          onScrollStart?.call(startMid);
+          final initialDelta = currMid - startMid;
+          _twoFingerLastMid = currMid;
+          if (initialDelta != Offset.zero) {
+            onScrollUpdate?.call(initialDelta);
+          }
+        }
+      }
+      return;
+    }
+
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      final cancelled = event is PointerCancelEvent;
+      if (_acceptedScroll) {
+        _endAcceptedScroll(cancelled: cancelled);
+        return;
+      }
+      _pointers.remove(event.pointer);
+      _downPositions.remove(event.pointer);
+      _positions.remove(event.pointer);
+      _twoFingerMovedPointers.remove(event.pointer);
+      resolvePointer(event.pointer, GestureDisposition.rejected);
+      stopTrackingPointer(event.pointer);
+      if (_pointers.length < 2) {
+        _resetTwoFingerAnchor();
+      }
+    }
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    super.rejectGesture(pointer);
+    if (_acceptedScroll) {
+      _endAcceptedScroll(cancelled: true);
+      return;
+    }
+    _pointers.remove(pointer);
+    _downPositions.remove(pointer);
+    _positions.remove(pointer);
+    _twoFingerMovedPointers.remove(pointer);
+    if (_pointers.length < 2) {
+      _resetTwoFingerAnchor();
     }
   }
 

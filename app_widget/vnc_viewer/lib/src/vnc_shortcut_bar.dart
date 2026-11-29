@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:app_vnc/app_vnc.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'vnc_apple_shortcuts.dart';
 
@@ -13,6 +15,8 @@ class VncShortcutBar extends StatefulWidget {
     super.key,
     required this.onKeyEvent,
     this.enabled = true,
+    this.autoOpenTextInput = false,
+    this.softKeyboardRequestId = 0,
     this.showAppleShortcuts = false,
     this.launchpadTooltip = 'Launchpad',
     this.missionControlTooltip = 'Mission Control',
@@ -21,10 +25,13 @@ class VncShortcutBar extends StatefulWidget {
     this.textInputHint = 'Type text to send...',
     this.closeKeyboardTooltip = 'Close keyboard input',
     this.onTextInputClosed,
+    this.onTextInputVisibilityChanged,
   });
 
   final void Function(int keysym, bool down) onKeyEvent;
   final bool enabled;
+  final bool autoOpenTextInput;
+  final int softKeyboardRequestId;
   final bool showAppleShortcuts;
   final String launchpadTooltip;
   final String missionControlTooltip;
@@ -33,6 +40,7 @@ class VncShortcutBar extends StatefulWidget {
   final String textInputHint;
   final String closeKeyboardTooltip;
   final VoidCallback? onTextInputClosed;
+  final ValueChanged<bool>? onTextInputVisibilityChanged;
 
   @override
   State<VncShortcutBar> createState() => _VncShortcutBarState();
@@ -53,6 +61,14 @@ class _VncShortcutBarState extends State<VncShortcutBar> {
     _textController = TextEditingController(text: _sentinel);
     _textController.selection = const TextSelection.collapsed(offset: 1);
     _textFocusNode = FocusNode(debugLabel: 'VncShortcutBarInput');
+    if (widget.autoOpenTextInput && widget.enabled) {
+      _showTextInput = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_showTextInput || !widget.enabled) return;
+        _requestSoftKeyboardFocus();
+        widget.onTextInputVisibilityChanged?.call(true);
+      });
+    }
   }
 
   @override
@@ -64,8 +80,58 @@ class _VncShortcutBarState extends State<VncShortcutBar> {
         setState(() {
           _showTextInput = false;
         });
+        widget.onTextInputVisibilityChanged?.call(false);
       }
+      return;
     }
+    if (widget.enabled &&
+        widget.softKeyboardRequestId != oldWidget.softKeyboardRequestId) {
+      _openTextInput(forceReopen: true);
+    }
+  }
+
+  void _openTextInput({bool forceReopen = false}) {
+    if (!widget.enabled) return;
+    if (!_showTextInput) {
+      setState(() {
+        _showTextInput = true;
+      });
+    }
+    _resetSentinel();
+    widget.onTextInputVisibilityChanged?.call(true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _showTextInput && widget.enabled) {
+        _requestSoftKeyboardFocus(forceReopen: forceReopen);
+      }
+    });
+  }
+
+  void _requestSoftKeyboardFocus({bool forceReopen = false}) {
+    if (forceReopen && _textFocusNode.hasFocus) {
+      _textFocusNode.unfocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_showTextInput || !widget.enabled) return;
+        _textFocusNode.requestFocus();
+        scheduleMicrotask(() {
+          if (!mounted || !_textFocusNode.hasFocus) return;
+          unawaited(
+            SystemChannels.textInput
+                .invokeMethod<void>('TextInput.show')
+                .catchError((Object _) {}),
+          );
+        });
+      });
+      return;
+    }
+    _textFocusNode.requestFocus();
+    scheduleMicrotask(() {
+      if (!mounted || !_textFocusNode.hasFocus) return;
+      unawaited(
+        SystemChannels.textInput
+            .invokeMethod<void>('TextInput.show')
+            .catchError((Object _) {}),
+      );
+    });
   }
 
   @override
@@ -179,22 +245,31 @@ class _VncShortcutBarState extends State<VncShortcutBar> {
     _textFocusNode.requestFocus();
   }
 
+  void _closeTextInput() {
+    if (!_showTextInput) return;
+    setState(() {
+      _showTextInput = false;
+    });
+    _textFocusNode.unfocus();
+    widget.onTextInputVisibilityChanged?.call(false);
+    widget.onTextInputClosed?.call();
+  }
+
   void _toggleTextInput() {
     if (!widget.enabled) return;
-    setState(() {
-      _showTextInput = !_showTextInput;
-    });
-    if (_showTextInput) {
+    if (_showTextInput && !_textFocusNode.hasFocus) {
+      // If the user dismissed the iPadOS/iOS system keyboard natively while the
+      // bar remained open, tapping the keyboard chip re-presents the keyboard.
       _resetSentinel();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _showTextInput) {
-          _textFocusNode.requestFocus();
-        }
-      });
-    } else {
-      _textFocusNode.unfocus();
-      widget.onTextInputClosed?.call();
+      _requestSoftKeyboardFocus();
+      widget.onTextInputVisibilityChanged?.call(true);
+      return;
     }
+    if (_showTextInput) {
+      _closeTextInput();
+      return;
+    }
+    _openTextInput();
   }
 
   @override
@@ -226,6 +301,7 @@ class _VncShortcutBarState extends State<VncShortcutBar> {
                       child: TextField(
                         controller: _textController,
                         focusNode: _textFocusNode,
+                        autofocus: widget.autoOpenTextInput && widget.enabled,
                         enabled: widget.enabled,
                         autocorrect: false,
                         enableSuggestions: false,
@@ -247,7 +323,7 @@ class _VncShortcutBarState extends State<VncShortcutBar> {
                     IconButton(
                       tooltip: widget.closeKeyboardTooltip,
                       icon: const Icon(Icons.close, size: 20),
-                      onPressed: _toggleTextInput,
+                      onPressed: _closeTextInput,
                     ),
                   ],
                 ),
@@ -259,89 +335,111 @@ class _VncShortcutBarState extends State<VncShortcutBar> {
                   top: BorderSide(color: colorScheme.outlineVariant),
                 ),
               ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _ModifierChip(
-                      label: '⌘',
-                      active: _activeModifiers.contains(X11Keysym.superL),
-                      enabled: widget.enabled,
-                      onTap: () => _toggleModifier(X11Keysym.superL),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _ModifierChip(
+                            label: '⌘',
+                            active: _activeModifiers.contains(X11Keysym.superL),
+                            enabled: widget.enabled,
+                            onTap: () => _toggleModifier(X11Keysym.superL),
+                          ),
+                          _ModifierChip(
+                            label: '⌥',
+                            active: _activeModifiers.contains(X11Keysym.altL),
+                            enabled: widget.enabled,
+                            onTap: () => _toggleModifier(X11Keysym.altL),
+                          ),
+                          _ModifierChip(
+                            label: '⌃',
+                            active: _activeModifiers.contains(
+                              X11Keysym.controlL,
+                            ),
+                            enabled: widget.enabled,
+                            onTap: () => _toggleModifier(X11Keysym.controlL),
+                          ),
+                          _ModifierChip(
+                            label: '⇧',
+                            active: _activeModifiers.contains(X11Keysym.shiftL),
+                            enabled: widget.enabled,
+                            onTap: () => _toggleModifier(X11Keysym.shiftL),
+                          ),
+                          if (widget.showAppleShortcuts) ...[
+                            const VerticalDivider(
+                              width: 16,
+                              indent: 6,
+                              endIndent: 6,
+                            ),
+                            for (final action in VncAppleShortcutAction.values)
+                              _AppleShortcutChip(
+                                action: action,
+                                tooltip: _appleTooltipFor(action),
+                                enabled: widget.enabled,
+                                onTap: () => _sendAppleShortcut(action),
+                              ),
+                          ],
+                          const VerticalDivider(
+                            width: 16,
+                            indent: 6,
+                            endIndent: 6,
+                          ),
+                          _KeyChip(
+                            label: 'Esc',
+                            enabled: widget.enabled,
+                            onTap: () => _sendQuickKey(X11Keysym.escape),
+                          ),
+                          _KeyChip(
+                            label: 'Tab',
+                            enabled: widget.enabled,
+                            onTap: () => _sendQuickKey(X11Keysym.tab),
+                          ),
+                          _KeyChip(
+                            label: '←',
+                            enabled: widget.enabled,
+                            onTap: () => _sendQuickKey(X11Keysym.left),
+                          ),
+                          _KeyChip(
+                            label: '↑',
+                            enabled: widget.enabled,
+                            onTap: () => _sendQuickKey(X11Keysym.up),
+                          ),
+                          _KeyChip(
+                            label: '↓',
+                            enabled: widget.enabled,
+                            onTap: () => _sendQuickKey(X11Keysym.down),
+                          ),
+                          _KeyChip(
+                            label: '→',
+                            enabled: widget.enabled,
+                            onTap: () => _sendQuickKey(X11Keysym.right),
+                          ),
+                          _KeyChip(
+                            label: 'Del',
+                            enabled: widget.enabled,
+                            onTap: () => _sendQuickKey(X11Keysym.delete),
+                          ),
+                          _KeyChip(
+                            label: 'Ctrl+Alt+Del',
+                            enabled: widget.enabled,
+                            onTap: _sendCtrlAltDel,
+                          ),
+                        ],
+                      ),
                     ),
-                    _ModifierChip(
-                      label: '⌥',
-                      active: _activeModifiers.contains(X11Keysym.altL),
-                      enabled: widget.enabled,
-                      onTap: () => _toggleModifier(X11Keysym.altL),
-                    ),
-                    _ModifierChip(
-                      label: '⌃',
-                      active: _activeModifiers.contains(X11Keysym.controlL),
-                      enabled: widget.enabled,
-                      onTap: () => _toggleModifier(X11Keysym.controlL),
-                    ),
-                    _ModifierChip(
-                      label: '⇧',
-                      active: _activeModifiers.contains(X11Keysym.shiftL),
-                      enabled: widget.enabled,
-                      onTap: () => _toggleModifier(X11Keysym.shiftL),
-                    ),
-                    if (widget.showAppleShortcuts) ...[
-                      const VerticalDivider(width: 16, indent: 6, endIndent: 6),
-                      for (final action in VncAppleShortcutAction.values)
-                        _AppleShortcutChip(
-                          action: action,
-                          tooltip: _appleTooltipFor(action),
-                          enabled: widget.enabled,
-                          onTap: () => _sendAppleShortcut(action),
-                        ),
-                    ],
-                    const VerticalDivider(width: 16, indent: 6, endIndent: 6),
-                    _KeyChip(
-                      label: 'Esc',
-                      enabled: widget.enabled,
-                      onTap: () => _sendQuickKey(X11Keysym.escape),
-                    ),
-                    _KeyChip(
-                      label: 'Tab',
-                      enabled: widget.enabled,
-                      onTap: () => _sendQuickKey(X11Keysym.tab),
-                    ),
-                    _KeyChip(
-                      label: '←',
-                      enabled: widget.enabled,
-                      onTap: () => _sendQuickKey(X11Keysym.left),
-                    ),
-                    _KeyChip(
-                      label: '↑',
-                      enabled: widget.enabled,
-                      onTap: () => _sendQuickKey(X11Keysym.up),
-                    ),
-                    _KeyChip(
-                      label: '↓',
-                      enabled: widget.enabled,
-                      onTap: () => _sendQuickKey(X11Keysym.down),
-                    ),
-                    _KeyChip(
-                      label: '→',
-                      enabled: widget.enabled,
-                      onTap: () => _sendQuickKey(X11Keysym.right),
-                    ),
-                    _KeyChip(
-                      label: 'Del',
-                      enabled: widget.enabled,
-                      onTap: () => _sendQuickKey(X11Keysym.delete),
-                    ),
-                    _KeyChip(
-                      label: 'Ctrl+Alt+Del',
-                      enabled: widget.enabled,
-                      onTap: _sendCtrlAltDel,
-                    ),
-                    const VerticalDivider(width: 16, indent: 6, endIndent: 6),
-                    _IconKeyChip(
+                  ),
+                  const VerticalDivider(width: 8, indent: 6, endIndent: 6),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: _IconKeyChip(
                       icon: _showTextInput
                           ? Icons.keyboard_hide_outlined
                           : Icons.keyboard_outlined,
@@ -350,8 +448,8 @@ class _VncShortcutBarState extends State<VncShortcutBar> {
                       enabled: widget.enabled,
                       onTap: _toggleTextInput,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],

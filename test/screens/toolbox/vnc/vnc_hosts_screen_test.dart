@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:app_database/app_database.dart';
 import 'package:app_locale/app_locale.dart';
@@ -49,6 +50,7 @@ class FakeVncSessionClient implements VncSessionClient {
     })
   >
   scrollEvents = [];
+  final List<({int x, int y, int buttonMask})> pointerEvents = [];
   int cancelCredentialsCount = 0;
   int disconnectCount = 0;
 
@@ -78,7 +80,9 @@ class FakeVncSessionClient implements VncSessionClient {
   }
 
   @override
-  void sendPointerEvent(int x, int y, int buttonMask) {}
+  void sendPointerEvent(int x, int y, int buttonMask) {
+    pointerEvents.add((x: x, y: y, buttonMask: buttonMask));
+  }
 
   @override
   void sendScrollEvent({
@@ -172,6 +176,7 @@ void main() {
   Widget wrapWithApp(
     Widget child, {
     List<BlocProvider<dynamic>> extraProviders = const [],
+    TargetPlatform? platform,
   }) {
     return RepositoryProvider<SharedPreferences>.value(
       value: sharedPrefs,
@@ -181,6 +186,7 @@ void main() {
           ...extraProviders,
         ],
         child: MaterialApp(
+          theme: platform == null ? null : ThemeData(platform: platform),
           localizationsDelegates: AppLocale.localizationsDelegates,
           supportedLocales: AppLocale.supportedLocales,
           home: child,
@@ -1370,6 +1376,311 @@ void main() {
         await tester.tap(find.byTooltip('Launchpad'));
         await tester.pump();
         expect(fakeClient.keyEvents, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'iPad/iOS session 1-tap auto-opens soft keyboard, preserves focus across canvas touch taps, and toggles via fullscreen pill and 3-finger tap',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1024, 1366));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final fakeClient = FakeVncSessionClient();
+        final sessionBloc = VncSessionBloc(clientFactory: () => fakeClient);
+        addTearDown(() async {
+          await sessionBloc.close();
+          await fakeClient.dispose();
+        });
+
+        const launch = VncLaunchConfig(
+          title: 'Mac Mini',
+          config: VncConnectionConfig(host: '10.100.16.200', port: 5900),
+        );
+
+        await tester.pumpWidget(
+          wrapWithApp(
+            VncSessionScreen(launchConfig: launch, blocOverride: sessionBloc),
+            platform: TargetPlatform.iOS,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        fakeClient.emitEvent(
+          const VncConnectedEvent(
+            VncDesktopInfo(
+              name: 'Mac Mini',
+              width: 1920,
+              height: 1080,
+              protocolVersion: 'RFB 003.889',
+              securityType: 30,
+              isApple889: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1-tap toolbar keyboard button opens VncShortcutBar WITH TextField focused.
+        await tester.tap(find.byIcon(Icons.keyboard_outlined));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(VncShortcutBar), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+        final inputField = tester.widget<TextField>(find.byType(TextField));
+        expect(inputField.focusNode!.hasFocus, isTrue);
+
+        // Tapping the remote screen on iPad sends click WITHOUT dismissing soft keyboard.
+        await tester.tap(find.byType(VncViewerCanvas));
+        await tester.pump();
+        expect(fakeClient.pointerEvents, isNotEmpty);
+        expect(find.byType(TextField), findsOneWidget);
+        expect(inputField.focusNode!.hasFocus, isTrue);
+
+        // Typing text forwards key events to VNC.
+        await tester.enterText(find.byType(TextField), '\u200Bhi');
+        await tester.pump();
+        expect(fakeClient.keyEvents, [
+          (keysym: 'h'.codeUnitAt(0), down: true),
+          (keysym: 'h'.codeUnitAt(0), down: false),
+          (keysym: 'i'.codeUnitAt(0), down: true),
+          (keysym: 'i'.codeUnitAt(0), down: false),
+        ]);
+
+        // Collapse toolbar -> fullscreen floating pill shows keyboard toggle button.
+        await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+        await tester.pump();
+        await tester.pump();
+        expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+
+        // Tap fullscreen floating pill keyboard icon -> closes soft keyboard bar.
+        final floatingKeyboard = find.descendant(
+          of: find.byType(Align),
+          matching: find.byTooltip('Soft keyboard'),
+        );
+        expect(floatingKeyboard, findsOneWidget);
+        await tester.tap(floatingKeyboard);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(VncShortcutBar), findsNothing);
+
+        // 3-finger touch tap on the canvas re-opens the soft keyboard immediately.
+        final f1 = await tester.startGesture(
+          const Offset(300, 400),
+          pointer: 301,
+        );
+        final f2 = await tester.startGesture(
+          const Offset(360, 400),
+          pointer: 302,
+        );
+        final f3 = await tester.startGesture(
+          const Offset(420, 400),
+          pointer: 303,
+        );
+        await f1.up();
+        await f2.up();
+        await f3.up();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(VncShortcutBar), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'macOS desktop session opens shortcut chips without auto-opening soft keyboard TextField',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1200, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final fakeClient = FakeVncSessionClient();
+        final sessionBloc = VncSessionBloc(clientFactory: () => fakeClient);
+        addTearDown(() async {
+          await sessionBloc.close();
+          await fakeClient.dispose();
+        });
+
+        const launch = VncLaunchConfig(
+          title: 'Mac Mini',
+          config: VncConnectionConfig(host: '10.100.16.200', port: 5900),
+        );
+
+        await tester.pumpWidget(
+          wrapWithApp(
+            VncSessionScreen(launchConfig: launch, blocOverride: sessionBloc),
+            platform: TargetPlatform.macOS,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        fakeClient.emitEvent(
+          const VncConnectedEvent(
+            VncDesktopInfo(
+              name: 'Mac Mini',
+              width: 1920,
+              height: 1080,
+              protocolVersion: 'RFB 003.889',
+              securityType: 30,
+              isApple889: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.keyboard_outlined));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(VncShortcutBar), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'iPad/iOS auto-opens soft keyboard when tapping a remote text field (I-Beam cursor) and avoids false opens on arrow cursor',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1024, 1366));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        VncCursorData makeCursor(
+          List<String> rows, {
+          required int hx,
+          required int hy,
+        }) {
+          final h = rows.length;
+          final w = rows.first.length;
+          final rgba = Uint8List(w * h * 4);
+          for (var y = 0; y < h; y++) {
+            for (var x = 0; x < w; x++) {
+              final idx = (y * w + x) * 4;
+              if (rows[y][x] == '#') {
+                rgba[idx] = 255;
+                rgba[idx + 1] = 255;
+                rgba[idx + 2] = 255;
+                rgba[idx + 3] = 255;
+              }
+            }
+          }
+          return VncCursorData(
+            width: w,
+            height: h,
+            hotspotX: hx,
+            hotspotY: hy,
+            rgbaPixels: rgba,
+          );
+        }
+
+        final iBeamCursor = makeCursor(
+          const [
+            '##########',
+            '##########',
+            '   ####   ',
+            '   ####   ',
+            '   ####   ',
+            '   ####   ',
+            '   ####   ',
+            '   ####   ',
+            '   ####   ',
+            '   ####   ',
+            '   ####   ',
+            '   ####   ',
+            '   ####   ',
+            '   ####   ',
+            '##########',
+            '##########',
+          ],
+          hx: 5,
+          hy: 8,
+        );
+        final arrowCursor = makeCursor(
+          const [
+            '#       ',
+            '##      ',
+            '###     ',
+            '####    ',
+            '#####   ',
+            '######  ',
+            '####    ',
+            '## ##   ',
+            '#   ##  ',
+            '     ## ',
+          ],
+          hx: 0,
+          hy: 0,
+        );
+
+        final fakeClient = FakeVncSessionClient();
+        final sessionBloc = VncSessionBloc(clientFactory: () => fakeClient);
+        addTearDown(() async {
+          await sessionBloc.close();
+          await fakeClient.dispose();
+        });
+
+        const launch = VncLaunchConfig(
+          title: 'Mac Mini',
+          config: VncConnectionConfig(host: '10.100.16.200', port: 5900),
+        );
+
+        await tester.pumpWidget(
+          wrapWithApp(
+            VncSessionScreen(launchConfig: launch, blocOverride: sessionBloc),
+            platform: TargetPlatform.iOS,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        fakeClient.emitEvent(
+          const VncConnectedEvent(
+            VncDesktopInfo(
+              name: 'Mac Mini',
+              width: 1920,
+              height: 1080,
+              protocolVersion: 'RFB 003.889',
+              securityType: 30,
+              isApple889: true,
+            ),
+          ),
+        );
+        fakeClient.emitEvent(VncCursorEvent(arrowCursor));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TextField), findsNothing);
+
+        // 1. Tap on remote canvas -> macOS sends I-Beam cursor -> keyboard auto-opens!
+        await tester.tap(find.byType(VncViewerCanvas));
+        await tester.pump();
+        fakeClient.emitEvent(VncCursorEvent(iBeamCursor));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(VncShortcutBar), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+
+        // 2. User explicitly closes keyboard -> stays closed.
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(TextField), findsNothing);
+
+        // 3. Cursor is still I-Beam; user taps a button so macOS switches cursor to arrow
+        // within 140ms -> must NOT falsely re-open keyboard!
+        await tester.tap(find.byType(VncViewerCanvas));
+        await tester.pump(const Duration(milliseconds: 40));
+        fakeClient.emitEvent(VncCursorEvent(arrowCursor));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byType(TextField), findsNothing);
+
+        // 4. Cursor is already I-Beam and user taps inside a text box (stays I-Beam >140ms)
+        // -> keyboard auto-opens cleanly!
+        fakeClient.emitEvent(VncCursorEvent(iBeamCursor));
+        await tester.pump();
+        await tester.tap(find.byType(VncViewerCanvas));
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump();
+        expect(find.byType(TextField), findsOneWidget);
       },
     );
   });

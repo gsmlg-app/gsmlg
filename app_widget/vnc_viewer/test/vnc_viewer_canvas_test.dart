@@ -1729,5 +1729,294 @@ void main() {
         expect(triggered, isEmpty);
       },
     );
+
+    testWidgets(
+      'autoOpenTextInput immediately shows and focuses TextField, notifies visibility, re-focuses if blurred, and honors softKeyboardRequestId',
+      (tester) async {
+        final keyEvents = <(int, bool)>[];
+        final visibilityLog = <bool>[];
+        var requestId = 0;
+
+        Widget buildBar() => MaterialApp(
+          home: Scaffold(
+            body: VncShortcutBar(
+              autoOpenTextInput: true,
+              softKeyboardRequestId: requestId,
+              onTextInputVisibilityChanged: visibilityLog.add,
+              onKeyEvent: (ks, down) => keyEvents.add((ks, down)),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(buildBar());
+        await tester.pump();
+
+        expect(find.byType(TextField), findsOneWidget);
+        expect(visibilityLog, [true]);
+        final textField = tester.widget<TextField>(find.byType(TextField));
+        expect(textField.focusNode!.hasFocus, isTrue);
+
+        // Simulate system dismissing keyboard (unfocusing) while bar stays open.
+        textField.focusNode!.unfocus();
+        await tester.pump();
+        expect(textField.focusNode!.hasFocus, isFalse);
+
+        // Tapping the pinned keyboard chip re-focuses instead of closing the bar.
+        await tester.tap(find.byIcon(Icons.keyboard_hide_outlined));
+        await tester.pump();
+        expect(find.byType(TextField), findsOneWidget);
+        expect(textField.focusNode!.hasFocus, isTrue);
+
+        // Closing via the close button hides the TextField and notifies false.
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pump();
+        expect(find.byType(TextField), findsNothing);
+        expect(visibilityLog.last, isFalse);
+
+        // Incrementing softKeyboardRequestId re-opens and focuses TextField.
+        requestId++;
+        await tester.pumpWidget(buildBar());
+        await tester.pump();
+        expect(find.byType(TextField), findsOneWidget);
+        expect(visibilityLog.last, isTrue);
+        final reopened = tester.widget<TextField>(find.byType(TextField));
+        expect(reopened.focusNode!.hasFocus, isTrue);
+      },
+    );
+
+    testWidgets(
+      'VncViewerCanvas preserves soft-keyboard focus when requestFocusOnTouch is false and triggers onThreeFingerTap cleanly',
+      (tester) async {
+        final controller = StreamController<VncFrameData>.broadcast();
+        addTearDown(controller.close);
+        final canvasFocusNode = FocusNode(debugLabel: 'CanvasTouchFocus');
+        addTearDown(canvasFocusNode.dispose);
+        final inputFocusNode = FocusNode(debugLabel: 'SoftKeyboardFocus');
+        addTearDown(inputFocusNode.dispose);
+        final pointerEvents = <(int, int, int)>[];
+        var threeFingerTaps = 0;
+
+        Widget build({required VncTouchMode touchMode}) => MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                Expanded(
+                  child: VncViewerCanvas(
+                    focusNode: canvasFocusNode,
+                    frames: controller.stream,
+                    framebufferWidth: 200,
+                    framebufferHeight: 200,
+                    touchMode: touchMode,
+                    requestFocusOnTouch: false,
+                    onThreeFingerTap: () => threeFingerTaps++,
+                    onPointerEvent: (x, y, mask) =>
+                        pointerEvents.add((x, y, mask)),
+                  ),
+                ),
+                TextField(focusNode: inputFocusNode),
+              ],
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(build(touchMode: VncTouchMode.direct));
+        inputFocusNode.requestFocus();
+        await tester.pump();
+        expect(inputFocusNode.hasFocus, isTrue);
+        expect(canvasFocusNode.hasFocus, isFalse);
+
+        // Touch tap on canvas sends remote click WITHOUT stealing focus from TextField.
+        await tester.tap(find.byType(VncViewerCanvas));
+        await tester.pump();
+        expect(pointerEvents, isNotEmpty);
+        expect(inputFocusNode.hasFocus, isTrue);
+        expect(canvasFocusNode.hasFocus, isFalse);
+
+        // 3-finger touch tap in direct mode invokes onThreeFingerTap.
+        final d1 = await tester.startGesture(
+          const Offset(60, 60),
+          pointer: 101,
+        );
+        final d2 = await tester.startGesture(
+          const Offset(90, 60),
+          pointer: 102,
+        );
+        final d3 = await tester.startGesture(
+          const Offset(120, 60),
+          pointer: 103,
+        );
+        await d1.up();
+        await d2.up();
+        await d3.up();
+        await tester.pump();
+        expect(threeFingerTaps, 1);
+
+        // 3-finger touch tap in trackpad mode invokes onThreeFingerTap without right-click.
+        pointerEvents.clear();
+        await tester.pumpWidget(build(touchMode: VncTouchMode.trackpad));
+        await tester.pump();
+        final t1 = await tester.startGesture(
+          const Offset(60, 80),
+          pointer: 201,
+        );
+        final t2 = await tester.startGesture(
+          const Offset(90, 80),
+          pointer: 202,
+        );
+        final t3 = await tester.startGesture(
+          const Offset(120, 80),
+          pointer: 203,
+        );
+        await t1.up();
+        await t2.up();
+        await t3.up();
+        await tester.pump();
+        expect(threeFingerTaps, 2);
+        expect(pointerEvents, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'two-finger parallel drag scrolls without zooming InteractiveViewer in both direct and trackpad modes, while pinch-spread zooms without scrolling',
+      (tester) async {
+        final controller = StreamController<VncFrameData>.broadcast();
+        addTearDown(controller.close);
+        final pointerEvents = <(int, int, int)>[];
+        final scrollEvents =
+            <({int x, int y, double deltaX, double deltaY, int scrollPhase})>[];
+
+        Widget build({required VncTouchMode touchMode}) => MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 240,
+                height: 240,
+                child: VncViewerCanvas(
+                  frames: controller.stream,
+                  framebufferWidth: 240,
+                  framebufferHeight: 240,
+                  touchMode: touchMode,
+                  onPointerEvent: (x, y, mask) =>
+                      pointerEvents.add((x, y, mask)),
+                  onScrollEvent:
+                      ({
+                        required int x,
+                        required int y,
+                        required double deltaX,
+                        required double deltaY,
+                        bool isContinuous = true,
+                        int scrollPhase = AppleRfbScrollPhase.none,
+                        int baseButtons = 0,
+                      }) {
+                        scrollEvents.add((
+                          x: x,
+                          y: y,
+                          deltaX: deltaX,
+                          deltaY: deltaY,
+                          scrollPhase: scrollPhase,
+                        ));
+                      },
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // 1. Direct touch mode: 2-finger parallel drag scrolls under midpoint with ZERO zoom.
+        await tester.pumpWidget(build(touchMode: VncTouchMode.direct));
+        await tester.pump();
+        final directViewer = tester.widget<InteractiveViewer>(
+          find.byType(InteractiveViewer),
+        );
+        final directTransform = directViewer.transformationController!;
+        expect(directTransform.value, Matrix4.identity());
+
+        final d1 = await tester.startGesture(
+          const Offset(90, 140),
+          pointer: 401,
+        );
+        final d2 = await tester.startGesture(
+          const Offset(130, 140),
+          pointer: 402,
+        );
+        // Slightly imperfect real-world finger spacing drift (±2px) while dragging up 40px.
+        await d1.moveBy(const Offset(-1, -20));
+        await d2.moveBy(const Offset(1, -20));
+        await d1.moveBy(const Offset(-1, -20));
+        await d2.moveBy(const Offset(1, -20));
+        await d1.up();
+        await d2.up();
+        await tester.pump();
+
+        expect(pointerEvents, contains((110, 140, 0)));
+        expect(scrollEvents.first.scrollPhase, AppleRfbScrollPhase.began);
+        expect(scrollEvents.first.x, 110);
+        expect(scrollEvents.first.y, 140);
+        expect(scrollEvents.last.scrollPhase, AppleRfbScrollPhase.ended);
+        final directDy = scrollEvents.fold<double>(
+          0,
+          (sum, e) => sum + e.deltaY,
+        );
+        expect(directDy, closeTo(-40.0, 0.01));
+        expect(directTransform.value.getMaxScaleOnAxis(), closeTo(1.0, 0.001));
+
+        // 2. Direct touch mode: 2-finger pinch-spread zooms InteractiveViewer with ZERO scroll.
+        scrollEvents.clear();
+        pointerEvents.clear();
+        final p1 = await tester.startGesture(
+          const Offset(100, 120),
+          pointer: 403,
+        );
+        final p2 = await tester.startGesture(
+          const Offset(140, 120),
+          pointer: 404,
+        );
+        await p1.moveBy(const Offset(-30, 0));
+        await p2.moveBy(const Offset(30, 0));
+        await p1.moveBy(const Offset(-30, 0));
+        await p2.moveBy(const Offset(30, 0));
+        await p1.up();
+        await p2.up();
+        await tester.pump();
+
+        expect(scrollEvents, isEmpty);
+        expect(directTransform.value.getMaxScaleOnAxis(), greaterThan(1.2));
+
+        // 3. Trackpad mode: 2-finger parallel drag scrolls at virtual cursor with ZERO zoom change.
+        directTransform.value = Matrix4.identity();
+        await tester.pumpWidget(build(touchMode: VncTouchMode.trackpad));
+        await tester.pump();
+        scrollEvents.clear();
+        pointerEvents.clear();
+
+        final t1 = await tester.startGesture(
+          const Offset(80, 150),
+          pointer: 405,
+        );
+        final t2 = await tester.startGesture(
+          const Offset(120, 150),
+          pointer: 406,
+        );
+        await t1.moveBy(const Offset(-1, -18));
+        await t2.moveBy(const Offset(1, -18));
+        await t1.moveBy(const Offset(-1, -18));
+        await t2.moveBy(const Offset(1, -18));
+        await t1.up();
+        await t2.up();
+        await tester.pump();
+
+        expect(scrollEvents.first.scrollPhase, AppleRfbScrollPhase.began);
+        expect(scrollEvents.last.scrollPhase, AppleRfbScrollPhase.ended);
+        final trackpadDy = scrollEvents.fold<double>(
+          0,
+          (sum, e) => sum + e.deltaY,
+        );
+        expect(trackpadDy, closeTo(-36.0, 0.01));
+        expect(directTransform.value.getMaxScaleOnAxis(), closeTo(1.0, 0.001));
+        // Must not fire spurious right-click on release.
+        expect(pointerEvents, isEmpty);
+      },
+    );
   });
 }

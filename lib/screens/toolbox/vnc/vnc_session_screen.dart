@@ -31,16 +31,104 @@ class VncSessionScreen extends StatefulWidget {
 class _VncSessionScreenState extends State<VncSessionScreen> {
   final FocusNode _canvasFocusNode = FocusNode(debugLabel: 'VncViewerCanvas');
   VncSessionBloc? _ownedBloc;
+  static const Duration _autoKeyboardTapWindow = Duration(milliseconds: 900);
+  static const Duration _autoKeyboardSameCursorDelay = Duration(
+    milliseconds: 140,
+  );
+
   bool _showToolbar = true;
   bool _showShortcutBar = false;
+  bool _autoOpenTextInput = false;
+  bool _isSoftKeyboardOpen = false;
+  int _softKeyboardRequestId = 0;
+  DateTime? _lastTouchTapAt;
+  Timer? _autoKeyboardTimer;
   bool _isFullscreen = false;
   bool _authDialogOpen = false;
   VncScaleMode _scaleMode = VncScaleMode.fit;
   VncTouchMode _touchMode = VncTouchMode.direct;
 
+  bool _isTouchPlatform(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    return platform == TargetPlatform.iOS || platform == TargetPlatform.android;
+  }
+
+  void _cancelAutoKeyboardTimer() {
+    _autoKeyboardTimer?.cancel();
+    _autoKeyboardTimer = null;
+  }
+
+  void _openSoftKeyboardAutomatically() {
+    final bloc = _bloc;
+    if (!mounted ||
+        bloc == null ||
+        bloc.isClosed ||
+        bloc.state.status != VncSessionStatus.connected ||
+        bloc.state.viewOnly ||
+        _isSoftKeyboardOpen) {
+      return;
+    }
+    _cancelAutoKeyboardTimer();
+    _lastTouchTapAt = null;
+    if (!_showShortcutBar) {
+      setState(() {
+        _showShortcutBar = true;
+        _autoOpenTextInput = true;
+        _isSoftKeyboardOpen = true;
+      });
+      return;
+    }
+    setState(() {
+      _autoOpenTextInput = true;
+      _isSoftKeyboardOpen = true;
+      _softKeyboardRequestId++;
+    });
+  }
+
+  void _handleCanvasTouchTap(BuildContext context, VncSessionState state) {
+    if (!_isTouchPlatform(context) ||
+        state.status != VncSessionStatus.connected ||
+        state.viewOnly ||
+        _isSoftKeyboardOpen) {
+      return;
+    }
+    _lastTouchTapAt = DateTime.now();
+    _cancelAutoKeyboardTimer();
+    if (VncCursorClassifier.isTextInputCursor(state.cursor)) {
+      // Wait briefly so if the user tapped a non-text area (e.g. a button)
+      // while the previous cursor happened to still be an I-Beam, the remote
+      // cursor update to Arrow/Hand cancels the auto-open cleanly.
+      _autoKeyboardTimer = Timer(_autoKeyboardSameCursorDelay, () {
+        final bloc = _bloc;
+        if (!mounted || bloc == null || bloc.isClosed) return;
+        if (VncCursorClassifier.isTextInputCursor(bloc.state.cursor)) {
+          _openSoftKeyboardAutomatically();
+        }
+      });
+    }
+  }
+
+  void _handleRemoteCursorChanged(BuildContext context, VncSessionState state) {
+    if (!_isTouchPlatform(context) ||
+        state.status != VncSessionStatus.connected ||
+        state.viewOnly) {
+      return;
+    }
+    if (!VncCursorClassifier.isTextInputCursor(state.cursor)) {
+      _cancelAutoKeyboardTimer();
+      return;
+    }
+    final tapAt = _lastTouchTapAt;
+    if (!_isSoftKeyboardOpen &&
+        tapAt != null &&
+        DateTime.now().difference(tapAt) <= _autoKeyboardTapWindow) {
+      _openSoftKeyboardAutomatically();
+    }
+  }
+
   void _focusCanvas() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || _isSoftKeyboardOpen) return;
       final bloc = _bloc;
       if (bloc != null &&
           !bloc.isClosed &&
@@ -48,6 +136,43 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
         _canvasFocusNode.requestFocus();
       }
     });
+  }
+
+  void _toggleShortcutBar({
+    required bool autoOpenKeyboard,
+    bool reopenSoftKeyboardIfHidden = false,
+  }) {
+    final canOpenSoftKeyboard =
+        autoOpenKeyboard && !(_bloc?.state.viewOnly ?? false);
+    if (!_showShortcutBar) {
+      setState(() {
+        _showShortcutBar = true;
+        _autoOpenTextInput = canOpenSoftKeyboard;
+        _isSoftKeyboardOpen = canOpenSoftKeyboard;
+      });
+      if (!canOpenSoftKeyboard) {
+        _focusCanvas();
+      }
+      return;
+    }
+    if (reopenSoftKeyboardIfHidden &&
+        canOpenSoftKeyboard &&
+        !_isSoftKeyboardOpen) {
+      setState(() {
+        _autoOpenTextInput = true;
+        _isSoftKeyboardOpen = true;
+        _softKeyboardRequestId++;
+      });
+      return;
+    }
+    _cancelAutoKeyboardTimer();
+    _lastTouchTapAt = null;
+    setState(() {
+      _showShortcutBar = false;
+      _autoOpenTextInput = false;
+      _isSoftKeyboardOpen = false;
+    });
+    _focusCanvas();
   }
 
   VncLaunchConfig? get _launch => widget.launchConfig is VncLaunchConfig
@@ -87,6 +212,7 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
 
   @override
   void dispose() {
+    _cancelAutoKeyboardTimer();
     SchedulerBinding.instance.removeTimingsCallback(_handleFrameTimings);
     if (_isFullscreen) {
       _setWakelock(false);
@@ -349,12 +475,31 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
               );
             },
           ),
+          BlocListener<VncSessionBloc, VncSessionState>(
+            listenWhen: (prev, curr) =>
+                (prev.status == VncSessionStatus.connected &&
+                    curr.status != VncSessionStatus.connected) ||
+                (!prev.viewOnly && curr.viewOnly),
+            listener: (context, state) {
+              _cancelAutoKeyboardTimer();
+              _lastTouchTapAt = null;
+              if (_isSoftKeyboardOpen && mounted) {
+                setState(() => _isSoftKeyboardOpen = false);
+              }
+            },
+          ),
+          BlocListener<VncSessionBloc, VncSessionState>(
+            listenWhen: (prev, curr) => curr.cursor != prev.cursor,
+            listener: _handleRemoteCursorChanged,
+          ),
         ],
         child: Scaffold(
           resizeToAvoidBottomInset: true,
           backgroundColor: colorScheme.surfaceContainerLowest,
           body: BlocBuilder<VncSessionBloc, VncSessionState>(
             builder: (context, state) {
+              final isTouchPlatform = _isTouchPlatform(context);
+              final isConnected = state.status == VncSessionStatus.connected;
               final displayOptions = _buildDisplayOptions(context, state);
               final activeDisplayBadge = _activeDisplayShortLabel(
                 context,
@@ -431,6 +576,9 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
                             _focusCanvas();
                           },
                           onToggleViewOnly: () {
+                            if (!state.viewOnly && _isSoftKeyboardOpen) {
+                              setState(() => _isSoftKeyboardOpen = false);
+                            }
                             bloc.add(const VncSessionToggleViewOnly());
                             _focusCanvas();
                           },
@@ -438,12 +586,9 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
                             unawaited(_sendClipboard());
                             _focusCanvas();
                           },
-                          onToggleShortcutBar: () {
-                            setState(() {
-                              _showShortcutBar = !_showShortcutBar;
-                            });
-                            _focusCanvas();
-                          },
+                          onToggleShortcutBar: () => _toggleShortcutBar(
+                            autoOpenKeyboard: isTouchPlatform,
+                          ),
                           onToggleFullscreen: _toggleFullscreen,
                           onCollapseToolbar: () {
                             setState(() => _showToolbar = false);
@@ -451,10 +596,11 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
                           },
                         ),
                       Expanded(child: _buildBody(context, bloc, state)),
-                      if (_showShortcutBar &&
-                          state.status == VncSessionStatus.connected)
+                      if (_showShortcutBar && isConnected)
                         VncShortcutBar(
                           enabled: !state.viewOnly,
+                          autoOpenTextInput: _autoOpenTextInput,
+                          softKeyboardRequestId: _softKeyboardRequestId,
                           showAppleShortcuts: isApple889,
                           launchpadTooltip: l10n.vncLaunchpad,
                           missionControlTooltip: l10n.vncMissionControl,
@@ -462,7 +608,19 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
                           softKeyboardTooltip: l10n.vncSoftKeyboard,
                           textInputHint: l10n.vncSoftKeyboardHint,
                           closeKeyboardTooltip: l10n.vncCloseKeyboardInput,
-                          onTextInputClosed: _focusCanvas,
+                          onTextInputVisibilityChanged: (visible) {
+                            if (_isSoftKeyboardOpen != visible && mounted) {
+                              setState(() => _isSoftKeyboardOpen = visible);
+                            }
+                          },
+                          onTextInputClosed: () {
+                            _cancelAutoKeyboardTimer();
+                            _lastTouchTapAt = null;
+                            if (_isSoftKeyboardOpen && mounted) {
+                              setState(() => _isSoftKeyboardOpen = false);
+                            }
+                            _focusCanvas();
+                          },
                           onKeyEvent: (keysym, down) =>
                               bloc.sendKey(keysym, down: down),
                         ),
@@ -484,17 +642,43 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
                                 color: colorScheme.outlineVariant,
                               ),
                             ),
-                            child: IconButton(
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(
-                                Icons.keyboard_arrow_down,
-                                color: colorScheme.onSurface,
-                              ),
-                              tooltip: l10n.vncTitle,
-                              onPressed: () {
-                                setState(() => _showToolbar = true);
-                                _focusCanvas();
-                              },
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isTouchPlatform &&
+                                    isConnected &&
+                                    !state.viewOnly)
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    icon: Icon(
+                                      _showShortcutBar && _isSoftKeyboardOpen
+                                          ? Icons.keyboard_hide_outlined
+                                          : Icons.keyboard_outlined,
+                                      color:
+                                          _showShortcutBar &&
+                                              _isSoftKeyboardOpen
+                                          ? colorScheme.primary
+                                          : colorScheme.onSurface,
+                                    ),
+                                    tooltip: l10n.vncSoftKeyboard,
+                                    onPressed: () => _toggleShortcutBar(
+                                      autoOpenKeyboard: true,
+                                      reopenSoftKeyboardIfHidden: true,
+                                    ),
+                                  ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  icon: Icon(
+                                    Icons.keyboard_arrow_down,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                  tooltip: l10n.vncTitle,
+                                  onPressed: () {
+                                    setState(() => _showToolbar = true);
+                                    _focusCanvas();
+                                  },
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -562,6 +746,16 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
           scaleMode: _scaleMode,
           touchMode: _touchMode,
           viewOnly: state.viewOnly,
+          requestFocusOnTouch: !_isSoftKeyboardOpen,
+          onTouchTap: !state.viewOnly
+              ? () => _handleCanvasTouchTap(context, state)
+              : null,
+          onThreeFingerTap: !state.viewOnly
+              ? () => _toggleShortcutBar(
+                  autoOpenKeyboard: true,
+                  reopenSoftKeyboardIfHidden: true,
+                )
+              : null,
           onPointerEvent: bloc.sendPointer,
           onScrollEvent: bloc.sendScroll,
           onKeyEvent: (keysym, down) => bloc.sendKey(keysym, down: down),
