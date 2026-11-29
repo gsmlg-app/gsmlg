@@ -65,6 +65,15 @@ class _FakeLlm {
 
     final hasToolResult = body.contains('"role":"tool"');
     if (!hasToolResult) {
+      final toolName = mode == 'shell' ? 'exec_command' : 'domain_list_zones';
+      final toolArgs = mode == 'shell'
+          ? jsonEncode({
+              'command': Platform.isWindows
+                  ? 'echo AGENT_ISOLATE_SHELL_OK'
+                  : 'echo AGENT_ISOLATE_SHELL_OK',
+              'waitForOutput': 3000,
+            })
+          : '{}';
       data({
         'choices': [
           {
@@ -74,7 +83,7 @@ class _FakeLlm {
                   'index': 0,
                   'id': 'call_1',
                   'type': 'function',
-                  'function': {'name': 'domain_list_zones', 'arguments': '{}'},
+                  'function': {'name': toolName, 'arguments': toolArgs},
                 },
               ],
             },
@@ -182,6 +191,7 @@ class _HangingLocal implements LocalLlmGateway {
 void main() {
   late IsolateHub hub;
   late AgentServicesServer services;
+  late ShellExecutionService shell;
   late _FakeLlm llm;
   late _Secrets secrets;
   late AgentHost host;
@@ -213,10 +223,12 @@ void main() {
   setUp(() async {
     hub = IsolateHub();
     await hub.start();
+    shell = ShellExecutionService();
     services = AgentServicesServer(
       secrets: _Secrets(),
       data: _Data(),
       localLlm: _NoLocal(),
+      shell: shell,
     );
     llm = _FakeLlm();
     await llm.start();
@@ -227,7 +239,8 @@ void main() {
   tearDown(() async {
     await host.dispose();
     await hub.stop(timeout: const Duration(seconds: 2));
-    services.close();
+    await services.close();
+    await shell.dispose();
     await llm.close();
   });
 
@@ -608,4 +621,42 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(firstMessages.length, before);
   });
+
+  test(
+    'agent isolate executes shell tools through the main-isolate services bridge',
+    () async {
+      llm.mode = 'shell';
+      final events = <ChatAgentEvent>[];
+      await for (final event in run().timeout(const Duration(seconds: 20))) {
+        events.add(event);
+        if (event is ModelTurnCompletedEvent) event.acknowledge();
+        if (event is ToolCallCompletedEvent) event.acknowledge();
+      }
+
+      expect(events.last, isA<AgentRunCompletedEvent>());
+      final toolDone = events.whereType<ToolCallCompletedEvent>().single;
+      expect(toolDone.toolName, 'exec_command');
+      expect(toolDone.receipt.isError, isFalse);
+      expect(
+        toolDone.receipt.result.toString(),
+        contains('AGENT_ISOLATE_SHELL_OK'),
+      );
+      // Verify tool definitions sent to the LLM include the shell tools.
+      final firstRequest = llm.requests.first;
+      final tools = (firstRequest['tools'] as List)
+          .cast<Map<String, dynamic>>()
+          .map((t) => (t['function'] as Map)['name'])
+          .toList();
+      expect(
+        tools,
+        containsAll([
+          'list_shell_hosts',
+          'exec_command',
+          'write_stdin',
+          'read_process_output',
+          'terminate_session',
+        ]),
+      );
+    },
+  );
 }

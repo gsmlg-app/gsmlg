@@ -54,6 +54,7 @@ void main() {
 
       expect(gateway.isReadOnly('whois_lookup'), isTrue);
       expect(gateway.isReadOnly('memory_search'), isTrue);
+      expect(gateway.isReadOnly('list_shell_hosts'), isTrue);
       expect(gateway.isReadOnly('read_process_output'), isTrue);
       expect(gateway.isReadOnly('read_skill'), isTrue);
 

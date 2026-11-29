@@ -168,6 +168,66 @@ void main() {
       );
     });
 
+    test(
+      'bridges shell execution and run cleanup over services port',
+      () async {
+        final shell = ShellExecutionService();
+        final server = AgentServicesServer(
+          secrets: _EmptySecrets(),
+          data: _EmptyData(),
+          localLlm: _ControlledLocalLlm(),
+          shell: shell,
+        );
+        final client = AgentServicesClient(server.port);
+        addTearDown(() async {
+          client.close();
+          await server.close();
+          await shell.dispose();
+        });
+
+        final remoteShell = ShellExecutionService(remoteGateway: client);
+
+        final hosts =
+            await remoteShell.executeTool(
+                  toolName: 'list_shell_hosts',
+                  arguments: const {},
+                  runId: 'run-shell-bridge',
+                  sessionId: 'sess-1',
+                )
+                as Map<String, dynamic>;
+        expect(
+          (hosts['hosts'] as List).any((h) => (h as Map)['id'] == 'local'),
+          isTrue,
+        );
+
+        final exec =
+            await remoteShell.executeTool(
+                  toolName: 'exec_command',
+                  arguments: {
+                    'command': 'echo SHELL_BRIDGE_OK',
+                    'waitForOutput': 3000,
+                  },
+                  runId: 'run-shell-bridge',
+                  sessionId: 'sess-1',
+                )
+                as Map<String, dynamic>;
+        expect(exec['status'], 'completed');
+        expect(exec['exitCode'], 0);
+        expect(exec['output'], contains('SHELL_BRIDGE_OK'));
+
+        await remoteShell.cleanupRun('run-shell-bridge');
+        final afterCleanup =
+            await remoteShell.executeTool(
+                  toolName: 'read_process_output',
+                  arguments: {'sessionId': exec['sessionId']},
+                  runId: 'run-shell-bridge',
+                  sessionId: 'sess-1',
+                )
+                as Map<String, dynamic>;
+        expect(afterCleanup['error'], contains('not found'));
+      },
+    );
+
     test('SubAgentUpdatedEvent round-trips across wire codec', () {
       const event = SubAgentUpdatedEvent(
         runId: 'run-1',

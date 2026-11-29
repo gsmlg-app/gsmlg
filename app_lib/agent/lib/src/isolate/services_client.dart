@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:app_database/app_database.dart';
+import 'package:dio/dio.dart' show CancelToken;
 
 import '../agent/memory_provider.dart';
+import '../agent/shell_service.dart';
 import '../models/inference.dart';
 import '../models/message.dart';
 import '../models/model_config.dart';
@@ -29,6 +31,7 @@ class AgentServicesClient
         ToolDataSource,
         LocalLlmGateway,
         AgentMemoryGateway,
+        AgentShellGateway,
         AgentSessionStore {
   AgentServicesClient(
     SendPort serverPort, {
@@ -137,17 +140,42 @@ class AgentServicesClient
     );
   }
 
-  Future<Object?> _call(String op, [Map<String, Object?> args = const {}]) {
+  Future<Object?> _call(
+    String op, [
+    Map<String, Object?> args = const {},
+    Duration? callTimeout,
+    CancelToken? cancelToken,
+  ]) {
     if (_closed) return Future.error(_closedError);
     final id = _nextId++;
     final completer = Completer<Object?>();
     _unary[id] = completer;
+    if (cancelToken != null) {
+      if (cancelToken.isCancelled) {
+        _unary.remove(id);
+        return Future.error(
+          cancelToken.cancelError ?? StateError('Cancelled before dispatch'),
+        );
+      }
+      unawaited(
+        cancelToken.whenCancel.then((_) {
+          if (!_closed && _unary.containsKey(id)) {
+            _sendCancel(id);
+          }
+        }),
+      );
+    }
     _server.send({'id': id, 'op': op, 'args': args, 'reply': _port.sendPort});
+    final effectiveTimeout = callTimeout ?? timeout;
     return completer.future.timeout(
-      timeout,
+      effectiveTimeout,
       onTimeout: () {
         _unary.remove(id);
-        throw TimeoutException('Agent services call $op timed out', timeout);
+        if (!_closed) _sendCancel(id);
+        throw TimeoutException(
+          'Agent services call $op timed out',
+          effectiveTimeout,
+        );
       },
     );
   }
@@ -216,6 +244,40 @@ class AgentServicesClient
       'agentId': agentId,
     });
     return _json(result);
+  }
+
+  @override
+  Future<Map<String, dynamic>> executeShellTool({
+    required String toolName,
+    required Map<String, dynamic> arguments,
+    required String runId,
+    required String sessionId,
+    CancelToken? cancelToken,
+  }) async {
+    final waitMs = (arguments['waitForOutput'] as num?)?.toInt() ?? 0;
+    final deadlineMs = (arguments['timeout'] as num?)?.toInt() ?? 0;
+    final maxRequestedMs = waitMs > deadlineMs ? waitMs : deadlineMs;
+    // Account for SSH connect/auth overhead (up to 90s) plus requested wait/timeout.
+    final computed = Duration(milliseconds: maxRequestedMs + 95000);
+    final rpcTimeout = computed > timeout ? computed : timeout;
+
+    final result = await _call(
+      opShellExecute,
+      {
+        'toolName': toolName,
+        'arguments': arguments,
+        'runId': runId,
+        'sessionId': sessionId,
+      },
+      rpcTimeout,
+      cancelToken,
+    );
+    return _json(result);
+  }
+
+  @override
+  Future<void> cleanupShellRun(String runId) async {
+    await _call(opShellCleanupRun, {'runId': runId});
   }
 
   @override

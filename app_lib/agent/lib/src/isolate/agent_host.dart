@@ -475,9 +475,11 @@ class AgentHost implements AgentRunner {
     for (final slot in _workers.values) {
       if (slot.isolateId == isolateId) slot.isolateId = null;
     }
+    final lostRunIds = <String>{};
     final lostLocalRunIds = <String>{};
     for (final run in _runs.values.toList()) {
       if (run.isolateId != isolateId) continue;
+      lostRunIds.add(run.runId);
       if (run.local && !run.cancelRequested) {
         lostLocalRunIds.add(run.runId);
       }
@@ -494,6 +496,9 @@ class AgentHost implements AgentRunner {
     // acquired the local model lease.
     if (lostLocalRunIds.isNotEmpty) {
       unawaited(_services.cancelStreamsForRuns(lostLocalRunIds));
+    }
+    if (lostRunIds.isNotEmpty) {
+      unawaited(_services.cleanupShellRuns(lostRunIds));
     }
   }
 
@@ -526,6 +531,7 @@ class AgentHost implements AgentRunner {
     run.stopTimer?.cancel();
     run.port?.close();
     if (identical(_runs[run.runId], run)) _runs.remove(run.runId);
+    unawaited(_services.cleanupShellRuns([run.runId]));
     if (!run.controller.isClosed) {
       if (!run.detached) run.controller.add(terminal);
       unawaited(run.controller.close());

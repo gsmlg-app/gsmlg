@@ -96,6 +96,7 @@ class ToolExecutionGateway {
     'domain_list_zones',
     'domain_list_records',
     'vultr_list_servers',
+    'list_shell_hosts',
     'read_process_output',
     'memory_search',
     'read_skill',

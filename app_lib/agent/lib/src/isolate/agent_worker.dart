@@ -9,6 +9,7 @@ import 'package:isolate_orchestrator/isolate_orchestrator.dart';
 import '../agent/agent_event.dart';
 import '../agent/chat_agent_runtime.dart';
 import '../agent/memory_provider.dart';
+import '../agent/shell_service.dart';
 import '../agent/sub_agent_supervisor.dart';
 import '../models/message.dart';
 import '../repositories/remote_llm_repository.dart';
@@ -174,6 +175,7 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
       remoteGateway: _services,
       defaultAgentId: start.agentId,
     );
+    final shellService = ShellExecutionService(remoteGateway: _services);
 
     final treeBudget = TreeBudget(
       maxDepth: 3,
@@ -227,6 +229,7 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
               budget: budget,
               depth: depth,
               memoryProvider: memoryProvider,
+              shellService: shellService,
               buildSupervisor: buildSupervisor,
             ),
       );
@@ -244,6 +247,7 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
       sessionStore: _services,
       // The bridge leases the local model on the main isolate.
       localLlm: _services,
+      shellService: shellService,
       memoryProvider: memoryProvider,
       supervisor: supervisor,
       awaitAcknowledgements: true,
@@ -274,6 +278,7 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
     required TreeBudget budget,
     required int depth,
     required ScopedMemoryProvider memoryProvider,
+    required ShellExecutionService shellService,
     required AgentSupervisor Function(int depth) buildSupervisor,
   }) async {
     final start = parentRun.start;
@@ -307,6 +312,7 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
       ),
       remoteRepository: childRemote,
       localLlm: _services,
+      shellService: shellService,
       memoryProvider: memoryProvider,
       supervisor: depth < budget.maxDepth ? buildSupervisor(depth) : null,
       awaitAcknowledgements: false,

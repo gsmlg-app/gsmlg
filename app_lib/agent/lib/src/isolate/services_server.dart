@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:app_database/app_database.dart' show ServiceProvider;
+import 'package:dio/dio.dart' show CancelToken;
 
 import '../agent/memory_provider.dart';
+import '../agent/shell_service.dart';
 import '../models/inference.dart';
 import '../models/wire_codecs.dart';
 import '../services/agent_session_store.dart';
@@ -13,20 +15,22 @@ import '../services/tool_data_source.dart';
 import 'services_protocol.dart';
 
 /// Main-isolate side of the services bridge: serves [SecretReader],
-/// [ToolDataSource], [AgentMemoryGateway], [AgentSessionStore] and
-/// [LocalLlmGateway] requests from agent isolates that hold an
-/// `AgentServicesClient` built from [port].
+/// [ToolDataSource], [AgentMemoryGateway], [AgentShellGateway],
+/// [AgentSessionStore] and [LocalLlmGateway] requests from agent isolates
+/// that hold an `AgentServicesClient` built from [port].
 class AgentServicesServer {
   AgentServicesServer({
     required SecretReader secrets,
     required ToolDataSource data,
     required LocalLlmGateway localLlm,
     AgentMemoryGateway? memory,
+    AgentShellGateway? shell,
     AgentSessionStore? sessionStore,
   }) : _secrets = secrets,
        _data = data,
        _localLlm = localLlm,
        _memory = memory,
+       _shell = shell,
        _sessionStore = sessionStore {
     _port.listen(_onMessage);
   }
@@ -35,28 +39,46 @@ class AgentServicesServer {
   final ToolDataSource _data;
   final LocalLlmGateway _localLlm;
   final AgentMemoryGateway? _memory;
+  final AgentShellGateway? _shell;
   final AgentSessionStore? _sessionStore;
   final _port = ReceivePort('agent-services');
   final _clients = <SendPort>{};
   final _streams = <(SendPort, int), _ActiveLocalStream>{};
+  final _shellCalls = <(SendPort, int), CancelToken>{};
   Future<void> _localPermitTail = Future<void>.value();
   bool _closed = false;
 
   SendPort get port => _port.sendPort;
 
-  /// Stops serving: cancels active generations and tells every client that
-  /// has called in to fail its pending and future requests.
+  /// Stops serving: cancels active generations and shell calls and tells every
+  /// client that has called in to fail its pending and future requests.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
     _port.close();
     final active = _streams.values.toList();
     _streams.clear();
+    final shellTokens = _shellCalls.values.toList();
+    _shellCalls.clear();
+    for (final token in shellTokens) {
+      if (!token.isCancelled) token.cancel('Agent services server closed');
+    }
     for (final client in _clients) {
       client.send(const {'closed': true});
     }
     _clients.clear();
     await Future.wait([for (final entry in active) entry.cancel()]);
+  }
+
+  /// Cleans up any main-isolate shell sessions owned by [runIds].
+  Future<void> cleanupShellRuns(Iterable<String> runIds) async {
+    final shell = _shell;
+    if (shell == null) return;
+    for (final runId in runIds) {
+      try {
+        await shell.cleanupShellRun(runId);
+      } catch (_) {}
+    }
   }
 
   /// Cancels every active local generation, e.g. after a worker died without
@@ -99,11 +121,46 @@ class AgentServicesServer {
     switch (op) {
       case opCancel:
         unawaited(_streams.remove((reply, id))?.cancel());
+        final token = _shellCalls.remove((reply, id));
+        if (token != null && !token.isCancelled) {
+          token.cancel('Cancelled by agent isolate');
+        }
       case opLocalLlmGenerate:
         _generate(reply, id, args);
+      case opShellExecute:
+        unawaited(_executeShell(reply, id, args));
       default:
         _unary(reply, id, op, args);
     }
+  }
+
+  Future<void> _executeShell(
+    SendPort reply,
+    int id,
+    Map<String, Object?> a,
+  ) async {
+    final key = (reply, id);
+    final cancelToken = CancelToken();
+    _shellCalls[key] = cancelToken;
+    Map<String, Object?> message;
+    try {
+      final shell = _shell;
+      final value = shell == null
+          ? const {'error': 'Shell execution service is not configured'}
+          : await shell.executeShellTool(
+              toolName: a['toolName'] as String,
+              arguments: Map<String, dynamic>.from(a['arguments'] as Map),
+              runId: a['runId'] as String,
+              sessionId: a['sessionId'] as String,
+              cancelToken: cancelToken,
+            );
+      message = {'id': id, 'ok': true, 'value': value};
+    } catch (e) {
+      message = {'id': id, 'ok': false, 'error': errorToWire(e)};
+    } finally {
+      _shellCalls.remove(key);
+    }
+    _send(reply, message);
   }
 
   void _send(SendPort reply, Map<String, Object?> message) {
@@ -161,6 +218,12 @@ class AgentServicesServer {
           sessionId: a['sessionId'] as String,
           agentId: a['agentId'] as String?,
         );
+      case opShellCleanupRun:
+        final shell = _shell;
+        if (shell != null) {
+          await shell.cleanupShellRun(a['runId'] as String);
+        }
+        return null;
       case opSessionLoadState:
         return _sessionStore?.loadAgentState(a['sessionId'] as String);
       case opSessionSaveState:
