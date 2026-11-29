@@ -445,5 +445,8 @@
   "vncShortcuts": "快捷键",
   "vncSoftKeyboard": "软键盘",
   "vncSoftKeyboardHint": "输入要发送的文本...",
-  "vncCloseKeyboardInput": "关闭键盘输入"
+  "vncCloseKeyboardInput": "关闭键盘输入",
+  "vncLaunchpad": "启动台",
+  "vncMissionControl": "调度中心",
+  "vncShowDesktop": "显示桌面"
 }

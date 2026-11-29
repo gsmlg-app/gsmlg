@@ -217,6 +217,7 @@ class VncViewerCanvas extends StatefulWidget {
     this.viewOnly = false,
     this.focusNode,
     this.onPointerEvent,
+    this.onScrollEvent,
     this.onKeyEvent,
     this.onConsumerStateChanged,
     this.onFrameReceived,
@@ -239,6 +240,16 @@ class VncViewerCanvas extends StatefulWidget {
   final bool viewOnly;
   final FocusNode? focusNode;
   final void Function(int x, int y, int buttonMask)? onPointerEvent;
+  final void Function({
+    required int x,
+    required int y,
+    required double deltaX,
+    required double deltaY,
+    bool isContinuous,
+    int scrollPhase,
+    int baseButtons,
+  })?
+  onScrollEvent;
   final void Function(int keysym, bool down)? onKeyEvent;
   final void Function(VncFrameConsumerState state)? onConsumerStateChanged;
   final void Function(VncFrameToken token)? onFrameReceived;
@@ -307,6 +318,12 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
   final Map<int, Offset> _trackpadLastPositions = {};
   int _trackpadMaxPointers = 0;
   bool _trackpadMoved = false;
+  bool _touchTrackpadScrolling = false;
+
+  bool _hardwareTrackpadScrolling = false;
+  Offset? _hardwareTrackpadScrollRemote;
+  double _fallbackScrollRemainderX = 0.0;
+  double _fallbackScrollRemainderY = 0.0;
 
   final Map<LogicalKeyboardKey, int> _pressedKeysyms = {};
 
@@ -552,6 +569,7 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
     if (widget.viewOnly && !oldWidget.viewOnly) {
       _releasePressedKeys();
       _releaseDesktopMouseButtons(ignoreViewOnly: true);
+      _cancelHardwareTrackpadScroll(ignoreViewOnly: true);
       _resetTrackpadGesture();
     }
 
@@ -566,6 +584,7 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
     _widgetActive = false;
     WidgetsBinding.instance.removeObserver(this);
     _releasePressedKeys();
+    _cancelHardwareTrackpadScroll();
     _frameSub?.cancel();
     _frameSub = null;
     _dropPendingEntry();
@@ -945,8 +964,91 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
     }
   }
 
+  static const double _fallbackScrollStepPx = 24.0;
+  static const int _maxFallbackScrollClicks = 8;
+
+  void _emitScroll(
+    Offset remote, {
+    required double deltaX,
+    required double deltaY,
+    bool isContinuous = true,
+    int scrollPhase = AppleRfbScrollPhase.none,
+    int baseButtons = 0,
+  }) {
+    if (widget.viewOnly) return;
+    final onScroll = widget.onScrollEvent;
+    if (onScroll != null) {
+      onScroll(
+        x: remote.dx.round(),
+        y: remote.dy.round(),
+        deltaX: deltaX,
+        deltaY: deltaY,
+        isContinuous: isContinuous,
+        scrollPhase: scrollPhase,
+        baseButtons: baseButtons,
+      );
+      return;
+    }
+    if (widget.onPointerEvent == null) return;
+
+    if (scrollPhase == AppleRfbScrollPhase.began ||
+        scrollPhase == AppleRfbScrollPhase.ended ||
+        scrollPhase == AppleRfbScrollPhase.cancelled) {
+      _fallbackScrollRemainderX = 0.0;
+      _fallbackScrollRemainderY = 0.0;
+    }
+
+    void emitFallbackAxis(
+      double delta,
+      bool isVertical,
+      int positiveBit,
+      int negativeBit,
+    ) {
+      if (delta == 0) return;
+      final int steps;
+      if (isContinuous) {
+        final next =
+            (isVertical
+                ? _fallbackScrollRemainderY
+                : _fallbackScrollRemainderX) +
+            delta;
+        final rawSteps = (next / _fallbackScrollStepPx).truncate();
+        steps = rawSteps.clamp(
+          -_maxFallbackScrollClicks,
+          _maxFallbackScrollClicks,
+        );
+        final remainder = next - rawSteps * _fallbackScrollStepPx;
+        if (isVertical) {
+          _fallbackScrollRemainderY = remainder;
+        } else {
+          _fallbackScrollRemainderX = remainder;
+        }
+      } else {
+        final rounded = (delta / _fallbackScrollStepPx).round();
+        final nonZero = rounded == 0 ? (delta > 0 ? 1 : -1) : rounded;
+        steps = nonZero.clamp(
+          -_maxFallbackScrollClicks,
+          _maxFallbackScrollClicks,
+        );
+      }
+      if (steps == 0) return;
+      final bit = steps > 0 ? positiveBit : negativeBit;
+      final count = steps.abs();
+      for (var i = 0; i < count; i++) {
+        _emitPointer(remote, baseButtons | bit);
+        _emitPointer(remote, baseButtons);
+      }
+    }
+
+    emitFallbackAxis(deltaY, true, 1 << 3, 1 << 4);
+    emitFallbackAxis(deltaX, false, 1 << 5, 1 << 6);
+  }
+
   void _handlePointerScrollFromChild(PointerScrollEvent event) {
-    if (widget.viewOnly || widget.onPointerEvent == null) return;
+    if (widget.viewOnly ||
+        (widget.onScrollEvent == null && widget.onPointerEvent == null)) {
+      return;
+    }
     final remote = VncCoordinateMapper.viewportToRemote(
       viewportPoint: event.localPosition,
       transformMatrix: Matrix4.identity(),
@@ -957,28 +1059,104 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
     );
     if (remote == null) return;
 
-    final baseButtons = _mapMouseButtons(event.buttons);
-    final dy = event.scrollDelta.dy;
-    final dx = event.scrollDelta.dx;
+    _lastRemotePointer = remote;
+    _emitScroll(
+      remote,
+      deltaX: -event.scrollDelta.dx,
+      deltaY: -event.scrollDelta.dy,
+      isContinuous: false,
+      scrollPhase: AppleRfbScrollPhase.none,
+      baseButtons: _mapMouseButtons(event.buttons),
+    );
+  }
 
-    if (dy < 0) {
-      _emitPointer(remote, baseButtons | (1 << 3));
-      _emitPointer(remote, baseButtons);
-    } else if (dy > 0) {
-      _emitPointer(remote, baseButtons | (1 << 4));
-      _emitPointer(remote, baseButtons);
+  void _handleHardwareTrackpadPanZoomStart(PointerPanZoomStartEvent event) {
+    if (widget.viewOnly) return;
+    _effectiveFocusNode.requestFocus();
+    final remote = _mapViewportPoint(event.localPosition);
+    if (remote == null) return;
+    _hardwareTrackpadScrolling = true;
+    _hardwareTrackpadScrollRemote = remote;
+    _lastRemotePointer = remote;
+    _emitScroll(
+      remote,
+      deltaX: 0,
+      deltaY: 0,
+      isContinuous: true,
+      scrollPhase: AppleRfbScrollPhase.began,
+    );
+  }
+
+  void _handleHardwareTrackpadPanZoomUpdate(PointerPanZoomUpdateEvent event) {
+    if (widget.viewOnly || !_hardwareTrackpadScrolling) return;
+    final remote =
+        _mapViewportPoint(event.localPosition) ?? _hardwareTrackpadScrollRemote;
+    if (remote == null) return;
+    _hardwareTrackpadScrollRemote = remote;
+    _lastRemotePointer = remote;
+    if (event.panDelta != Offset.zero) {
+      _emitScroll(
+        remote,
+        deltaX: event.panDelta.dx,
+        deltaY: event.panDelta.dy,
+        isContinuous: true,
+        scrollPhase: AppleRfbScrollPhase.changed,
+      );
     }
+  }
 
-    if (dx < 0) {
-      _emitPointer(remote, baseButtons | (1 << 5));
-      _emitPointer(remote, baseButtons);
-    } else if (dx > 0) {
-      _emitPointer(remote, baseButtons | (1 << 6));
-      _emitPointer(remote, baseButtons);
+  void _handleHardwareTrackpadPanZoomEnd(PointerPanZoomEndEvent event) {
+    if (!_hardwareTrackpadScrolling) return;
+    final remote =
+        _mapViewportPoint(event.localPosition) ?? _hardwareTrackpadScrollRemote;
+    _hardwareTrackpadScrolling = false;
+    _hardwareTrackpadScrollRemote = null;
+    if (remote != null && !widget.viewOnly) {
+      _emitScroll(
+        remote,
+        deltaX: 0,
+        deltaY: 0,
+        isContinuous: true,
+        scrollPhase: AppleRfbScrollPhase.ended,
+      );
+    }
+  }
+
+  void _cancelHardwareTrackpadScroll({bool ignoreViewOnly = false}) {
+    if (!_hardwareTrackpadScrolling) return;
+    final remote = _hardwareTrackpadScrollRemote;
+    _hardwareTrackpadScrolling = false;
+    _hardwareTrackpadScrollRemote = null;
+    if (remote != null && (ignoreViewOnly || !widget.viewOnly)) {
+      final onScroll = widget.onScrollEvent;
+      if (onScroll != null) {
+        onScroll(
+          x: remote.dx.round(),
+          y: remote.dy.round(),
+          deltaX: 0,
+          deltaY: 0,
+          isContinuous: true,
+          scrollPhase: AppleRfbScrollPhase.cancelled,
+        );
+      }
     }
   }
 
   void _resetTrackpadGesture() {
+    if (_touchTrackpadScrolling) {
+      _touchTrackpadScrolling = false;
+      final cursor = _virtualCursor;
+      if (cursor != null && widget.onScrollEvent != null) {
+        widget.onScrollEvent!(
+          x: cursor.dx.round(),
+          y: cursor.dy.round(),
+          deltaX: 0,
+          deltaY: 0,
+          isContinuous: true,
+          scrollPhase: AppleRfbScrollPhase.cancelled,
+        );
+      }
+    }
     _trackpadDownPositions.clear();
     _trackpadLastPositions.clear();
     _trackpadMaxPointers = 0;
@@ -1040,12 +1218,48 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
       _virtualCursor = next;
       setState(() {});
       _emitPointer(next, 0);
+    } else if (_trackpadDownPositions.length == 2) {
+      final cursor = _ensureVirtualCursor();
+      if (cursor == null) return;
+      if (!_touchTrackpadScrolling) {
+        _touchTrackpadScrolling = true;
+        _emitScroll(
+          cursor,
+          deltaX: 0,
+          deltaY: 0,
+          isContinuous: true,
+          scrollPhase: AppleRfbScrollPhase.began,
+        );
+      }
+      // Both fingers emit PointerMoveEvent; halving each pointer's delta yields
+      // the exact two-finger centroid displacement.
+      _emitScroll(
+        cursor,
+        deltaX: delta.dx * 0.5,
+        deltaY: delta.dy * 0.5,
+        isContinuous: true,
+        scrollPhase: AppleRfbScrollPhase.changed,
+      );
     }
   }
 
   void _handleTrackpadPointerUp(PointerUpEvent event) {
     _trackpadDownPositions.remove(event.pointer);
     _trackpadLastPositions.remove(event.pointer);
+
+    if (_touchTrackpadScrolling && _trackpadDownPositions.length < 2) {
+      _touchTrackpadScrolling = false;
+      final cursor = _virtualCursor;
+      if (cursor != null && !widget.viewOnly) {
+        _emitScroll(
+          cursor,
+          deltaX: 0,
+          deltaY: 0,
+          isContinuous: true,
+          scrollPhase: AppleRfbScrollPhase.ended,
+        );
+      }
+    }
 
     if (_trackpadDownPositions.isEmpty) {
       if (!widget.viewOnly && !_trackpadMoved) {
@@ -1068,6 +1282,19 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
   void _handleTrackpadPointerCancel(PointerCancelEvent event) {
     _trackpadDownPositions.remove(event.pointer);
     _trackpadLastPositions.remove(event.pointer);
+    if (_touchTrackpadScrolling && _trackpadDownPositions.length < 2) {
+      _touchTrackpadScrolling = false;
+      final cursor = _virtualCursor;
+      if (cursor != null && !widget.viewOnly) {
+        _emitScroll(
+          cursor,
+          deltaX: 0,
+          deltaY: 0,
+          isContinuous: true,
+          scrollPhase: AppleRfbScrollPhase.cancelled,
+        );
+      }
+    }
     if (_trackpadDownPositions.isEmpty) {
       _trackpadMaxPointers = 0;
       _trackpadMoved = false;
@@ -1200,7 +1427,7 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
               : viewportSize;
 
           final activeCursorPosition = widget.touchMode == VncTouchMode.trackpad
-              ? _virtualCursor
+              ? (_virtualCursor ?? _lastRemotePointer)
               : _lastRemotePointer;
 
           return Listener(
@@ -1210,6 +1437,9 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
                 _handleDesktopPointer(event.localPosition, 0);
               }
             },
+            onPointerPanZoomStart: _handleHardwareTrackpadPanZoomStart,
+            onPointerPanZoomUpdate: _handleHardwareTrackpadPanZoomUpdate,
+            onPointerPanZoomEnd: _handleHardwareTrackpadPanZoomEnd,
             onPointerDown: (event) {
               _lastPointerDownKind = event.kind;
               _effectiveFocusNode.requestFocus();
@@ -1310,6 +1540,7 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
                                         PointerDeviceKind.mouse,
                                         PointerDeviceKind.stylus,
                                         PointerDeviceKind.invertedStylus,
+                                        PointerDeviceKind.trackpad,
                                       },
                                     ),
                                     (_) {},
@@ -1350,10 +1581,11 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
   }
 }
 
-/// Immediately claims mouse/stylus drag gestures inside [InteractiveViewer]
-/// when the canvas is interactive (`!viewOnly`), preventing local viewport
-/// panning from stealing remote desktop mouse drags while leaving touch
-/// pinch-zoom/pan unaffected.
+/// Immediately claims mouse/stylus drag and hardware trackpad pan/scroll
+/// gestures inside [InteractiveViewer] when the canvas is interactive
+/// (`!viewOnly`), preventing local viewport panning from stealing remote
+/// desktop drags or trackpad scrolling while leaving touch pinch-zoom/pan
+/// unaffected.
 class _MouseDragClaimRecognizer extends OneSequenceGestureRecognizer {
   _MouseDragClaimRecognizer({super.supportedDevices});
 
@@ -1367,8 +1599,16 @@ class _MouseDragClaimRecognizer extends OneSequenceGestureRecognizer {
   }
 
   @override
+  void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
+    startTrackingPointer(event.pointer, event.transform);
+    resolve(GestureDisposition.accepted);
+  }
+
+  @override
   void handleEvent(PointerEvent event) {
-    if (event is PointerUpEvent || event is PointerCancelEvent) {
+    if (event is PointerUpEvent ||
+        event is PointerCancelEvent ||
+        event is PointerPanZoomEndEvent) {
       stopTrackingPointer(event.pointer);
     }
   }

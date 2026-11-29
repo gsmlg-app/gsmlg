@@ -601,6 +601,185 @@ void main() {
       },
     );
 
+    testWidgets(
+      'forwards mouse wheel and hardware trackpad pan/zoom scroll via onScrollEvent without moving InteractiveViewer',
+      (tester) async {
+        final controller = StreamController<VncFrameData>.broadcast();
+        addTearDown(controller.close);
+        final scrollEvents =
+            <
+              ({
+                int x,
+                int y,
+                double deltaX,
+                double deltaY,
+                bool isContinuous,
+                int scrollPhase,
+                int baseButtons,
+              })
+            >[];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: VncViewerCanvas(
+                    frames: controller.stream,
+                    framebufferWidth: 200,
+                    framebufferHeight: 200,
+                    onScrollEvent:
+                        ({
+                          required int x,
+                          required int y,
+                          required double deltaX,
+                          required double deltaY,
+                          bool isContinuous = true,
+                          int scrollPhase = AppleRfbScrollPhase.none,
+                          int baseButtons = 0,
+                        }) {
+                          scrollEvents.add((
+                            x: x,
+                            y: y,
+                            deltaX: deltaX,
+                            deltaY: deltaY,
+                            isContinuous: isContinuous,
+                            scrollPhase: scrollPhase,
+                            baseButtons: baseButtons,
+                          ));
+                        },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final viewer = tester.widget<InteractiveViewer>(
+          find.byType(InteractiveViewer),
+        );
+        final transformController = viewer.transformationController!;
+
+        // 1. Mouse wheel scroll: Flutter scrollDelta.dy = +60 (scroll down) -> cgDeltaY = -60.
+        tester.binding.handlePointerEvent(
+          const PointerScrollEvent(
+            position: Offset(80, 70),
+            scrollDelta: Offset(10, 60),
+          ),
+        );
+        await tester.pump();
+        expect(scrollEvents, hasLength(1));
+        expect(scrollEvents.single.x, 80);
+        expect(scrollEvents.single.y, 70);
+        expect(scrollEvents.single.deltaX, -10.0);
+        expect(scrollEvents.single.deltaY, -60.0);
+        expect(scrollEvents.single.isContinuous, isFalse);
+        expect(scrollEvents.single.scrollPhase, AppleRfbScrollPhase.none);
+        expect(transformController.value, Matrix4.identity());
+
+        // 2. Hardware trackpad two-finger pan-zoom scroll (macOS / iPadOS trackpad).
+        scrollEvents.clear();
+        tester.binding.handlePointerEvent(
+          const PointerPanZoomStartEvent(
+            pointer: 9,
+            position: Offset(100, 120),
+          ),
+        );
+        tester.binding.handlePointerEvent(
+          const PointerPanZoomUpdateEvent(
+            pointer: 9,
+            position: Offset(100, 120),
+            pan: Offset(6, -24),
+            panDelta: Offset(6, -24),
+          ),
+        );
+        tester.binding.handlePointerEvent(
+          const PointerPanZoomEndEvent(pointer: 9, position: Offset(100, 120)),
+        );
+        await tester.pump();
+
+        expect(scrollEvents, hasLength(3));
+        expect(scrollEvents[0].scrollPhase, AppleRfbScrollPhase.began);
+        expect(scrollEvents[1].scrollPhase, AppleRfbScrollPhase.changed);
+        expect(scrollEvents[1].deltaX, 6.0);
+        expect(scrollEvents[1].deltaY, -24.0);
+        expect(scrollEvents[1].isContinuous, isTrue);
+        expect(scrollEvents[2].scrollPhase, AppleRfbScrollPhase.ended);
+        expect(transformController.value, Matrix4.identity());
+      },
+    );
+
+    testWidgets(
+      'touch trackpad mode supports two-finger drag scrolling via onScrollEvent',
+      (tester) async {
+        final controller = StreamController<VncFrameData>.broadcast();
+        addTearDown(controller.close);
+        final scrollEvents =
+            <({double deltaX, double deltaY, int scrollPhase})>[];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: VncViewerCanvas(
+                    frames: controller.stream,
+                    framebufferWidth: 200,
+                    framebufferHeight: 200,
+                    touchMode: VncTouchMode.trackpad,
+                    onScrollEvent:
+                        ({
+                          required int x,
+                          required int y,
+                          required double deltaX,
+                          required double deltaY,
+                          bool isContinuous = true,
+                          int scrollPhase = AppleRfbScrollPhase.none,
+                          int baseButtons = 0,
+                        }) {
+                          scrollEvents.add((
+                            deltaX: deltaX,
+                            deltaY: deltaY,
+                            scrollPhase: scrollPhase,
+                          ));
+                        },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final finger1 = await tester.startGesture(
+          const Offset(80, 100),
+          pointer: 1,
+        );
+        final finger2 = await tester.startGesture(
+          const Offset(120, 100),
+          pointer: 2,
+        );
+        await finger1.moveBy(const Offset(0, -30));
+        await finger2.moveBy(const Offset(0, -30));
+        await finger1.up();
+        await finger2.up();
+        await tester.pump();
+
+        expect(scrollEvents.first.scrollPhase, AppleRfbScrollPhase.began);
+        expect(scrollEvents.last.scrollPhase, AppleRfbScrollPhase.ended);
+        final totalDy = scrollEvents.fold<double>(
+          0,
+          (sum, e) => sum + e.deltaY,
+        );
+        expect(totalDy, closeTo(-30.0, 0.01));
+      },
+    );
+
     testWidgets('held hardware keys release on blur and on dispose', (
       tester,
     ) async {
@@ -1366,6 +1545,188 @@ void main() {
           (X11Keysym.superL, false),
         ]);
         expect(find.byType(TextField), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'tapping shortcut chips does not steal focus from VncViewerCanvas and closing soft keyboard invokes onTextInputClosed',
+      (tester) async {
+        final controller = StreamController<VncFrameData>.broadcast();
+        addTearDown(controller.close);
+        final canvasFocusNode = FocusNode(debugLabel: 'TestCanvas');
+        addTearDown(canvasFocusNode.dispose);
+        final keyEvents = <(int, bool)>[];
+        var closedCalls = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  Expanded(
+                    child: VncViewerCanvas(
+                      focusNode: canvasFocusNode,
+                      frames: controller.stream,
+                      framebufferWidth: 100,
+                      framebufferHeight: 100,
+                      onKeyEvent: (ks, down) => keyEvents.add((ks, down)),
+                    ),
+                  ),
+                  VncShortcutBar(
+                    onKeyEvent: (ks, down) => keyEvents.add((ks, down)),
+                    onTextInputClosed: () {
+                      closedCalls++;
+                      canvasFocusNode.requestFocus();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(canvasFocusNode.hasFocus, isTrue);
+
+        // Tapping a modifier chip must not steal focus from the canvas.
+        await tester.tap(find.text('⌘'));
+        await tester.pump();
+        expect(canvasFocusNode.hasFocus, isTrue);
+
+        // Hardware keystrokes still reach VncViewerCanvas immediately.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.keyC, character: 'c');
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.keyC);
+        await tester.pump();
+        expect(keyEvents, [
+          (X11Keysym.superL, true),
+          ('c'.codeUnitAt(0), true),
+          ('c'.codeUnitAt(0), false),
+        ]);
+
+        // Opening and closing soft keyboard restores focus via onTextInputClosed.
+        await tester.tap(find.byIcon(Icons.keyboard_outlined));
+        await tester.pump();
+        expect(find.byType(TextField), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pump();
+        expect(closedCalls, 1);
+        expect(canvasFocusNode.hasFocus, isTrue);
+      },
+    );
+
+    testWidgets(
+      'showAppleShortcuts renders Launchpad, Mission Control, and Show Desktop chips sending single down:true vendor keysyms without stealing focus',
+      (tester) async {
+        final controller = StreamController<VncFrameData>.broadcast();
+        addTearDown(controller.close);
+        final canvasFocusNode = FocusNode(debugLabel: 'TestCanvasApple');
+        addTearDown(canvasFocusNode.dispose);
+        final keyEvents = <(int, bool)>[];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  Expanded(
+                    child: VncViewerCanvas(
+                      focusNode: canvasFocusNode,
+                      frames: controller.stream,
+                      framebufferWidth: 100,
+                      framebufferHeight: 100,
+                      onKeyEvent: (ks, down) => keyEvents.add((ks, down)),
+                    ),
+                  ),
+                  VncShortcutBar(
+                    showAppleShortcuts: true,
+                    onKeyEvent: (ks, down) => keyEvents.add((ks, down)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(canvasFocusNode.hasFocus, isTrue);
+        expect(find.byTooltip('Launchpad'), findsOneWidget);
+        expect(find.byTooltip('Mission Control'), findsOneWidget);
+        expect(find.byTooltip('Show Desktop'), findsOneWidget);
+
+        // Latch ⌘ then tap Launchpad -> releases ⌘ first and sends single down:true.
+        await tester.tap(find.text('⌘'));
+        await tester.tap(find.byTooltip('Launchpad'));
+        await tester.tap(find.byTooltip('Mission Control'));
+        await tester.tap(find.byTooltip('Show Desktop'));
+        await tester.pump();
+
+        expect(keyEvents, [
+          (X11Keysym.superL, true),
+          (X11Keysym.superL, false),
+          (AppleRfbKeysym.launchpad, true),
+          (AppleRfbKeysym.missionControl, true),
+          (AppleRfbKeysym.showDesktop, true),
+        ]);
+        expect(canvasFocusNode.hasFocus, isTrue);
+
+        // When showAppleShortcuts is false, Apple chips are hidden.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VncShortcutBar(
+                showAppleShortcuts: false,
+                onKeyEvent: (ks, down) => keyEvents.add((ks, down)),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.byTooltip('Launchpad'), findsNothing);
+        expect(find.byTooltip('Mission Control'), findsNothing);
+        expect(find.byTooltip('Show Desktop'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'VncAppleShortcutsPill triggers all three macOS actions in order and respects enabled',
+      (tester) async {
+        final triggered = <VncAppleShortcutAction>[];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VncAppleShortcutsPill(onTrigger: triggered.add),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byTooltip('Launchpad'));
+        await tester.tap(find.byTooltip('Mission Control'));
+        await tester.tap(find.byTooltip('Show Desktop'));
+        await tester.pump();
+
+        expect(triggered, [
+          VncAppleShortcutAction.launchpad,
+          VncAppleShortcutAction.missionControl,
+          VncAppleShortcutAction.showDesktop,
+        ]);
+
+        // Disabled pill ignores taps.
+        triggered.clear();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VncAppleShortcutsPill(
+                enabled: false,
+                onTrigger: triggered.add,
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.byTooltip('Launchpad'));
+        await tester.pump();
+        expect(triggered, isEmpty);
       },
     );
   });

@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 
 import '../models/vnc_exceptions.dart';
 import '../models/vnc_models.dart';
+import '../protocol/apple_rfb.dart';
 import '../protocol/byte_reader.dart';
 import '../protocol/framebuffer.dart';
 import '../protocol/rfb_handshake.dart';
@@ -126,6 +127,16 @@ abstract interface class VncSessionClient {
   void cancelCredentials();
 
   void sendPointerEvent(int x, int y, int buttonMask);
+
+  void sendScrollEvent({
+    required int x,
+    required int y,
+    required double deltaX,
+    required double deltaY,
+    bool isContinuous = true,
+    int scrollPhase = AppleRfbScrollPhase.none,
+    int baseButtons = 0,
+  });
 
   void sendKeyEvent(int keysym, {required bool down});
 
@@ -504,6 +515,28 @@ class VncIsolateClient implements VncSessionClient {
       'x': x,
       'y': y,
       'buttonMask': buttonMask,
+    });
+  }
+
+  @override
+  void sendScrollEvent({
+    required int x,
+    required int y,
+    required double deltaX,
+    required double deltaY,
+    bool isContinuous = true,
+    int scrollPhase = AppleRfbScrollPhase.none,
+    int baseButtons = 0,
+  }) {
+    _workerCommandPort?.send(<String, Object?>{
+      'type': 'scroll',
+      'x': x,
+      'y': y,
+      'deltaX': deltaX,
+      'deltaY': deltaY,
+      'isContinuous': isContinuous,
+      'scrollPhase': scrollPhase,
+      'baseButtons': baseButtons,
     });
   }
 
@@ -980,6 +1013,21 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
               rawCommand['x'] as int,
               rawCommand['y'] as int,
               rawCommand['buttonMask'] as int,
+            ),
+          );
+        }
+      case 'scroll':
+        if (!viewOnly) {
+          safeSessionCall(
+            (s) => s.sendScrollEvent(
+              x: rawCommand['x'] as int,
+              y: rawCommand['y'] as int,
+              deltaX: (rawCommand['deltaX'] as num).toDouble(),
+              deltaY: (rawCommand['deltaY'] as num).toDouble(),
+              isContinuous: rawCommand['isContinuous'] as bool? ?? true,
+              scrollPhase:
+                  rawCommand['scrollPhase'] as int? ?? AppleRfbScrollPhase.none,
+              baseButtons: rawCommand['baseButtons'] as int? ?? 0,
             ),
           );
         }

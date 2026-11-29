@@ -40,6 +40,30 @@ abstract final class X11Keysym {
   static const int superR = 0xFFEC; // macOS Right Command
 }
 
+/// Apple RFB `003.889` vendor keysyms (`0x453`) handled by macOS
+/// `ScreensharingAgent`'s `HandleVendorKeysym` via `_CoreDockSendNotification`.
+///
+/// macOS `PostKeyEvent` dispatches these keysyms unconditionally without
+/// inspecting `downFlag`, so callers should send only a single `down: true`
+/// event per trigger to avoid toggling twice.
+abstract final class AppleRfbKeysym {
+  /// Toggles Launchpad (`com.apple.launchpad.toggle`).
+  static const int launchpad = 0x1008FD00;
+
+  /// Toggles Show Desktop (`com.apple.showdesktop.awake`).
+  static const int showDesktop = 0x1008FD01;
+
+  /// Toggles Mission Control (`com.apple.expose.awake`).
+  static const int missionControl = 0x1008FD02;
+
+  /// Toggles App Exposé (`com.apple.expose.front.awake`).
+  static const int appExpose = 0x1008FD03;
+
+  /// Returns `true` if [keysym] is one of Apple's `0x453` vendor keysyms.
+  static bool isVendorKeysym(int keysym) =>
+      keysym >= launchpad && keysym <= appExpose;
+}
+
 /// Converts a Unicode scalar value to an X11 keysym per RFC 6143 §7.5.4.
 int unicodeToKeysym(int codePoint) {
   if (codePoint >= 0xD800 && codePoint <= 0xDFFF) return 0;

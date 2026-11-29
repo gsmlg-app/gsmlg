@@ -229,6 +229,34 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
     _client?.sendPointerEvent(x, y, buttonMask);
   }
 
+  /// Low-latency helper for sending smooth scroll / trackpad pan-scroll events
+  /// directly to the active client when connected and not in view-only mode.
+  void sendScroll({
+    required int x,
+    required int y,
+    required double deltaX,
+    required double deltaY,
+    bool isContinuous = true,
+    int scrollPhase = AppleRfbScrollPhase.none,
+    int baseButtons = 0,
+  }) {
+    if (_isClosing ||
+        isClosed ||
+        state.status != VncSessionStatus.connected ||
+        state.viewOnly) {
+      return;
+    }
+    _client?.sendScrollEvent(
+      x: x,
+      y: y,
+      deltaX: deltaX,
+      deltaY: deltaY,
+      isContinuous: isContinuous,
+      scrollPhase: scrollPhase,
+      baseButtons: baseButtons,
+    );
+  }
+
   /// Low-latency helper for sending keyboard events directly to the active
   /// client when connected and not in view-only mode.
   void sendKey(int keysym, {required bool down}) {

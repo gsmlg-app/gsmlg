@@ -36,6 +36,19 @@ class FakeVncSessionClient implements VncSessionClient {
   final List<({int? consumerId, bool active, bool requestInitialFrame})>
   frameConsumerCalls = [];
   final List<VncFrameToken> acknowledgedTokens = [];
+  final List<({int keysym, bool down})> keyEvents = [];
+  final List<
+    ({
+      int x,
+      int y,
+      double deltaX,
+      double deltaY,
+      bool isContinuous,
+      int scrollPhase,
+      int baseButtons,
+    })
+  >
+  scrollEvents = [];
   int cancelCredentialsCount = 0;
   int disconnectCount = 0;
 
@@ -68,7 +81,30 @@ class FakeVncSessionClient implements VncSessionClient {
   void sendPointerEvent(int x, int y, int buttonMask) {}
 
   @override
-  void sendKeyEvent(int keysym, {required bool down}) {}
+  void sendScrollEvent({
+    required int x,
+    required int y,
+    required double deltaX,
+    required double deltaY,
+    bool isContinuous = true,
+    int scrollPhase = AppleRfbScrollPhase.none,
+    int baseButtons = 0,
+  }) {
+    scrollEvents.add((
+      x: x,
+      y: y,
+      deltaX: deltaX,
+      deltaY: deltaY,
+      isContinuous: isContinuous,
+      scrollPhase: scrollPhase,
+      baseButtons: baseButtons,
+    ));
+  }
+
+  @override
+  void sendKeyEvent(int keysym, {required bool down}) {
+    keyEvents.add((keysym: keysym, down: down));
+  }
 
   @override
   void sendClipboardText(String text) {}
@@ -1251,6 +1287,89 @@ void main() {
         // Leaving screen detaches consumer cleanly.
         await tester.pumpWidget(const SizedBox.shrink());
         expect(fakeClient.frameConsumerCalls.last.active, isFalse);
+      },
+    );
+
+    testWidgets(
+      'shows macOS external shortcut pill on Apple 003.889 sessions and hides it on generic RFB servers',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1200, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final fakeClient = FakeVncSessionClient();
+        final sessionBloc = VncSessionBloc(clientFactory: () => fakeClient);
+        addTearDown(() async {
+          await sessionBloc.close();
+          await fakeClient.dispose();
+        });
+
+        const launch = VncLaunchConfig(
+          title: 'Mac Studio',
+          config: VncConnectionConfig(host: '192.168.1.91', port: 5900),
+        );
+
+        await tester.pumpWidget(
+          wrapWithApp(
+            VncSessionScreen(launchConfig: launch, blocOverride: sessionBloc),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        // Generic RFB 003.008 server -> Apple shortcut pill must be hidden.
+        fakeClient.emitEvent(
+          const VncConnectedEvent(
+            VncDesktopInfo(
+              name: 'Linux Box',
+              width: 1920,
+              height: 1080,
+              protocolVersion: 'RFB 003.008',
+              securityType: 2,
+              isApple889: false,
+            ),
+            sessionGeneration: 1,
+            surfaceEpoch: 1,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(VncAppleShortcutsPill), findsNothing);
+
+        // macOS RFB 003.889 server -> Apple shortcut pill appears in toolbar.
+        fakeClient.emitEvent(
+          const VncConnectedEvent(
+            VncDesktopInfo(
+              name: 'Mac Studio',
+              width: 3840,
+              height: 2160,
+              protocolVersion: 'RFB 003.889',
+              securityType: 30,
+              isApple889: true,
+            ),
+            sessionGeneration: 2,
+            surfaceEpoch: 2,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(VncAppleShortcutsPill), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Launchpad'));
+        await tester.tap(find.byTooltip('Mission Control'));
+        await tester.tap(find.byTooltip('Show Desktop'));
+        await tester.pump();
+
+        expect(fakeClient.keyEvents, [
+          (keysym: AppleRfbKeysym.launchpad, down: true),
+          (keysym: AppleRfbKeysym.missionControl, down: true),
+          (keysym: AppleRfbKeysym.showDesktop, down: true),
+        ]);
+
+        // View-only mode disables the pill buttons.
+        fakeClient.keyEvents.clear();
+        await tester.tap(find.byTooltip('View Only'));
+        await tester.pump();
+        await tester.tap(find.byTooltip('Launchpad'));
+        await tester.pump();
+        expect(fakeClient.keyEvents, isEmpty);
       },
     );
   });

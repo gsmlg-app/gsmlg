@@ -967,5 +967,8 @@
   "vncShortcuts": "Shortcuts",
   "vncSoftKeyboard": "Soft keyboard",
   "vncSoftKeyboardHint": "Type text to send...",
-  "vncCloseKeyboardInput": "Close keyboard input"
+  "vncCloseKeyboardInput": "Close keyboard input",
+  "vncLaunchpad": "Launchpad",
+  "vncMissionControl": "Mission Control",
+  "vncShowDesktop": "Show Desktop"
 }

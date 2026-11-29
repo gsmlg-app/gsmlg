@@ -3900,6 +3900,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close keyboard input'**
   String get vncCloseKeyboardInput;
+
+  /// No description provided for @vncLaunchpad.
+  ///
+  /// In en, this message translates to:
+  /// **'Launchpad'**
+  String get vncLaunchpad;
+
+  /// No description provided for @vncMissionControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission Control'**
+  String get vncMissionControl;
+
+  /// No description provided for @vncShowDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Desktop'**
+  String get vncShowDesktop;
 }
 
 class _AppLocalizationsDelegate

@@ -2014,6 +2014,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vncCloseKeyboardInput => '关闭键盘输入';
+
+  @override
+  String get vncLaunchpad => '启动台';
+
+  @override
+  String get vncMissionControl => '调度中心';
+
+  @override
+  String get vncShowDesktop => '显示桌面';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -3126,6 +3135,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get vncCloseKeyboardInput => '关闭键盘输入';
+
+  @override
+  String get vncLaunchpad => '启动台';
+
+  @override
+  String get vncMissionControl => '调度中心';
+
+  @override
+  String get vncShowDesktop => '显示桌面';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -4071,4 +4089,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get vncCloseKeyboardInput => '關閉鍵盤輸入';
+
+  @override
+  String get vncLaunchpad => '啟動台';
+
+  @override
+  String get vncMissionControl => '指揮中心';
+
+  @override
+  String get vncShowDesktop => '顯示桌面';
 }

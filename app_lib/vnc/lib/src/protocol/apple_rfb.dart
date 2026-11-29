@@ -39,6 +39,17 @@ abstract final class AppleRfbEncoding {
   ];
 }
 
+/// macOS `kCGScrollPhase*` constants for Apple `RFB 003.889` `EventMessage2`
+/// (`0x17`, subtype `11`) scroll events.
+abstract final class AppleRfbScrollPhase {
+  static const int none = 0;
+  static const int began = 1;
+  static const int changed = 2;
+  static const int ended = 4;
+  static const int cancelled = 8;
+  static const int mayBegin = 128;
+}
+
 /// Wire builders for Apple RFB `003.889` client-to-server control messages.
 abstract final class AppleRfbMessages {
   /// `ViewerInfo` (`0x21`): 66-byte numeric viewer identification and server
@@ -142,6 +153,70 @@ abstract final class AppleRfbMessages {
       ..setUint16(10, 0, Endian.big)
       ..setUint16(12, width.clamp(0, 0xFFFF), Endian.big)
       ..setUint16(14, height.clamp(0, 0xFFFF), Endian.big);
+    return msg;
+  }
+
+  /// `EventMessage2` (`0x17`, subtype `11`): native macOS `kCGEventScrollWheel`
+  /// carrying pixel-precision vertical/horizontal deltas, fixed-point 16.16
+  /// deltas, line deltas, continuous scrolling flags, and gesture phases.
+  ///
+  /// Positive [deltaY] scrolls up (content moves down); negative [deltaY]
+  /// scrolls down (content moves up). Positive [deltaX] scrolls left (content
+  /// moves right); negative [deltaX] scrolls right (content moves left).
+  static Uint8List scrollWheel({
+    required int x,
+    required int y,
+    required double deltaX,
+    required double deltaY,
+    bool isContinuous = true,
+    bool ensureNonZeroLineDelta = false,
+    int scrollPhase = AppleRfbScrollPhase.none,
+    int momentumPhase = 0,
+    int scrollCount = 0,
+    bool directionInvertedFromDevice = false,
+  }) {
+    final msg = Uint8List(58);
+    final bd = ByteData.sublistView(msg);
+
+    final pointX = deltaX.round().clamp(-32768, 32767);
+    final pointY = deltaY.round().clamp(-32768, 32767);
+    final fixedX = (deltaX * 65536.0).round().clamp(-0x7FFFFFFF, 0x7FFFFFFF);
+    final fixedY = (deltaY * 65536.0).round().clamp(-0x7FFFFFFF, 0x7FFFFFFF);
+
+    int lineDelta(double delta) {
+      if (delta == 0) return 0;
+      final rounded = (delta / 10.0).round();
+      if (rounded != 0) return rounded.clamp(-32768, 32767);
+      return ensureNonZeroLineDelta ? (delta > 0 ? 1 : -1) : 0;
+    }
+
+    var flags = 0;
+    if (isContinuous) flags |= 0x02;
+    if (directionInvertedFromDevice) flags |= 0x04;
+
+    bd
+      // 4-byte EventMessage2 header (type=0x17, flags=0x00, payloadLen=0x0036)
+      ..setUint8(0, 0x17)
+      ..setUint8(1, 0x00)
+      ..setUint16(2, 0x0036, Endian.big)
+      // 54-byte kCGEventScrollWheel payload (version=1, subtype=11)
+      ..setUint16(4, 1, Endian.big)
+      ..setUint16(6, 11, Endian.big)
+      ..setInt16(8, lineDelta(deltaX), Endian.big) // deltaAxis2 (X lines)
+      ..setInt16(10, lineDelta(deltaY), Endian.big) // deltaAxis1 (Y lines)
+      ..setInt16(12, 0, Endian.big) // deltaAxis3
+      ..setInt32(14, fixedX, Endian.big) // fixedPtDeltaAxis2 (X 16.16)
+      ..setInt32(18, fixedY, Endian.big) // fixedPtDeltaAxis1 (Y 16.16)
+      ..setInt32(22, 0, Endian.big) // fixedPtDeltaAxis3
+      ..setInt32(26, pointX, Endian.big) // pointDeltaAxis2 (X pixels)
+      ..setInt32(30, pointY, Endian.big) // pointDeltaAxis1 (Y pixels)
+      ..setInt32(34, 0, Endian.big) // pointDeltaAxis3
+      ..setUint32(38, scrollPhase & 0xFFFFFFFF, Endian.big)
+      ..setUint32(42, momentumPhase & 0xFFFFFFFF, Endian.big)
+      ..setInt32(46, scrollCount, Endian.big)
+      ..setUint32(50, flags, Endian.big)
+      ..setUint16(54, x.clamp(0, 0xFFFF), Endian.big)
+      ..setUint16(56, y.clamp(0, 0xFFFF), Endian.big);
     return msg;
   }
 }

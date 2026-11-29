@@ -188,6 +188,64 @@ void main() {
         '5'.codeUnitAt(0),
       );
     });
+
+    test('maps numpad digits and operators even when character is null', () {
+      expect(
+        KeysymMapper.fromLogicalKey(LogicalKeyboardKey.numpad0),
+        '0'.codeUnitAt(0),
+      );
+      expect(
+        KeysymMapper.fromLogicalKey(LogicalKeyboardKey.numpad9),
+        '9'.codeUnitAt(0),
+      );
+      expect(
+        KeysymMapper.fromLogicalKey(LogicalKeyboardKey.numpadDecimal),
+        '.'.codeUnitAt(0),
+      );
+      expect(
+        KeysymMapper.fromLogicalKey(LogicalKeyboardKey.numpadAdd),
+        '+'.codeUnitAt(0),
+      );
+      expect(
+        KeysymMapper.fromLogicalKey(LogicalKeyboardKey.numpadSubtract),
+        '-'.codeUnitAt(0),
+      );
+      expect(
+        KeysymMapper.fromLogicalKey(LogicalKeyboardKey.numpadMultiply),
+        '*'.codeUnitAt(0),
+      );
+      expect(
+        KeysymMapper.fromLogicalKey(LogicalKeyboardKey.numpadDivide),
+        '/'.codeUnitAt(0),
+      );
+    });
+
+    test(
+      'lowercases uppercase ASCII character under shortcutModifier when shift is not pressed',
+      () {
+        // Caps Lock + Cmd+Z produces character 'Z' without Shift; keep it
+        // lowercase so macOS treats it as Undo rather than Cmd+Shift+Z.
+        expect(
+          KeysymMapper.fromLogicalKey(
+            LogicalKeyboardKey.keyZ,
+            character: 'Z',
+            shiftPressed: false,
+            shortcutModifier: true,
+          ),
+          'z'.codeUnitAt(0),
+        );
+        // With Shift held, keep uppercase 'Z'.
+        expect(
+          KeysymMapper.fromLogicalKey(
+            LogicalKeyboardKey.keyZ,
+            character: 'Z',
+            shiftPressed: true,
+            shortcutModifier: true,
+          ),
+          'Z'.codeUnitAt(0),
+        );
+      },
+    );
   });
 
   group('KeysymMapper.fromKeyEvent', () {

@@ -27,6 +27,7 @@ class AppleRecordVncTransport implements VncTransport {
     required BufferedByteReader innerReader,
     required Uint8List key,
     required Uint8List iv,
+    this.yieldBudgetUs = defaultYieldBudgetUs,
   }) : _inner = inner,
        _innerReader = innerReader {
     if (key.length != blockSize) {
@@ -94,8 +95,14 @@ class AppleRecordVncTransport implements VncTransport {
   static const int maxBodyLength =
       maxCiphertextLength - bodyLenFieldLength - trailerLength;
 
+  /// Cumulative decryption CPU budget (microseconds) before yielding once to
+  /// the isolate event loop so outbound input (`key`/`pointer`) and frame ACKs
+  /// on `commandPort` are not starved during heavy bursts.
+  static const int defaultYieldBudgetUs = 4000;
+
   final VncTransport _inner;
   final BufferedByteReader _innerReader;
+  final int yieldBudgetUs;
   late final AESEngine _encEngine;
   late final AESEngine _decEngine;
   late final Uint8List _encChain;
@@ -198,11 +205,13 @@ class AppleRecordVncTransport implements VncTransport {
   Future<void> _runReadLoop() async {
     final blockBuf = Uint8List(blockSize);
     final savedCt = Uint8List(blockSize);
+    var cpuSinceYieldUs = 0;
     try {
       while (!_closing && !_controller.isClosed) {
         final pauseWaiter = _resumeCompleter;
         if (pauseWaiter != null) {
           await pauseWaiter.future;
+          cpuSinceYieldUs = 0;
           if (_closing || _controller.isClosed) {
             break;
           }
@@ -273,7 +282,9 @@ class AppleRecordVncTransport implements VncTransport {
           diff |= buf[coveredLen + i] ^ expectedTrailer[i];
         }
         decryptWatch.stop();
-        _decryptDurationUs += decryptWatch.elapsedMicroseconds;
+        final recordDecryptUs = decryptWatch.elapsedMicroseconds;
+        _decryptDurationUs += recordDecryptUs;
+        cpuSinceYieldUs += recordDecryptUs;
         _ciphertextBytesReceived += 2 + ctLen;
         _decryptedRecordCount++;
 
@@ -293,6 +304,11 @@ class AppleRecordVncTransport implements VncTransport {
         if (bodyLen > 0 && !_controller.isClosed) {
           _plaintextBytesDelivered += bodyLen;
           _controller.add(buf.sublist(2, 2 + bodyLen));
+        }
+
+        if (yieldBudgetUs > 0 && cpuSinceYieldUs >= yieldBudgetUs) {
+          cpuSinceYieldUs = 0;
+          await Future<void>.delayed(Duration.zero);
         }
       }
     } catch (e, st) {

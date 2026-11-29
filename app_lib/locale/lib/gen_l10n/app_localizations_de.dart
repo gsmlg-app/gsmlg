@@ -2054,4 +2054,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get vncCloseKeyboardInput => 'Close keyboard input';
+
+  @override
+  String get vncLaunchpad => 'Launchpad';
+
+  @override
+  String get vncMissionControl => 'Mission Control';
+
+  @override
+  String get vncShowDesktop => 'Show Desktop';
 }

@@ -4,6 +4,8 @@ import 'package:app_vnc/app_vnc.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'vnc_apple_shortcuts.dart';
+
 /// Compact scrollable toolbar for VNC modifier toggles, quick keys, and an
 /// inline soft-keyboard text entry bar.
 class VncShortcutBar extends StatefulWidget {
@@ -11,16 +13,26 @@ class VncShortcutBar extends StatefulWidget {
     super.key,
     required this.onKeyEvent,
     this.enabled = true,
+    this.showAppleShortcuts = false,
+    this.launchpadTooltip = 'Launchpad',
+    this.missionControlTooltip = 'Mission Control',
+    this.showDesktopTooltip = 'Show Desktop',
     this.softKeyboardTooltip = 'Soft keyboard',
     this.textInputHint = 'Type text to send...',
     this.closeKeyboardTooltip = 'Close keyboard input',
+    this.onTextInputClosed,
   });
 
   final void Function(int keysym, bool down) onKeyEvent;
   final bool enabled;
+  final bool showAppleShortcuts;
+  final String launchpadTooltip;
+  final String missionControlTooltip;
+  final String showDesktopTooltip;
   final String softKeyboardTooltip;
   final String textInputHint;
   final String closeKeyboardTooltip;
+  final VoidCallback? onTextInputClosed;
 
   @override
   State<VncShortcutBar> createState() => _VncShortcutBarState();
@@ -108,6 +120,20 @@ class _VncShortcutBarState extends State<VncShortcutBar> {
     widget.onKeyEvent(X11Keysym.controlL, false);
   }
 
+  void _sendAppleShortcut(VncAppleShortcutAction action) {
+    if (!widget.enabled) return;
+    if (_activeModifiers.isNotEmpty) {
+      setState(_releaseAllModifiers);
+    }
+    widget.onKeyEvent(action.keysym, true);
+  }
+
+  String _appleTooltipFor(VncAppleShortcutAction action) => switch (action) {
+    VncAppleShortcutAction.launchpad => widget.launchpadTooltip,
+    VncAppleShortcutAction.missionControl => widget.missionControlTooltip,
+    VncAppleShortcutAction.showDesktop => widget.showDesktopTooltip,
+  };
+
   void _resetSentinel() {
     _updatingText = true;
     _textController.value = const TextEditingValue(
@@ -167,6 +193,7 @@ class _VncShortcutBarState extends State<VncShortcutBar> {
       });
     } else {
       _textFocusNode.unfocus();
+      widget.onTextInputClosed?.call();
     }
   }
 
@@ -262,6 +289,16 @@ class _VncShortcutBarState extends State<VncShortcutBar> {
                       enabled: widget.enabled,
                       onTap: () => _toggleModifier(X11Keysym.shiftL),
                     ),
+                    if (widget.showAppleShortcuts) ...[
+                      const VerticalDivider(width: 16, indent: 6, endIndent: 6),
+                      for (final action in VncAppleShortcutAction.values)
+                        _AppleShortcutChip(
+                          action: action,
+                          tooltip: _appleTooltipFor(action),
+                          enabled: widget.enabled,
+                          onTap: () => _sendAppleShortcut(action),
+                        ),
+                    ],
                     const VerticalDivider(width: 16, indent: 6, endIndent: 6),
                     _KeyChip(
                       label: 'Esc',
@@ -353,6 +390,7 @@ class _ModifierChip extends StatelessWidget {
         color: background,
         borderRadius: BorderRadius.circular(6),
         child: InkWell(
+          canRequestFocus: false,
           onTap: enabled ? onTap : null,
           borderRadius: BorderRadius.circular(6),
           child: ConstrainedBox(
@@ -401,6 +439,7 @@ class _KeyChip extends StatelessWidget {
         color: colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(6),
         child: InkWell(
+          canRequestFocus: false,
           onTap: enabled ? onTap : null,
           borderRadius: BorderRadius.circular(6),
           child: ConstrainedBox(
@@ -460,6 +499,7 @@ class _IconKeyChip extends StatelessWidget {
           color: background,
           borderRadius: BorderRadius.circular(6),
           child: InkWell(
+            canRequestFocus: false,
             onTap: enabled ? onTap : null,
             borderRadius: BorderRadius.circular(6),
             child: SizedBox(
@@ -469,6 +509,60 @@ class _IconKeyChip extends StatelessWidget {
                 icon,
                 size: 18,
                 color: enabled ? foreground : foreground.withValues(alpha: 0.4),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppleShortcutChip extends StatelessWidget {
+  const _AppleShortcutChip({
+    required this.action,
+    required this.tooltip,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final VncAppleShortcutAction action;
+  final String tooltip;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final foreground = colorScheme.onSurface;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Tooltip(
+        message: tooltip,
+        child: Semantics(
+          button: true,
+          enabled: enabled,
+          label: tooltip,
+          child: Material(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(6),
+            child: InkWell(
+              canRequestFocus: false,
+              onTap: enabled ? onTap : null,
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                width: 36,
+                height: 32,
+                child: Center(
+                  child: VncAppleShortcutIcon(
+                    action: action,
+                    size: 18,
+                    color: enabled
+                        ? foreground
+                        : foreground.withValues(alpha: 0.4),
+                  ),
+                ),
               ),
             ),
           ),

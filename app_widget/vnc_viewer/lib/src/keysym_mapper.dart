@@ -52,14 +52,37 @@ abstract final class KeysymMapper {
     LogicalKeyboardKey.f10: X11Keysym.f10,
     LogicalKeyboardKey.f11: X11Keysym.f11,
     LogicalKeyboardKey.f12: X11Keysym.f12,
+
+    // Numpad digits and operators (whose keyLabel is multi-char like 'Numpad 0')
+    LogicalKeyboardKey.numpad0: 0x30,
+    LogicalKeyboardKey.numpad1: 0x31,
+    LogicalKeyboardKey.numpad2: 0x32,
+    LogicalKeyboardKey.numpad3: 0x33,
+    LogicalKeyboardKey.numpad4: 0x34,
+    LogicalKeyboardKey.numpad5: 0x35,
+    LogicalKeyboardKey.numpad6: 0x36,
+    LogicalKeyboardKey.numpad7: 0x37,
+    LogicalKeyboardKey.numpad8: 0x38,
+    LogicalKeyboardKey.numpad9: 0x39,
+    LogicalKeyboardKey.numpadDecimal: 0x2E,
+    LogicalKeyboardKey.numpadAdd: 0x2B,
+    LogicalKeyboardKey.numpadSubtract: 0x2D,
+    LogicalKeyboardKey.numpadMultiply: 0x2A,
+    LogicalKeyboardKey.numpadDivide: 0x2F,
+    LogicalKeyboardKey.numpadEqual: 0x3D,
   };
 
   /// Maps a Flutter [KeyEvent] to an X11 keysym, or `null` if unmapped.
   static int? fromKeyEvent(KeyEvent event) {
+    final shiftPressed = HardwareKeyboard.instance.isShiftPressed;
+    final shortcutModifier =
+        HardwareKeyboard.instance.isMetaPressed ||
+        HardwareKeyboard.instance.isControlPressed;
     return fromLogicalKey(
       event.logicalKey,
       character: event.character,
-      shiftPressed: HardwareKeyboard.instance.isShiftPressed,
+      shiftPressed: shiftPressed,
+      shortcutModifier: shortcutModifier,
     );
   }
 
@@ -67,6 +90,10 @@ abstract final class KeysymMapper {
   ///
   /// Special keys are resolved before [character] so control/editing keys
   /// (such as Enter, Tab, Backspace, Escape) always map to their X11 keysym.
+  /// When [shortcutModifier] (Command/Control) is held without [shiftPressed],
+  /// uppercase ASCII letters from [character] (e.g. under Caps Lock) are
+  /// normalized to lowercase so macOS shortcuts like Cmd+Z do not become
+  /// Cmd+Shift+Z.
   /// When [character] is `null` or non-printable (e.g. `KeyUpEvent` or
   /// macOS `Cmd+C`/`Ctrl+C`), falls back to [LogicalKeyboardKey.keyLabel],
   /// lowercasing ASCII `A-Z` unless [shiftPressed] is `true`.
@@ -74,12 +101,20 @@ abstract final class KeysymMapper {
     LogicalKeyboardKey key, {
     String? character,
     bool shiftPressed = false,
+    bool shortcutModifier = false,
   }) {
     final special = _specialKeys[key];
     if (special != null) return special;
 
     if (character != null && character.isNotEmpty) {
-      final keysym = unicodeToKeysym(character.runes.first);
+      var codePoint = character.runes.first;
+      if (shortcutModifier &&
+          !shiftPressed &&
+          codePoint >= 0x41 &&
+          codePoint <= 0x5A) {
+        codePoint += 0x20;
+      }
+      final keysym = unicodeToKeysym(codePoint);
       if (keysym != 0) return keysym;
     }
 

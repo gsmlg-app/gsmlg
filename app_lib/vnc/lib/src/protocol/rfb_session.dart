@@ -7,6 +7,7 @@ import '../transport/vnc_transport.dart';
 import 'apple_rfb.dart';
 import 'byte_reader.dart';
 import 'framebuffer.dart';
+import 'keysyms.dart';
 
 /// Post-handshake RFB/VNC message loop and client-to-server wire writers
 /// (RFC 6143 §7.5 & §7.6, plus Apple RFB `003.889` extensions).
@@ -17,6 +18,7 @@ class RfbSession {
     required VncFramebuffer framebuffer,
     RfbRectDecoder? decoder,
     this.isApple889 = false,
+    this.yieldBudgetUs = defaultYieldBudgetUs,
   }) : _transport = transport,
        _reader = reader,
        _framebuffer = framebuffer,
@@ -24,6 +26,11 @@ class RfbSession {
 
   /// Maximum accepted client or server cut-text payload length (1 MiB).
   static const int maxCutTextLength = 1024 * 1024;
+
+  /// Cumulative decode/blit CPU budget (microseconds) before yielding once to
+  /// the isolate event loop so queued input (`key`/`pointer`) and frame ACKs
+  /// are serviced promptly during heavy framebuffer bursts.
+  static const int defaultYieldBudgetUs = 4000;
 
   static const int _msgFramebufferUpdate = 0;
   static const int _msgSetColourMapEntries = 1;
@@ -44,9 +51,13 @@ class RfbSession {
   /// Whether this session uses native macOS `RFB 003.889` extensions.
   final bool isApple889;
 
+  /// Cumulative decode/blit CPU microseconds before yielding to the event loop.
+  final int yieldBudgetUs;
+
   VncScreenInfo? _activeRegion;
   bool _appleArmed = false;
   int _framebufferUpdateCount = 0;
+  int _lastYieldDecoderWorkUs = 0;
 
   /// Currently selected sub-region for scoped framebuffer updates, or `null`
   /// when requesting the full framebuffer.
@@ -163,13 +174,32 @@ class RfbSession {
   }
 
   /// Sends a `KeyEvent` (RFC 6143 §7.5.4).
+  ///
+  /// On macOS `RFB 003.889`:
+  /// - `ScreensharingAgent` maps `Alt_L`/`Alt_R` (`0xFFE9`/`0xFFEA`) to Command
+  ///   and `Meta_L`/`Meta_R` (`0xFFE7`/`0xFFE8`) to Option, so standard X11 Alt
+  ///   keysyms are translated to Meta.
+  /// - Vendor keysyms (`0x1008FD00`–`0x1008FD03`, Launchpad / Show Desktop /
+  ///   Mission Control / App Exposé) are dispatched by `PostKeyEvent` without
+  ///   checking `downFlag`, so key-up (`down: false`) is suppressed to prevent
+  ///   double-toggling.
   void sendKeyEvent(int keysym, {required bool down}) {
+    if (isApple889 && !down && AppleRfbKeysym.isVendorKeysym(keysym)) {
+      return;
+    }
+    final effectiveKeysym = isApple889
+        ? switch (keysym) {
+            X11Keysym.altL => X11Keysym.metaL,
+            X11Keysym.altR => X11Keysym.metaR,
+            _ => keysym,
+          }
+        : keysym;
     final bytes = Uint8List(8);
     ByteData.sublistView(bytes)
       ..setUint8(0, _clientMsgKeyEvent)
       ..setUint8(1, down ? 1 : 0)
       ..setUint16(2, 0, Endian.big)
-      ..setUint32(4, keysym & 0xFFFFFFFF, Endian.big);
+      ..setUint32(4, effectiveKeysym & 0xFFFFFFFF, Endian.big);
     _transport.add(bytes);
   }
 
@@ -202,6 +232,110 @@ class RfbSession {
       ..setUint16(2, clampedX, Endian.big)
       ..setUint16(4, clampedY, Endian.big);
     _transport.add(bytes);
+  }
+
+  static const double _genericScrollStepPx = 24.0;
+  static const int _maxGenericScrollClicksPerEvent = 8;
+  double _genericScrollRemainderX = 0.0;
+  double _genericScrollRemainderY = 0.0;
+
+  /// Sends a high-resolution scroll event at remote coordinates ([x], [y]).
+  ///
+  /// Positive [deltaY] scrolls up (content moves down); negative [deltaY]
+  /// scrolls down (content moves up). Positive [deltaX] scrolls left (content
+  /// moves right); negative [deltaX] scrolls right (content moves left).
+  ///
+  /// On macOS `RFB 003.889`, emits Apple's native `EventMessage2` (`0x17`,
+  /// subtype `11`) carrying pixel-smooth vertical/horizontal deltas and scroll
+  /// phases. On generic RFB servers, converts deltas proportionally into RFB
+  /// button 4/5/6/7 `PointerEvent` pulses (accumulating fractional deltas for
+  /// continuous gestures).
+  void sendScrollEvent({
+    required int x,
+    required int y,
+    required double deltaX,
+    required double deltaY,
+    bool isContinuous = true,
+    int scrollPhase = AppleRfbScrollPhase.none,
+    int baseButtons = 0,
+  }) {
+    final maxX = _framebuffer.width > 0 ? _framebuffer.width - 1 : 0;
+    final maxY = _framebuffer.height > 0 ? _framebuffer.height - 1 : 0;
+    final clampedX = x.clamp(0, maxX);
+    final clampedY = y.clamp(0, maxY);
+
+    if (isApple889) {
+      if (deltaX == 0 &&
+          deltaY == 0 &&
+          scrollPhase == AppleRfbScrollPhase.none) {
+        return;
+      }
+      _transport.add(
+        AppleRfbMessages.scrollWheel(
+          x: clampedX,
+          y: clampedY,
+          deltaX: deltaX,
+          deltaY: deltaY,
+          // Keep pixel-smooth delivery active on macOS for both trackpad and
+          // mouse wheel while ensuring discrete wheel ticks carry a non-zero
+          // line delta for legacy line-based apps.
+          isContinuous: true,
+          ensureNonZeroLineDelta: !isContinuous,
+          scrollPhase: scrollPhase,
+        ),
+      );
+      return;
+    }
+
+    if (scrollPhase == AppleRfbScrollPhase.began ||
+        scrollPhase == AppleRfbScrollPhase.ended ||
+        scrollPhase == AppleRfbScrollPhase.cancelled) {
+      _genericScrollRemainderX = 0.0;
+      _genericScrollRemainderY = 0.0;
+    }
+
+    void emitAxis(
+      double delta,
+      bool isVertical,
+      int positiveBit,
+      int negativeBit,
+    ) {
+      if (delta == 0) return;
+      final int steps;
+      if (isContinuous) {
+        final next =
+            (isVertical ? _genericScrollRemainderY : _genericScrollRemainderX) +
+            delta;
+        final rawSteps = (next / _genericScrollStepPx).truncate();
+        steps = rawSteps.clamp(
+          -_maxGenericScrollClicksPerEvent,
+          _maxGenericScrollClicksPerEvent,
+        );
+        final remainder = next - rawSteps * _genericScrollStepPx;
+        if (isVertical) {
+          _genericScrollRemainderY = remainder;
+        } else {
+          _genericScrollRemainderX = remainder;
+        }
+      } else {
+        final rounded = (delta / _genericScrollStepPx).round();
+        final nonZero = rounded == 0 ? (delta > 0 ? 1 : -1) : rounded;
+        steps = nonZero.clamp(
+          -_maxGenericScrollClicksPerEvent,
+          _maxGenericScrollClicksPerEvent,
+        );
+      }
+      if (steps == 0) return;
+      final bit = steps > 0 ? positiveBit : negativeBit;
+      final count = steps.abs();
+      for (var i = 0; i < count; i++) {
+        sendPointerEvent(clampedX, clampedY, baseButtons | bit);
+        sendPointerEvent(clampedX, clampedY, baseButtons);
+      }
+    }
+
+    emitAxis(deltaY, true, 1 << 3, 1 << 4);
+    emitAxis(deltaX, false, 1 << 5, 1 << 6);
   }
 
   /// Sends a `ClientCutText` message (RFC 6143 §7.5.6) encoded as ISO-8859-1
@@ -369,6 +503,20 @@ class RfbSession {
         if (result.pixelsUpdated) {
           anyPixels = true;
         }
+        if (yieldBudgetUs > 0 &&
+            i + 1 < numRects &&
+            (_decoder.zrleInflateDurationUs +
+                    _decoder.pixelCompositeDurationUs -
+                    _lastYieldDecoderWorkUs) >=
+                yieldBudgetUs) {
+          _lastYieldDecoderWorkUs =
+              _decoder.zrleInflateDurationUs +
+              _decoder.pixelCompositeDurationUs;
+          await Future<void>.delayed(Duration.zero);
+          if (shouldStop?.call() ?? false) {
+            return;
+          }
+        }
       }
 
       if (shouldStop?.call() ?? false) {
@@ -436,6 +584,16 @@ class RfbSession {
         } else {
           requestFramebufferUpdate(incremental: !anyResize);
         }
+      }
+      if (yieldBudgetUs > 0 &&
+          !(shouldStop?.call() ?? false) &&
+          (_decoder.zrleInflateDurationUs +
+                  _decoder.pixelCompositeDurationUs -
+                  _lastYieldDecoderWorkUs) >=
+              yieldBudgetUs) {
+        _lastYieldDecoderWorkUs =
+            _decoder.zrleInflateDurationUs + _decoder.pixelCompositeDurationUs;
+        await Future<void>.delayed(Duration.zero);
       }
     } finally {
       if (!committed) {

@@ -1302,5 +1302,306 @@ void main() {
         expect(received, equals(expected.takeBytes()));
       },
     );
+
+    test(
+      'RfbSession.sendKeyEvent translates Alt_L/Alt_R to Meta_L/Meta_R only on Apple 003.889',
+      () async {
+        final applePair = _PairedInMemoryTransport();
+        final genericPair = _PairedInMemoryTransport();
+        addTearDown(applePair.dispose);
+        addTearDown(genericPair.dispose);
+
+        final appleClientReader = BufferedByteReader(applePair.a.stream);
+        final appleServerReader = BufferedByteReader(applePair.b.stream);
+        final genericClientReader = BufferedByteReader(genericPair.a.stream);
+        final genericServerReader = BufferedByteReader(genericPair.b.stream);
+        addTearDown(appleClientReader.dispose);
+        addTearDown(appleServerReader.dispose);
+        addTearDown(genericClientReader.dispose);
+        addTearDown(genericServerReader.dispose);
+
+        final appleSession = RfbSession(
+          transport: applePair.a,
+          reader: appleClientReader,
+          framebuffer: VncFramebuffer(100, 100),
+          isApple889: true,
+        );
+        final genericSession = RfbSession(
+          transport: genericPair.a,
+          reader: genericClientReader,
+          framebuffer: VncFramebuffer(100, 100),
+          isApple889: false,
+        );
+
+        appleSession.sendKeyEvent(X11Keysym.altL, down: true);
+        appleSession.sendKeyEvent(X11Keysym.altR, down: false);
+        appleSession.sendKeyEvent(X11Keysym.superL, down: true);
+        appleSession.sendKeyEvent('a'.codeUnitAt(0), down: true);
+
+        genericSession.sendKeyEvent(X11Keysym.altL, down: true);
+        genericSession.sendKeyEvent(X11Keysym.altR, down: false);
+
+        Future<(int down, int keysym)> readKey(BufferedByteReader r) async {
+          final pkt = await r.readBytes(8);
+          expect(pkt[0], 4);
+          final bd = ByteData.sublistView(pkt);
+          return (pkt[1], bd.getUint32(4, Endian.big));
+        }
+
+        expect(await readKey(appleServerReader), (1, X11Keysym.metaL));
+        expect(await readKey(appleServerReader), (0, X11Keysym.metaR));
+        expect(await readKey(appleServerReader), (1, X11Keysym.superL));
+        expect(await readKey(appleServerReader), (1, 'a'.codeUnitAt(0)));
+
+        expect(await readKey(genericServerReader), (1, X11Keysym.altL));
+        expect(await readKey(genericServerReader), (0, X11Keysym.altR));
+      },
+    );
+
+    test(
+      'RfbSession.sendKeyEvent suppresses key-up for Apple 003.889 vendor keysyms to prevent double-toggle',
+      () async {
+        final applePair = _PairedInMemoryTransport();
+        final genericPair = _PairedInMemoryTransport();
+        addTearDown(applePair.dispose);
+        addTearDown(genericPair.dispose);
+
+        final appleClientReader = BufferedByteReader(applePair.a.stream);
+        final appleServerReader = BufferedByteReader(applePair.b.stream);
+        final genericClientReader = BufferedByteReader(genericPair.a.stream);
+        final genericServerReader = BufferedByteReader(genericPair.b.stream);
+        addTearDown(appleClientReader.dispose);
+        addTearDown(appleServerReader.dispose);
+        addTearDown(genericClientReader.dispose);
+        addTearDown(genericServerReader.dispose);
+
+        final appleSession = RfbSession(
+          transport: applePair.a,
+          reader: appleClientReader,
+          framebuffer: VncFramebuffer(100, 100),
+          isApple889: true,
+        );
+        final genericSession = RfbSession(
+          transport: genericPair.a,
+          reader: genericClientReader,
+          framebuffer: VncFramebuffer(100, 100),
+          isApple889: false,
+        );
+
+        expect(AppleRfbKeysym.isVendorKeysym(AppleRfbKeysym.launchpad), isTrue);
+        expect(
+          AppleRfbKeysym.isVendorKeysym(AppleRfbKeysym.showDesktop),
+          isTrue,
+        );
+        expect(
+          AppleRfbKeysym.isVendorKeysym(AppleRfbKeysym.missionControl),
+          isTrue,
+        );
+        expect(AppleRfbKeysym.isVendorKeysym(AppleRfbKeysym.appExpose), isTrue);
+        expect(AppleRfbKeysym.isVendorKeysym(X11Keysym.escape), isFalse);
+
+        for (final keysym in const [
+          AppleRfbKeysym.launchpad,
+          AppleRfbKeysym.missionControl,
+          AppleRfbKeysym.showDesktop,
+          AppleRfbKeysym.appExpose,
+        ]) {
+          appleSession.sendKeyEvent(keysym, down: true);
+          appleSession.sendKeyEvent(keysym, down: false); // must be dropped
+        }
+        // Sentinel event proves the key-ups above were dropped, not delayed.
+        appleSession.sendKeyEvent('x'.codeUnitAt(0), down: true);
+
+        // Generic non-Apple sessions still send both down and up unchanged.
+        genericSession.sendKeyEvent(AppleRfbKeysym.launchpad, down: true);
+        genericSession.sendKeyEvent(AppleRfbKeysym.launchpad, down: false);
+
+        Future<(int down, int keysym)> readKey(BufferedByteReader r) async {
+          final pkt = await r.readBytes(8);
+          expect(pkt[0], 4);
+          final bd = ByteData.sublistView(pkt);
+          return (pkt[1], bd.getUint32(4, Endian.big));
+        }
+
+        expect(await readKey(appleServerReader), (1, AppleRfbKeysym.launchpad));
+        expect(await readKey(appleServerReader), (
+          1,
+          AppleRfbKeysym.missionControl,
+        ));
+        expect(await readKey(appleServerReader), (
+          1,
+          AppleRfbKeysym.showDesktop,
+        ));
+        expect(await readKey(appleServerReader), (1, AppleRfbKeysym.appExpose));
+        expect(await readKey(appleServerReader), (1, 'x'.codeUnitAt(0)));
+
+        expect(await readKey(genericServerReader), (
+          1,
+          AppleRfbKeysym.launchpad,
+        ));
+        expect(await readKey(genericServerReader), (
+          0,
+          AppleRfbKeysym.launchpad,
+        ));
+      },
+    );
+
+    test(
+      'RfbSession.sendScrollEvent sends native 58B EventMessage2 (0x17 subtype 11) on Apple 003.889 and proportional wheel pulses on generic RFB',
+      () async {
+        final applePair = _PairedInMemoryTransport();
+        final genericPair = _PairedInMemoryTransport();
+        addTearDown(applePair.dispose);
+        addTearDown(genericPair.dispose);
+
+        final appleClientReader = BufferedByteReader(applePair.a.stream);
+        final appleServerReader = BufferedByteReader(applePair.b.stream);
+        final genericClientReader = BufferedByteReader(genericPair.a.stream);
+        final genericServerReader = BufferedByteReader(genericPair.b.stream);
+        addTearDown(appleClientReader.dispose);
+        addTearDown(appleServerReader.dispose);
+        addTearDown(genericClientReader.dispose);
+        addTearDown(genericServerReader.dispose);
+
+        final appleSession = RfbSession(
+          transport: applePair.a,
+          reader: appleClientReader,
+          framebuffer: VncFramebuffer(1920, 1080),
+          isApple889: true,
+        );
+        final genericSession = RfbSession(
+          transport: genericPair.a,
+          reader: genericClientReader,
+          framebuffer: VncFramebuffer(1920, 1080),
+          isApple889: false,
+        );
+
+        // Apple 003.889 continuous trackpad scroll with horizontal + vertical deltas.
+        appleSession.sendScrollEvent(
+          x: 640,
+          y: 360,
+          deltaX: 12.5,
+          deltaY: -45.0,
+          isContinuous: true,
+          scrollPhase: AppleRfbScrollPhase.changed,
+        );
+        final pkt = await appleServerReader.readBytes(58);
+        final bd = ByteData.sublistView(pkt);
+        expect(bd.getUint8(0), 0x17); // EventMessage2
+        expect(bd.getUint8(1), 0x00);
+        expect(bd.getUint16(2, Endian.big), 0x0036); // 54-byte payload
+        expect(bd.getUint16(4, Endian.big), 1); // version
+        expect(bd.getUint16(6, Endian.big), 11); // kCGEventScrollWheel
+        expect(bd.getInt16(8, Endian.big), 1); // X lines
+        expect(bd.getInt16(10, Endian.big), -5); // Y lines
+        expect(bd.getInt32(14, Endian.big), (12.5 * 65536).round()); // X fixed
+        expect(bd.getInt32(18, Endian.big), (-45.0 * 65536).round()); // Y fixed
+        expect(bd.getInt32(26, Endian.big), 13); // X point delta
+        expect(bd.getInt32(30, Endian.big), -45); // Y point delta
+        expect(bd.getUint32(38, Endian.big), AppleRfbScrollPhase.changed);
+        expect(bd.getUint32(50, Endian.big), 0x02); // isContinuous
+        expect(bd.getUint16(54, Endian.big), 640);
+        expect(bd.getUint16(56, Endian.big), 360);
+
+        // Generic RFB: discrete fast wheel (-72px = 3 down clicks), plus continuous accumulation.
+        genericSession.sendScrollEvent(
+          x: 200,
+          y: 300,
+          deltaX: 0,
+          deltaY: -72.0,
+          isContinuous: false,
+        );
+        // Continuous sub-step accumulation: 14 + 14 = 28 -> 1 up click (+4 remainder).
+        genericSession.sendScrollEvent(
+          x: 200,
+          y: 300,
+          deltaX: 0,
+          deltaY: 14.0,
+          isContinuous: true,
+          scrollPhase: AppleRfbScrollPhase.began,
+        );
+        genericSession.sendScrollEvent(
+          x: 200,
+          y: 300,
+          deltaX: 0,
+          deltaY: 14.0,
+          isContinuous: true,
+          scrollPhase: AppleRfbScrollPhase.changed,
+        );
+
+        Future<(int mask, int x, int y)> readPointer(
+          BufferedByteReader r,
+        ) async {
+          final p = await r.readBytes(6);
+          expect(p[0], 5);
+          final b = ByteData.sublistView(p);
+          return (p[1], b.getUint16(2, Endian.big), b.getUint16(4, Endian.big));
+        }
+
+        // 3 down clicks (bit 4 = 16) + releases
+        for (var i = 0; i < 3; i++) {
+          expect(await readPointer(genericServerReader), (16, 200, 300));
+          expect(await readPointer(genericServerReader), (0, 200, 300));
+        }
+        // 1 up click (bit 3 = 8) + release from accumulated continuous scroll
+        expect(await readPointer(genericServerReader), (8, 200, 300));
+        expect(await readPointer(genericServerReader), (0, 200, 300));
+      },
+    );
+
+    test(
+      'AppleRecordVncTransport yields to event loop during heavy bursts when yieldBudgetUs is reached',
+      () async {
+        final pair = _PairedInMemoryTransport();
+        addTearDown(pair.dispose);
+
+        final key = _hexToBytes('102132435465768798A9BACBDCEDFE0F');
+        final iv = _hexToBytes('AABBCCDDEEFF00112233445566778899');
+
+        final readerA = BufferedByteReader(pair.a.stream);
+        final readerB = BufferedByteReader(pair.b.stream);
+        final recA = AppleRecordVncTransport(
+          inner: pair.a,
+          innerReader: readerA,
+          key: key,
+          iv: iv,
+        );
+        final recB = AppleRecordVncTransport(
+          inner: pair.b,
+          innerReader: readerB,
+          key: key,
+          iv: iv,
+          yieldBudgetUs: 1,
+        );
+        addTearDown(recA.close);
+        addTearDown(recB.close);
+
+        // Pre-fill 16 encrypted records before listening so _runReadLoop
+        // processes buffered records back-to-back.
+        for (var i = 0; i < 16; i++) {
+          recA.add(Uint8List.fromList(List.filled(512, i)));
+        }
+
+        var chunksDelivered = 0;
+        int? chunksDeliveredWhenTimerRan;
+        final allDone = Completer<void>();
+
+        recB.stream.listen((chunk) {
+          chunksDelivered++;
+          if (chunksDelivered == 1) {
+            Timer.run(() {
+              chunksDeliveredWhenTimerRan = chunksDelivered;
+            });
+          }
+          if (chunksDelivered == 16 && !allDone.isCompleted) {
+            allDone.complete();
+          }
+        });
+
+        await allDone.future.timeout(const Duration(seconds: 2));
+        expect(chunksDeliveredWhenTimerRan, isNotNull);
+        expect(chunksDeliveredWhenTimerRan!, lessThan(16));
+      },
+    );
   });
 }

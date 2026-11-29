@@ -26,6 +26,18 @@ class FakeVncSessionClient implements VncSessionClient {
   final List<VncCredentials> submittedCredentials = [];
   int cancelCredentialsCount = 0;
   final List<({int x, int y, int buttonMask})> pointerEvents = [];
+  final List<
+    ({
+      int x,
+      int y,
+      double deltaX,
+      double deltaY,
+      bool isContinuous,
+      int scrollPhase,
+      int baseButtons,
+    })
+  >
+  scrollEvents = [];
   final List<({int keysym, bool down})> keyEvents = [];
   final List<String> clipboardTexts = [];
   final List<bool> setViewOnlyCalls = [];
@@ -73,6 +85,27 @@ class FakeVncSessionClient implements VncSessionClient {
   @override
   void sendPointerEvent(int x, int y, int buttonMask) {
     pointerEvents.add((x: x, y: y, buttonMask: buttonMask));
+  }
+
+  @override
+  void sendScrollEvent({
+    required int x,
+    required int y,
+    required double deltaX,
+    required double deltaY,
+    bool isContinuous = true,
+    int scrollPhase = AppleRfbScrollPhase.none,
+    int baseButtons = 0,
+  }) {
+    scrollEvents.add((
+      x: x,
+      y: y,
+      deltaX: deltaX,
+      deltaY: deltaY,
+      isContinuous: isContinuous,
+      scrollPhase: scrollPhase,
+      baseButtons: baseButtons,
+    ));
   }
 
   @override

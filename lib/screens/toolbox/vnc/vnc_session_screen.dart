@@ -29,6 +29,7 @@ class VncSessionScreen extends StatefulWidget {
 }
 
 class _VncSessionScreenState extends State<VncSessionScreen> {
+  final FocusNode _canvasFocusNode = FocusNode(debugLabel: 'VncViewerCanvas');
   VncSessionBloc? _ownedBloc;
   bool _showToolbar = true;
   bool _showShortcutBar = false;
@@ -36,6 +37,18 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
   bool _authDialogOpen = false;
   VncScaleMode _scaleMode = VncScaleMode.fit;
   VncTouchMode _touchMode = VncTouchMode.direct;
+
+  void _focusCanvas() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final bloc = _bloc;
+      if (bloc != null &&
+          !bloc.isClosed &&
+          bloc.state.status == VncSessionStatus.connected) {
+        _canvasFocusNode.requestFocus();
+      }
+    });
+  }
 
   VncLaunchConfig? get _launch => widget.launchConfig is VncLaunchConfig
       ? widget.launchConfig as VncLaunchConfig
@@ -80,6 +93,7 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
     unawaited(_ownedBloc?.close());
+    _canvasFocusNode.dispose();
     super.dispose();
   }
 
@@ -99,6 +113,7 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
         _isFullscreen ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
       ),
     );
+    _focusCanvas();
   }
 
   void _disconnectAndExit() {
@@ -360,6 +375,7 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
               final hasSingleDisplaySelected = state.serverSideDisplaySwitch
                   ? state.activeDisplayId != null
                   : state.activeRegion != null;
+              final isApple889 = state.desktopInfo?.isApple889 ?? false;
               return Stack(
                 children: [
                   Column(
@@ -381,8 +397,15 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
                           isSwitchingDisplay: state.isSwitchingDisplay,
                           isDisplayOptionSelected: (opt) =>
                               _isOptionSelected(opt, state),
-                          onSelectDisplay: (region) =>
-                              bloc.add(VncSessionSelectDisplay(region)),
+                          onSelectDisplay: (region) {
+                            bloc.add(VncSessionSelectDisplay(region));
+                            _focusCanvas();
+                          },
+                          isApple889: isApple889,
+                          onAppleShortcut: (action) {
+                            bloc.sendKey(action.keysym, down: true);
+                            _focusCanvas();
+                          },
                           scaleMode: _scaleMode,
                           touchMode: _touchMode,
                           viewOnly: state.viewOnly,
@@ -391,34 +414,55 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
                           isConnected:
                               state.status == VncSessionStatus.connected,
                           onDisconnect: _disconnectAndExit,
-                          onToggleScaleMode: () => setState(() {
-                            _scaleMode = _scaleMode == VncScaleMode.fit
-                                ? VncScaleMode.actualSize
-                                : VncScaleMode.fit;
-                          }),
-                          onToggleTouchMode: () => setState(() {
-                            _touchMode = _touchMode == VncTouchMode.direct
-                                ? VncTouchMode.trackpad
-                                : VncTouchMode.direct;
-                          }),
-                          onToggleViewOnly: () =>
-                              bloc.add(const VncSessionToggleViewOnly()),
-                          onSendClipboard: _sendClipboard,
-                          onToggleShortcutBar: () => setState(() {
-                            _showShortcutBar = !_showShortcutBar;
-                          }),
+                          onToggleScaleMode: () {
+                            setState(() {
+                              _scaleMode = _scaleMode == VncScaleMode.fit
+                                  ? VncScaleMode.actualSize
+                                  : VncScaleMode.fit;
+                            });
+                            _focusCanvas();
+                          },
+                          onToggleTouchMode: () {
+                            setState(() {
+                              _touchMode = _touchMode == VncTouchMode.direct
+                                  ? VncTouchMode.trackpad
+                                  : VncTouchMode.direct;
+                            });
+                            _focusCanvas();
+                          },
+                          onToggleViewOnly: () {
+                            bloc.add(const VncSessionToggleViewOnly());
+                            _focusCanvas();
+                          },
+                          onSendClipboard: () {
+                            unawaited(_sendClipboard());
+                            _focusCanvas();
+                          },
+                          onToggleShortcutBar: () {
+                            setState(() {
+                              _showShortcutBar = !_showShortcutBar;
+                            });
+                            _focusCanvas();
+                          },
                           onToggleFullscreen: _toggleFullscreen,
-                          onCollapseToolbar: () =>
-                              setState(() => _showToolbar = false),
+                          onCollapseToolbar: () {
+                            setState(() => _showToolbar = false);
+                            _focusCanvas();
+                          },
                         ),
                       Expanded(child: _buildBody(context, bloc, state)),
                       if (_showShortcutBar &&
                           state.status == VncSessionStatus.connected)
                         VncShortcutBar(
                           enabled: !state.viewOnly,
+                          showAppleShortcuts: isApple889,
+                          launchpadTooltip: l10n.vncLaunchpad,
+                          missionControlTooltip: l10n.vncMissionControl,
+                          showDesktopTooltip: l10n.vncShowDesktop,
                           softKeyboardTooltip: l10n.vncSoftKeyboard,
                           textInputHint: l10n.vncSoftKeyboardHint,
                           closeKeyboardTooltip: l10n.vncCloseKeyboardInput,
+                          onTextInputClosed: _focusCanvas,
                           onKeyEvent: (keysym, down) =>
                               bloc.sendKey(keysym, down: down),
                         ),
@@ -447,8 +491,10 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
                                 color: colorScheme.onSurface,
                               ),
                               tooltip: l10n.vncTitle,
-                              onPressed: () =>
-                                  setState(() => _showToolbar = true),
+                              onPressed: () {
+                                setState(() => _showToolbar = true);
+                                _focusCanvas();
+                              },
                             ),
                           ),
                         ),
@@ -502,6 +548,7 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
         );
       case VncSessionStatus.connected:
         return VncViewerCanvas(
+          focusNode: _canvasFocusNode,
           frames: bloc.frames,
           initialFrame: bloc.latestFrame,
           framebufferWidth: state.width,
@@ -516,6 +563,7 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
           touchMode: _touchMode,
           viewOnly: state.viewOnly,
           onPointerEvent: bloc.sendPointer,
+          onScrollEvent: bloc.sendScroll,
           onKeyEvent: (keysym, down) => bloc.sendKey(keysym, down: down),
           onConsumerStateChanged: (consumer) => bloc.updateFrameConsumer(
             consumerId: consumer.consumerId,
@@ -692,6 +740,8 @@ class _SessionToolbar extends StatelessWidget {
     required this.isSwitchingDisplay,
     required this.isDisplayOptionSelected,
     required this.onSelectDisplay,
+    required this.isApple889,
+    required this.onAppleShortcut,
     required this.scaleMode,
     required this.touchMode,
     required this.viewOnly,
@@ -717,6 +767,8 @@ class _SessionToolbar extends StatelessWidget {
   final bool isSwitchingDisplay;
   final bool Function(_DisplayOption option) isDisplayOptionSelected;
   final ValueChanged<VncScreenInfo?> onSelectDisplay;
+  final bool isApple889;
+  final ValueChanged<VncAppleShortcutAction> onAppleShortcut;
   final VncScaleMode scaleMode;
   final VncTouchMode touchMode;
   final bool viewOnly;
@@ -1141,6 +1193,14 @@ class _SessionToolbar extends StatelessWidget {
                         context,
                         compact: false,
                         activeHighlight: activeHighlight,
+                      ),
+                    if (isApple889 && isConnected)
+                      VncAppleShortcutsPill(
+                        enabled: !viewOnly,
+                        launchpadTooltip: l10n.vncLaunchpad,
+                        missionControlTooltip: l10n.vncMissionControl,
+                        showDesktopTooltip: l10n.vncShowDesktop,
+                        onTrigger: onAppleShortcut,
                       ),
                     IconButton(
                       icon: Icon(
