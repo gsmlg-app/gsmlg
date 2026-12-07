@@ -128,6 +128,9 @@ class TcpVncTransport implements VncTransport {
   }
 }
 
+/// Verifies a server's SSH host key using its raw SHA-256 fingerprint.
+typedef VncSshHostKeyVerifier = SSHHostkeyVerifyHandler;
+
 /// VNC transport tunneled through an `app_ssh` local port-forwarding channel.
 class SshTunnelVncTransport implements VncTransport {
   SshTunnelVncTransport.fromChannel({
@@ -148,12 +151,16 @@ class SshTunnelVncTransport implements VncTransport {
     required VncSshTunnelConfig tunnel,
     required String remoteHost,
     required int remotePort,
+    VncSshHostKeyVerifier? verifyHostKey,
     Duration timeout = const Duration(seconds: 15),
   }) async {
     SSHSocket? socket;
     SSHClient? client;
     SSHForwardChannel? channel;
     final stopwatch = Stopwatch()..start();
+    final verificationStarted = Completer<void>();
+    final verificationFinished = Completer<void>();
+    VncSshTunnelException? verificationFailure;
 
     Duration remainingTimeout() {
       final remaining = timeout - stopwatch.elapsed;
@@ -187,13 +194,43 @@ class SshTunnelVncTransport implements VncTransport {
         socket,
         username: tunnel.username,
         identities: identities,
+        onVerifyHostKeySha256: (type, fingerprint) async {
+          stopwatch.stop();
+          verificationStarted.complete();
+          try {
+            if (verifyHostKey == null) {
+              throw const VncSshTunnelException(
+                'SSH tunnel requires host key verification',
+              );
+            }
+            if (!await verifyHostKey(type, fingerprint)) {
+              throw VncSshTunnelException(
+                'SSH host key was not trusted for ${tunnel.host}:${tunnel.port}',
+              );
+            }
+            return true;
+          } catch (error) {
+            verificationFailure = error is VncSshTunnelException
+                ? error
+                : VncSshTunnelException(error.toString());
+            return false;
+          } finally {
+            stopwatch.start();
+            verificationFinished.complete();
+          }
+        },
         onPasswordRequest: tunnel.password != null
             ? () => tunnel.password
             : null,
       );
 
       final authFuture = client.authenticated;
-      unawaited(authFuture.then<void>((_) {}, onError: (Object _) {}));
+      // Keep the network timeout while allowing time to inspect the host key.
+      await Future.any([authFuture, verificationStarted.future])
+          .timeout(remainingTimeout());
+      await Future.any([authFuture, verificationFinished.future]);
+      final failure = verificationFailure;
+      if (failure != null) throw failure;
       await authFuture.timeout(remainingTimeout());
 
       final forwardFuture = client.forwardLocal(remoteHost, remotePort);
@@ -218,7 +255,7 @@ class SshTunnelVncTransport implements VncTransport {
         client: client,
         socket: socket,
       );
-      throw VncSshTunnelException(
+      throw verificationFailure ?? VncSshTunnelException(
         'Failed to establish SSH tunnel via ${tunnel.host}:${tunnel.port} '
         'to $remoteHost:$remotePort',
         e,

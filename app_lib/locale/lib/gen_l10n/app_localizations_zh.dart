@@ -1962,6 +1962,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vncClipboardSent => '已发送剪贴板到远端主机';
 
   @override
+  String get vncClipboardTextUnsupported => '远端剪贴板无法接收这段文本。';
+
+  @override
   String get vncTrackpadMode => '触控板模式';
 
   @override
@@ -3083,6 +3086,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get vncClipboardSent => '已发送剪贴板到远端主机';
 
   @override
+  String get vncClipboardTextUnsupported => '远端剪贴板无法接收这段文本。';
+
+  @override
   String get vncTrackpadMode => '触控板模式';
 
   @override
@@ -4035,6 +4041,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get vncClipboardSent => '已傳送剪貼簿至遠端主機';
+
+  @override
+  String get vncClipboardTextUnsupported => '遠端剪貼簿無法接收這段文字。';
 
   @override
   String get vncTrackpadMode => '觸控板模式';

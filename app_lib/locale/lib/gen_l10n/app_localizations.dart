@@ -3799,6 +3799,12 @@ abstract class AppLocalizations {
   /// **'Clipboard sent to remote host'**
   String get vncClipboardSent;
 
+  /// No description provided for @vncClipboardTextUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'The remote clipboard cannot accept this text.'**
+  String get vncClipboardTextUnsupported;
+
   /// No description provided for @vncTrackpadMode.
   ///
   /// In en, this message translates to:

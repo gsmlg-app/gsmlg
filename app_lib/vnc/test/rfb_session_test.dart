@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:app_vnc/app_vnc.dart';
@@ -192,18 +194,16 @@ void main() {
     );
 
     test(
-      'sendClientCutText preserves Latin-1 bytes and replaces non-Latin-1 with "?"',
+      'legacy ClientCutText preserves Latin-1 and refuses lossy Unicode',
       () async {
-        session.sendClientCutText('caf\u00e9 \u4e2d\u6587!');
+        expect(session.sendClientCutText('你好🌙'), isFalse);
+        expect(session.sendClientCutText('café!'), isTrue);
 
         final header = await pipe.serverReader.readBytes(8);
         expect(header.sublist(0, 4), equals([6, 0, 0, 0]));
         final length = ByteData.sublistView(header, 4, 8).getUint32(0);
-        expect(length, 8);
-
-        final body = await pipe.serverReader.readBytes(length);
-        // c, a, f, 0xE9, ' ', '?', '?', '!'
-        expect(body, equals([0x63, 0x61, 0x66, 0xE9, 0x20, 0x3F, 0x3F, 0x21]));
+        expect(length, 5);
+        expect(await pipe.serverReader.readBytes(length), latin1.encode('café!'));
       },
     );
 
@@ -215,6 +215,115 @@ void main() {
       expect(header.sublist(0, 4), equals([6, 0, 0, 0]));
       final length = ByteData.sublistView(header, 4, 8).getUint32(0);
       expect(length, RfbSession.maxCutTextLength);
+    });
+  });
+
+  group('RfbSession Extended Clipboard', () {
+    const caps = 0x01000000;
+    const request = 0x02000000;
+    const peek = 0x04000000;
+    const notify = 0x08000000;
+    const provide = 0x10000000;
+    const text = 1;
+    late _InMemoryVncPipe pipe;
+    late RfbSession session;
+
+    setUp(() {
+      pipe = _InMemoryVncPipe();
+      session = RfbSession(
+        transport: pipe,
+        reader: pipe.clientReader,
+        framebuffer: VncFramebuffer(2, 2),
+      );
+    });
+    tearDown(() => pipe.dispose());
+
+    void sendExtended(int flags, [List<int> body = const []]) {
+      pipe.serverSend([3, 0, 0, 0]);
+      pipe.serverSendInt32(-(4 + body.length));
+      pipe.serverSendUint32(flags);
+      pipe.serverSend(body);
+    }
+
+    Future<(int, Uint8List)> readExtended() async {
+      expect(await pipe.serverReader.readBytes(4), [6, 0, 0, 0]);
+      final length = await pipe.serverReader.readInt32();
+      expect(length, lessThanOrEqualTo(-4));
+      final flags = await pipe.serverReader.readUint32();
+      return (flags, await pipe.serverReader.readBytes(-length - 4));
+    }
+
+    List<int> encode(String wireText) {
+      final data = utf8.encode(wireText);
+      final length = ByteData(4)..setUint32(0, data.length);
+      return zlib.encode([...length.buffer.asUint8List(), ...data]);
+    }
+
+    test('negotiates and exchanges Unicode in both directions', () async {
+      final received = Completer<String>();
+      var stop = false;
+      final loop = session.runMessageLoop(
+        onServerCutText: received.complete,
+        onBell: () => stop = true,
+        shouldStop: () => stop,
+      );
+      await pipe.serverReader.readBytes(10);
+      final peerFlags = caps | request | peek | notify | provide | text;
+      sendExtended(peerFlags, [0, 0, 0, 0]);
+      final (flags, limits) = await readExtended();
+      expect(flags, peerFlags);
+      expect(limits, [0, 0, 0, 0]);
+
+      expect(session.sendClientCutText('你好\n世界🌙'), isTrue);
+      expect((await readExtended()).$1, notify | text);
+      sendExtended(request | text);
+      final (action, body) = await readExtended();
+      expect(action, provide | text);
+      final outbound = Uint8List.fromList(zlib.decode(body));
+      expect(ByteData.sublistView(outbound).getUint32(0), outbound.length - 4);
+      expect(utf8.decode(outbound.sublist(4)), '你好\r\n世界🌙\x00');
+
+      sendExtended(notify | text);
+      expect((await readExtended()).$1, request | text);
+      sendExtended(provide | text, encode('远端\r\n剪贴板\x00'));
+      expect(await received.future, '远端\n剪贴板');
+      sendExtended(peek);
+      expect((await readExtended()).$1, notify);
+      pipe.serverSend([2]);
+      await loop;
+    });
+
+    test('honors a peer limit for unsolicited text', () async {
+      var stop = false;
+      final loop = session.runMessageLoop(
+        onBell: () => stop = true,
+        shouldStop: () => stop,
+      );
+      await pipe.serverReader.readBytes(10);
+      sendExtended(caps | provide | text, [0, 0, 0, 32]);
+      await readExtended();
+
+      expect(session.sendClientCutText('你好'), isTrue);
+      expect((await readExtended()).$1, provide | text);
+      expect(session.sendClientCutText('你' * 11), isFalse);
+      expect(session.sendClientCutText('café'), isTrue);
+      expect(await pipe.serverReader.readBytes(8), [6, 0, 0, 0, 0, 0, 0, 4]);
+      expect(await pipe.serverReader.readBytes(4), latin1.encode('café'));
+      pipe.serverSend([2]);
+      await loop;
+    });
+
+    test('bounds inflated data before decoding', () async {
+      final failure = expectLater(session.runMessageLoop(), throwsA(
+        isA<VncProtocolException>().having(
+          (error) => error.message,
+          'message',
+          contains('decompressed size limit'),
+        ),
+      ));
+      await pipe.serverReader.readBytes(10);
+      sendExtended(provide | text, encode('a' * (RfbSession.maxCutTextLength + 1)));
+      await failure;
     });
   });
 

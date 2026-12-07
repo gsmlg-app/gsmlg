@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import '../models/vnc_exceptions.dart';
@@ -8,6 +7,7 @@ import 'apple_rfb.dart';
 import 'byte_reader.dart';
 import 'framebuffer.dart';
 import 'keysyms.dart';
+import 'rfb_clipboard.dart';
 
 /// Post-handshake RFB/VNC message loop and client-to-server wire writers
 /// (RFC 6143 §7.5 & §7.6, plus Apple RFB `003.889` extensions).
@@ -21,11 +21,12 @@ class RfbSession {
     this.yieldBudgetUs = defaultYieldBudgetUs,
   }) : _transport = transport,
        _reader = reader,
+       _clipboard = RfbClipboard(transport.add),
        _framebuffer = framebuffer,
        _decoder = decoder ?? RfbRectDecoder(isApple889: isApple889);
 
   /// Maximum accepted client or server cut-text payload length (1 MiB).
-  static const int maxCutTextLength = 1024 * 1024;
+  static const int maxCutTextLength = RfbClipboard.maxTextLength;
 
   /// Cumulative decode/blit CPU budget (microseconds) before yielding once to
   /// the isolate event loop so queued input (`key`/`pointer`) and frame ACKs
@@ -41,10 +42,10 @@ class RfbSession {
   static const int _clientMsgFramebufferUpdateRequest = 3;
   static const int _clientMsgKeyEvent = 4;
   static const int _clientMsgPointerEvent = 5;
-  static const int _clientMsgClientCutText = 6;
 
   final VncTransport _transport;
   final BufferedByteReader _reader;
+  final RfbClipboard _clipboard;
   final VncFramebuffer _framebuffer;
   final RfbRectDecoder _decoder;
 
@@ -56,6 +57,30 @@ class RfbSession {
 
   VncScreenInfo? _activeRegion;
   bool _appleArmed = false;
+  final _pressedKeysyms = <int>{};
+  ({int x, int y})? _pressedPointer;
+  ({int x, int y})? _appleScrollPosition;
+
+  /// Releases input that reached the server before the worker blocks input.
+  void releaseInput() {
+    for (final keysym in _pressedKeysyms.toList().reversed) {
+      sendKeyEvent(keysym, down: false);
+    }
+    if (_pressedPointer case final pointer?) {
+      sendPointerEvent(pointer.x, pointer.y, 0);
+    }
+    if (_appleScrollPosition case final position?) {
+      sendScrollEvent(
+        x: position.x,
+        y: position.y,
+        deltaX: 0,
+        deltaY: 0,
+        scrollPhase: AppleRfbScrollPhase.cancelled,
+      );
+    }
+    _genericScrollRemainderX = 0;
+    _genericScrollRemainderY = 0;
+  }
   int _framebufferUpdateCount = 0;
   int _lastYieldDecoderWorkUs = 0;
 
@@ -201,6 +226,13 @@ class RfbSession {
       ..setUint16(2, 0, Endian.big)
       ..setUint32(4, effectiveKeysym & 0xFFFFFFFF, Endian.big);
     _transport.add(bytes);
+    if (down) {
+      if (!isApple889 || !AppleRfbKeysym.isVendorKeysym(keysym)) {
+        _pressedKeysyms.add(keysym);
+      }
+    } else {
+      _pressedKeysyms.remove(keysym);
+    }
   }
 
   /// Sends a `PointerEvent` (RFC 6143 §7.5.5), clamping coordinates to the
@@ -232,6 +264,7 @@ class RfbSession {
       ..setUint16(2, clampedX, Endian.big)
       ..setUint16(4, clampedY, Endian.big);
     _transport.add(bytes);
+    _pressedPointer = effectiveMask == 0 ? null : (x: clampedX, y: clampedY);
   }
 
   static const double _genericScrollStepPx = 24.0;
@@ -284,6 +317,14 @@ class RfbSession {
           scrollPhase: scrollPhase,
         ),
       );
+      switch (scrollPhase) {
+        case AppleRfbScrollPhase.began:
+        case AppleRfbScrollPhase.changed:
+          _appleScrollPosition = (x: clampedX, y: clampedY);
+        case AppleRfbScrollPhase.ended:
+        case AppleRfbScrollPhase.cancelled:
+          _appleScrollPosition = null;
+      }
       return;
     }
 
@@ -338,26 +379,8 @@ class RfbSession {
     emitAxis(deltaX, false, 1 << 5, 1 << 6);
   }
 
-  /// Sends a `ClientCutText` message (RFC 6143 §7.5.6) encoded as ISO-8859-1
-  /// (Latin-1), replacing non-Latin-1 code units with `?` (`0x3F`) and bounding
-  /// the payload to [maxCutTextLength] bytes.
-  void sendClientCutText(String text) {
-    final length = text.length > maxCutTextLength
-        ? maxCutTextLength
-        : text.length;
-    final bytes = Uint8List(8 + length);
-    ByteData.sublistView(bytes)
-      ..setUint8(0, _clientMsgClientCutText)
-      ..setUint8(1, 0)
-      ..setUint8(2, 0)
-      ..setUint8(3, 0)
-      ..setUint32(4, length, Endian.big);
-    for (var i = 0; i < length; i++) {
-      final codeUnit = text.codeUnitAt(i);
-      bytes[8 + i] = codeUnit <= 0xFF ? codeUnit : 0x3F;
-    }
-    _transport.add(bytes);
-  }
+  /// Sends clipboard text using the negotiated wire format.
+  bool sendClientCutText(String text) => _clipboard.sendText(text);
 
   /// Runs the RFB server-to-client message loop until [shouldStop] returns
   /// `true` or the connection closes/errors.
@@ -409,17 +432,8 @@ class RfbSession {
         case _msgBell:
           onBell?.call();
         case _msgServerCutText:
-          await _reader.skip(3);
-          final length = await _reader.readUint32();
-          if (length > maxCutTextLength) {
-            throw VncProtocolException(
-              'ServerCutText length $length exceeds limit '
-              '($maxCutTextLength bytes)',
-            );
-          }
-          final bytes = await _reader.readBytes(length);
-          final text = latin1.decode(bytes, allowInvalid: true);
-          onServerCutText?.call(text);
+          final text = await _clipboard.readServerText(_reader);
+          if (text != null) onServerCutText?.call(text);
         case _msgAppleMiscStatus when isApple889:
           await _reader.skip(1); // padding
           final length = await _reader.readUint16();

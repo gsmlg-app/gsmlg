@@ -15,6 +15,7 @@ part 'state.dart';
 class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
   VncSessionBloc({
     VncSessionClient Function()? clientFactory,
+    this.verifySshHostKey,
     this.autoSelectPrimaryDisplay = false,
     this.onDiagnostic,
   }) : _clientFactory = clientFactory,
@@ -34,6 +35,7 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
   }
 
   final VncSessionClient Function()? _clientFactory;
+  final VncSshHostKeyVerifier? verifySshHostKey;
 
   /// When `true` and a macOS `RFB 003.889` server opens on a combined
   /// multi-display view (`currentDisplayId == null` with multiple displays),
@@ -46,6 +48,11 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
 
   final StreamController<VncFrameData> _framesController =
       StreamController<VncFrameData>.broadcast();
+
+  final _clipboardSendResults = StreamController<bool>.broadcast();
+
+  /// Whether the clipboard was queued for transfer. RFB has no delivery ACK.
+  Stream<bool> get clipboardSendResults => _clipboardSendResults.stream;
 
   VncSessionClient? _client;
   StreamSubscription<VncClientEvent>? _subscription;
@@ -341,7 +348,10 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
     try {
       final client =
           _clientFactory?.call() ??
-          VncIsolateClient(sessionGeneration: generation);
+          VncIsolateClient(
+            sessionGeneration: generation,
+            verifySshHostKey: verifySshHostKey,
+          );
       _client = client;
       if (_hasExplicitPrimaryConsumer &&
           _primaryConsumerActive &&
@@ -620,8 +630,8 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
     final updatedConfig = state.config == null
         ? null
         : _copyConfig(state.config!, viewOnly: nextViewOnly);
-    emit(state.copyWith(viewOnly: nextViewOnly, config: updatedConfig));
     _client?.setViewOnly(nextViewOnly);
+    emit(state.copyWith(viewOnly: nextViewOnly, config: updatedConfig));
   }
 
   void _onRequestRefresh(
@@ -839,6 +849,8 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
             clipboardSeq: state.clipboardSeq + 1,
           ),
         );
+      case VncClipboardSendResultEvent(:final accepted):
+        _clipboardSendResults.add(accepted);
       case VncDisconnectedEvent(:final reason):
         _latestFrame = null;
         _inTransitToCanvasToken = null;
@@ -922,6 +934,7 @@ class VncSessionBloc extends Bloc<VncSessionEvent, VncSessionState> {
       if (!_framesController.isClosed) {
         await _framesController.close();
       }
+      await _clipboardSendResults.close();
       await super.close();
     }
   }

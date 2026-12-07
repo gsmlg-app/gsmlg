@@ -2002,6 +2002,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get vncClipboardSent => 'Clipboard sent to remote host';
 
   @override
+  String get vncClipboardTextUnsupported =>
+      'The remote clipboard cannot accept this text.';
+
+  @override
   String get vncTrackpadMode => 'Trackpad Mode';
 
   @override

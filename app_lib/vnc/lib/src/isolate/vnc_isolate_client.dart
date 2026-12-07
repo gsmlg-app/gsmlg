@@ -104,6 +104,12 @@ final class VncClipboardEvent extends VncClientEvent {
   final String text;
 }
 
+final class VncClipboardSendResultEvent extends VncClientEvent {
+  const VncClipboardSendResultEvent({required this.accepted});
+
+  final bool accepted;
+}
+
 final class VncDisconnectedEvent extends VncClientEvent {
   const VncDisconnectedEvent({this.reason});
 
@@ -175,6 +181,7 @@ class VncIsolateClient implements VncSessionClient {
   VncIsolateClient({
     Duration? minFrameInterval,
     this.sessionGeneration = 1,
+    this.verifySshHostKey,
     Duration metricsInterval = const Duration(seconds: 1),
   }) : _minFrameInterval = minFrameInterval,
        _metricsInterval = metricsInterval;
@@ -189,6 +196,9 @@ class VncIsolateClient implements VncSessionClient {
   /// Monotonic session generation stamped onto frames and resize events to
   /// isolate reconnects from stale ACKs.
   final int sessionGeneration;
+
+  /// Verifies the SSH fingerprint on the caller's isolate before authenticating.
+  final VncSshHostKeyVerifier? verifySshHostKey;
 
   final Duration _metricsInterval;
   final StreamController<VncClientEvent> _eventsController =
@@ -224,6 +234,13 @@ class VncIsolateClient implements VncSessionClient {
     }
     _connectStarted = true;
     _emit(const VncConnectingEvent());
+    if (config.sshTunnel != null && verifySshHostKey == null) {
+      _terminalEventEmitted = true;
+      _emit(const VncErrorEvent(
+        VncSshTunnelException('SSH tunnel requires host key verification'),
+      ));
+      return;
+    }
 
     final receivePort = ReceivePort();
     final exitPort = ReceivePort();
@@ -384,6 +401,11 @@ class VncIsolateClient implements VncSessionClient {
     }
 
     switch (type) {
+      case 'verifySshHostKey':
+        unawaited(_handleSshHostKey(
+          message['keyType'] as String,
+          message['fingerprint'] as Uint8List,
+        ));
       case 'authRequired':
         _emit(
           VncAuthRequiredEvent(
@@ -478,12 +500,29 @@ class VncIsolateClient implements VncSessionClient {
         );
       case 'clipboard':
         _emit(VncClipboardEvent(message['text'] as String));
+      case 'clipboardSendResult':
+        _emit(VncClipboardSendResultEvent(accepted: message['accepted'] as bool));
       case 'error':
         if (!_terminalEventEmitted) {
           _terminalEventEmitted = true;
           _emit(VncErrorEvent(_deserializeVncException(message)));
         }
     }
+  }
+
+  Future<void> _handleSshHostKey(String type, Uint8List fingerprint) async {
+    var trusted = false;
+    String? failure;
+    try {
+      trusted = await verifySshHostKey?.call(type, fingerprint) ?? false;
+    } catch (error) {
+      failure = error.toString();
+    }
+    _workerCommandPort?.send(<String, Object?>{
+      'type': 'sshHostKeyDecision',
+      'trusted': trusted,
+      'failure': failure,
+    });
   }
 
   void _emit(VncClientEvent event) {
@@ -891,6 +930,12 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
   var pendingConsumerRequestInitial = false;
 
   Completer<VncCredentials?>? pendingCredentials;
+  Completer<bool>? pendingSshHostKey;
+
+  void cancelHostKeyVerification() {
+    pendingSshHostKey?.complete(false);
+    pendingSshHostKey = null;
+  }
   VncTransport? transport;
   BufferedByteReader? reader;
   RfbSession? session;
@@ -989,6 +1034,17 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
       return;
     }
     switch (rawCommand['type'] as String?) {
+      case 'sshHostKeyDecision':
+        final completer = pendingSshHostKey;
+        if (completer != null) {
+          pendingSshHostKey = null;
+          final failure = rawCommand['failure'] as String?;
+          if (failure == null) {
+            completer.complete(rawCommand['trusted'] as bool);
+          } else {
+            completer.completeError(VncSshTunnelException(failure));
+          }
+        }
       case 'credentials':
         final completer = pendingCredentials;
         if (completer != null && !completer.isCompleted) {
@@ -1041,11 +1097,19 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
           );
         }
       case 'clipboard':
-        safeSessionCall(
-          (s) => s.sendClientCutText(rawCommand['text'] as String),
-        );
+        safeSessionCall((s) {
+          final accepted = s.sendClientCutText(rawCommand['text'] as String);
+          replyPort.send(<String, Object?>{
+            'type': 'clipboardSendResult',
+            'accepted': accepted,
+          });
+        });
       case 'setViewOnly':
-        viewOnly = rawCommand['viewOnly'] as bool;
+        final nextViewOnly = rawCommand['viewOnly'] as bool;
+        if (nextViewOnly && !viewOnly) {
+          safeSessionCall((s) => s.releaseInput());
+        }
+        viewOnly = nextViewOnly;
       case 'setActiveRegion':
         final rawRegion = rawCommand['region'];
         final VncScreenInfo? region;
@@ -1121,6 +1185,7 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
         }
       case 'disconnect':
         stopping = true;
+        cancelHostKeyVerification();
         flushTimer?.cancel();
         flushTimer = null;
         metricsTimer?.cancel();
@@ -1149,6 +1214,17 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
         tunnel: sshTunnel,
         remoteHost: config.host,
         remotePort: config.port,
+        verifyHostKey: (type, fingerprint) {
+          if (stopping) return false;
+          final completer = Completer<bool>();
+          pendingSshHostKey = completer;
+          replyPort.send(<String, Object?>{
+            'type': 'verifySshHostKey',
+            'keyType': type,
+            'fingerprint': fingerprint,
+          });
+          return completer.future;
+        },
         timeout: config.connectTimeout,
       );
     } else {
@@ -1478,6 +1554,7 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
     }
   } finally {
     stopping = true;
+    cancelHostKeyVerification();
     flushTimer?.cancel();
     flushTimer = null;
     metricsTimer?.cancel();

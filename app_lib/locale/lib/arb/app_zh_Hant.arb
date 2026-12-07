@@ -376,6 +376,7 @@
   "vncSyncClipboard": "同步剪貼簿",
   "vncClipboardCopied": "已複製遠端剪貼簿",
   "vncClipboardSent": "已傳送剪貼簿至遠端主機",
+  "vncClipboardTextUnsupported": "遠端剪貼簿無法接收這段文字。",
   "vncTrackpadMode": "觸控板模式",
   "vncDirectTouchMode": "直接觸控",
   "vncFullscreen": "全螢幕",

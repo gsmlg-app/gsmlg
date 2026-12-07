@@ -561,6 +561,7 @@
   "vncSyncClipboard": "同步剪贴板",
   "vncClipboardCopied": "已复制远端剪贴板",
   "vncClipboardSent": "已发送剪贴板到远端主机",
+  "vncClipboardTextUnsupported": "远端剪贴板无法接收这段文本。",
   "vncTrackpadMode": "触控板模式",
   "vncDirectTouchMode": "直接触控",
   "vncFullscreen": "全屏",

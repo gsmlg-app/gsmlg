@@ -8,6 +8,7 @@ abstract final class RfbEncoding {
   static const int lastRect = -224;
   static const int cursor = -239;
   static const int extendedDesktopSize = -308;
+  static const int extendedClipboard = -1063131698; // 0xC0A1E5CE
 
   /// Default preferred encodings advertised to the server during handshake.
   static const List<int> defaultEncodings = [
@@ -19,6 +20,7 @@ abstract final class RfbEncoding {
     extendedDesktopSize,
     cursor,
     lastRect,
+    extendedClipboard,
   ];
 }
 

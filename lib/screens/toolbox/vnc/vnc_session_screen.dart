@@ -10,6 +10,8 @@ import 'package:go_router/go_router.dart';
 import 'package:gsmlg/screens/toolbox/vnc/vnc_launch_config.dart';
 import 'package:gsmlg/screens/toolbox/vnc/vnc_screen.dart';
 import 'package:gsmlg/screens/toolbox/vnc/widgets/vnc_auth_dialog.dart';
+import 'package:terminal_hosts/terminal_hosts.dart' show SshHostKeyStore;
+import 'package:terminal_tabs/terminal_tabs.dart' show showSshHostKeyConfirmation;
 import 'package:vnc_session_bloc/vnc_session_bloc.dart';
 import 'package:vnc_viewer_widgets/vnc_viewer_widgets.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -31,6 +33,7 @@ class VncSessionScreen extends StatefulWidget {
 class _VncSessionScreenState extends State<VncSessionScreen> {
   final FocusNode _canvasFocusNode = FocusNode(debugLabel: 'VncViewerCanvas');
   VncSessionBloc? _ownedBloc;
+  StreamSubscription<bool>? _clipboardSendSubscription;
   static const Duration _autoKeyboardTapWindow = Duration(milliseconds: 900);
   static const Duration _autoKeyboardSameCursorDelay = Duration(
     milliseconds: 140,
@@ -187,11 +190,36 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
     final launch = _launch;
     if (launch != null) {
       if (widget.blocOverride == null) {
+        final tunnel = launch.config.sshTunnel;
+        final hostKeys = tunnel == null ? null : context.read<SshHostKeyStore>();
         _ownedBloc = VncSessionBloc(
+          verifySshHostKey: tunnel == null
+              ? null
+              : (type, fingerprint) => hostKeys!.verify(
+                  tunnel.host,
+                  tunnel.port,
+                  type,
+                  fingerprint,
+                  onFirstUse: (key) async =>
+                      mounted &&
+                      await showSshHostKeyConfirmation(context, key) &&
+                      mounted,
+                ),
           autoSelectPrimaryDisplay: true,
           onDiagnostic: (message) => AppLogger().i('VNC: $message'),
         );
       }
+      _clipboardSendSubscription = _bloc!.clipboardSendResults.listen((accepted) {
+        if (!mounted) return;
+        final l10n = context.l10n;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              accepted ? l10n.vncClipboardSent : l10n.vncClipboardTextUnsupported,
+            ),
+          ),
+        );
+      });
       _bloc!.add(VncSessionConnect(launch.config));
     }
     SchedulerBinding.instance.addTimingsCallback(_handleFrameTimings);
@@ -218,6 +246,7 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
       _setWakelock(false);
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
+    unawaited(_clipboardSendSubscription?.cancel());
     unawaited(_ownedBloc?.close());
     _canvasFocusNode.dispose();
     super.dispose();
@@ -263,9 +292,6 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
       return;
     }
     _bloc?.add(VncSessionSendClipboard(text));
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.l10n.vncClipboardSent)));
   }
 
   Future<void> _promptAuthDialog(VncSessionState state) async {

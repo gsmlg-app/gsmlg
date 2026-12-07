@@ -944,6 +944,7 @@
   "vncSyncClipboard": "Send Clipboard",
   "vncClipboardCopied": "Remote clipboard copied",
   "vncClipboardSent": "Clipboard sent to remote host",
+  "vncClipboardTextUnsupported": "The remote clipboard cannot accept this text.",
   "vncTrackpadMode": "Trackpad Mode",
   "vncDirectTouchMode": "Direct Touch",
   "vncFullscreen": "Fullscreen",

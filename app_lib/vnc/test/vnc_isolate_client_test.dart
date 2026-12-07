@@ -186,6 +186,22 @@ class _FakeMDnsClient extends MDnsClient {
 
 void main() {
   group('VncIsolateClient', () {
+    test('refuses an SSH tunnel without a host key verifier', () async {
+      final client = VncIsolateClient();
+      addTearDown(client.disconnect);
+      final error = client.events
+          .where((event) => event is VncErrorEvent)
+          .cast<VncErrorEvent>()
+          .first;
+      await client.connect(const VncConnectionConfig(
+        host: '127.0.0.1',
+        sshTunnel: VncSshTunnelConfig(host: '127.0.0.1', username: 'test'),
+      ));
+      expect((await error).error, isA<VncSshTunnelException>().having(
+        (error) => error.message, 'message', contains('host key verification'),
+      ));
+    });
+
     test(
       'connects over loopback RFB 003.889 Type 1, delivers 4x4 Raw frame, forwards input, and disconnects cleanly',
       () async {
@@ -979,7 +995,7 @@ void main() {
     );
 
     test(
-      'setViewOnly live-gates pointer and key events while allowing clipboard',
+      'setViewOnly releases held pointer and modifier, then gates input but allows clipboard',
       () async {
         final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(server.close);
@@ -1089,7 +1105,7 @@ void main() {
         // Live-disable view-only: pointer & key should now be forwarded.
         client.setViewOnly(false);
         client.sendPointerEvent(2, 3, 1);
-        client.sendKeyEvent(0x0062, down: true);
+        client.sendKeyEvent(0xFFEB, down: true);
 
         expect(
           await interactivePointer.future.timeout(const Duration(seconds: 5)),
@@ -1097,7 +1113,7 @@ void main() {
         );
         expect(
           await interactiveKey.future.timeout(const Duration(seconds: 5)),
-          equals([4, 1, 0, 0, 0, 0, 0, 0x62]),
+          equals([4, 1, 0, 0, 0, 0, 0xFF, 0xEB]),
         );
 
         // Live-re-enable view-only: subsequent pointer & key dropped, clipboard still allowed.
@@ -1110,8 +1126,14 @@ void main() {
           await secondClipboard.future.timeout(const Duration(seconds: 5)),
           'clip-2',
         );
-        expect(receivedPointers, hasLength(1));
-        expect(receivedKeys, hasLength(1));
+        expect(receivedPointers, [
+          [5, 1, 0, 2, 0, 3],
+          [5, 0, 0, 2, 0, 3],
+        ]);
+        expect(receivedKeys, [
+          [4, 1, 0, 0, 0, 0, 0xFF, 0xEB],
+          [4, 0, 0, 0, 0, 0, 0xFF, 0xEB],
+        ]);
 
         await client.disconnect().timeout(const Duration(seconds: 5));
       },
