@@ -2003,6 +2003,7 @@ void main() {
         await t1.moveBy(const Offset(-1, -18));
         await t2.moveBy(const Offset(1, -18));
         await t1.up();
+        await t2.moveBy(const Offset(12, -7));
         await t2.up();
         await tester.pump();
 
@@ -2014,7 +2015,7 @@ void main() {
         );
         expect(trackpadDy, closeTo(-36.0, 0.01));
         expect(directTransform.value.getMaxScaleOnAxis(), closeTo(1.0, 0.001));
-        // Must not fire spurious right-click on release.
+        // No click or cursor movement while the remaining finger lifts.
         expect(pointerEvents, isEmpty);
       },
     );

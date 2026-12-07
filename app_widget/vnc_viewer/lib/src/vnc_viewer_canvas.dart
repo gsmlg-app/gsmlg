@@ -1286,7 +1286,8 @@ class _VncViewerCanvasState extends State<VncViewerCanvas>
       _trackpadMoved = true;
     }
 
-    if (_trackpadDownPositions.length == 1) {
+    // A multi-finger gesture remains such until every finger lifts.
+    if (_trackpadMaxPointers == 1) {
       final current = _ensureVirtualCursor();
       final srcRect = _sourceRect;
       if (current == null || srcRect.isEmpty) return;
