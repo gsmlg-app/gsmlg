@@ -4,6 +4,7 @@ import 'package:xterm/src/core/buffer/cell_offset.dart';
 import 'package:xterm/src/core/buffer/line.dart';
 import 'package:xterm/src/core/buffer/range_line.dart';
 import 'package:xterm/src/core/buffer/range.dart';
+import 'package:xterm/src/core/cell.dart';
 import 'package:xterm/src/core/charset.dart';
 import 'package:xterm/src/core/cursor.dart';
 import 'package:xterm/src/core/reflow.dart';
@@ -46,6 +47,10 @@ class Buffer {
   var _savedCursorX = 0;
 
   var _savedCursorY = 0;
+
+  int _lastCharX = -1;
+
+  bool _pendingZwj = false;
 
   final _savedCursorStyle = CursorStyle();
 
@@ -102,12 +107,58 @@ class Buffer {
     }
   }
 
+  void _resetGraphemeState() {
+    _lastCharX = -1;
+    _pendingZwj = false;
+  }
+
+  void _clearPendingWrap() {
+    if (_cursorX >= viewWidth) {
+      _cursorX = viewWidth - 1;
+    }
+  }
+
   /// Writes a single character to the _terminal. Escape sequences or special
   /// characters are not interpreted and directly added to the buffer.
   ///
   /// See also: [Terminal.writeChar]
   void writeChar(int codePoint) {
     codePoint = charset.translate(codePoint);
+
+    // Zero-Width Joiner connects the preceding emoji with the next component.
+    if (codePoint == 0x200D) {
+      if (_lastCharX >= 0) {
+        _pendingZwj = true;
+      }
+      return;
+    }
+
+    // Variation Selector-16 upgrades eligible text-default symbols to 2-cell
+    // emoji width so cursor columns match modern TUI layout engines.
+    if (codePoint == 0xFE0F) {
+      if (_lastCharX >= 0 && _lastCharX < viewWidth) {
+        final prevX = _lastCharX;
+        final prevCp = currentLine.getCodePoint(prevX);
+        final prevWidth = currentLine.getWidth(prevX);
+        if (prevWidth == 1 && unicodeV11.isEmojiPresentationCandidate(prevCp)) {
+          _widenPreviousCell(prevX, prevCp);
+        }
+      }
+      return;
+    }
+
+    if (_pendingZwj) {
+      _pendingZwj = false;
+      if (unicodeV11.isEmojiJoinerContinuation(codePoint)) {
+        return;
+      }
+    }
+
+    // Emoji skin-tone modifiers attach to the preceding emoji without
+    // consuming extra columns.
+    if (_lastCharX >= 0 && codePoint >= 0x1F3FB && codePoint <= 0x1F3FF) {
+      return;
+    }
 
     final cellWidth = unicodeV11.wcwidth(codePoint);
     if (cellWidth == 0) {
@@ -116,20 +167,85 @@ class Buffer {
 
     final wideAtLastColumn =
         cellWidth == 2 && viewWidth > 1 && _cursorX == viewWidth - 1;
-    if (_cursorX >= viewWidth || wideAtLastColumn) {
+    if (!terminal.autoWrapMode) {
+      if (cellWidth == 2 && viewWidth == 1) {
+        _resetGraphemeState();
+        return;
+      }
+      if (_cursorX >= viewWidth) {
+        _cursorX = viewWidth - 1;
+      }
+      if (cellWidth == 2 && _cursorX == viewWidth - 1) {
+        _resetGraphemeState();
+        return;
+      }
+    } else if (_cursorX >= viewWidth || wideAtLastColumn) {
       if (wideAtLastColumn) {
         currentLine.eraseCell(_cursorX, terminal.cursor);
       }
       index();
       setCursorX(0);
-      if (terminal.autoWrapMode) {
-        currentLine.isWrapped = true;
-      }
+      currentLine.isWrapped = true;
     }
 
+    final writeX = _cursorX;
+    _clearOverwrittenWidePartners(writeX, cellWidth);
     _putCell(codePoint, cellWidth);
     if (cellWidth == 2) {
       _putCell(0, 0);
+    }
+
+    if (!terminal.autoWrapMode && _cursorX >= viewWidth) {
+      _cursorX = viewWidth - 1;
+    }
+    _lastCharX = writeX;
+  }
+
+  void _widenPreviousCell(int prevX, int prevCp) {
+    if (prevX + 1 < viewWidth) {
+      if (currentLine.getWidth(prevX + 1) == 2 && prevX + 2 < viewWidth) {
+        currentLine.setContent(prevX + 2, 0);
+      }
+      currentLine.setContent(prevX, prevCp | (2 << CellContent.widthShift));
+      final style = CursorStyle(
+        foreground: currentLine.getForeground(prevX),
+        background: currentLine.getBackground(prevX),
+        attrs: currentLine.getAttributes(prevX),
+      );
+      currentLine.setCell(prevX + 1, 0, 0, style);
+      _cursorX = prevX + 2;
+      if (!terminal.autoWrapMode && _cursorX >= viewWidth) {
+        _cursorX = viewWidth - 1;
+      }
+      _lastCharX = prevX;
+    } else if (terminal.autoWrapMode && viewWidth > 1) {
+      final style = CursorStyle(
+        foreground: currentLine.getForeground(prevX),
+        background: currentLine.getBackground(prevX),
+        attrs: currentLine.getAttributes(prevX),
+      );
+      currentLine.eraseCell(prevX, terminal.cursor);
+      index();
+      setCursorX(0);
+      currentLine.isWrapped = true;
+      _clearOverwrittenWidePartners(0, 2);
+      currentLine.setCell(0, prevCp, 2, style);
+      currentLine.setCell(1, 0, 0, style);
+      _cursorX = 2;
+      _lastCharX = 0;
+    }
+  }
+
+  void _clearOverwrittenWidePartners(int col, int cellWidth) {
+    if (col > 0 && col < viewWidth && currentLine.getWidth(col - 1) == 2) {
+      currentLine.setContent(col - 1, 0);
+    }
+    final endCol = col + cellWidth;
+    if (endCol - 1 >= 0 &&
+        endCol - 1 < viewWidth &&
+        currentLine.getWidth(endCol - 1) == 2 &&
+        endCol < viewWidth) {
+      currentLine.setContent(endCol, 0);
     }
   }
 
@@ -150,8 +266,6 @@ class Buffer {
     if (_cursorX == 0 && currentLine.isWrapped) {
       currentLine.isWrapped = false;
       moveCursor(viewWidth - 1, -1);
-    } else if (_cursorX == viewWidth) {
-      moveCursor(-2, 0);
     } else {
       moveCursor(-1, 0);
     }
@@ -183,6 +297,7 @@ class Buffer {
 
   /// Erases the whole viewport.
   void eraseDisplay() {
+    _resetGraphemeState();
     for (var i = 0; i < viewHeight; i++) {
       final line = lines[i + scrollBack];
       line.isWrapped = false;
@@ -193,6 +308,8 @@ class Buffer {
   /// Erases the line from the cursor to the end of the line, including the
   /// cursor position.
   void eraseLineFromCursor() {
+    _clearPendingWrap();
+    _resetGraphemeState();
     currentLine.isWrapped = false;
     currentLine.eraseRange(_cursorX, viewWidth, terminal.cursor);
   }
@@ -200,23 +317,29 @@ class Buffer {
   /// Erases the line from the start of the line to the cursor, including the
   /// cursor.
   void eraseLineToCursor() {
+    _clearPendingWrap();
+    _resetGraphemeState();
     currentLine.isWrapped = false;
-    currentLine.eraseRange(0, _cursorX, terminal.cursor);
+    currentLine.eraseRange(0, _cursorX + 1, terminal.cursor);
   }
 
   /// Erases the line at the current cursor position.
   void eraseLine() {
+    _resetGraphemeState();
     currentLine.isWrapped = false;
     currentLine.eraseRange(0, viewWidth, terminal.cursor);
   }
 
   /// Erases [count] cells starting at the cursor position.
   void eraseChars(int count) {
+    _clearPendingWrap();
+    _resetGraphemeState();
     final start = _cursorX;
     currentLine.eraseRange(start, start + count, terminal.cursor);
   }
 
   void scrollDown(int lines) {
+    _resetGraphemeState();
     for (var i = absoluteMarginBottom; i >= absoluteMarginTop; i--) {
       if (i >= absoluteMarginTop + lines) {
         this.lines[i] = this.lines.swap(i - lines, _newEmptyLine());
@@ -227,6 +350,7 @@ class Buffer {
   }
 
   void scrollUp(int lines) {
+    _resetGraphemeState();
     for (var i = absoluteMarginTop; i <= absoluteMarginBottom; i++) {
       if (i <= absoluteMarginBottom - lines) {
         this.lines[i] = this.lines.swap(i + lines, _newEmptyLine());
@@ -244,6 +368,8 @@ class Buffer {
   /// changing the column position. If the active position is at the bottom
   /// margin, a scroll up is performed.
   void index() {
+    _clearPendingWrap();
+    _resetGraphemeState();
     if (isInVerticalMargin) {
       if (_cursorY == _marginBottom) {
         if (marginTop == 0 && !isAltBuffer) {
@@ -280,6 +406,8 @@ class Buffer {
 
   /// https://terminalguide.namepad.de/seq/a_esc_cm/
   void reverseIndex() {
+    _clearPendingWrap();
+    _resetGraphemeState();
     if (isInVerticalMargin) {
       if (_cursorY == _marginTop) {
         scrollDown(1);
@@ -292,26 +420,33 @@ class Buffer {
   }
 
   void cursorGoForward() {
+    _resetGraphemeState();
     _cursorX = min(_cursorX + 1, viewWidth);
   }
 
   void setCursorX(int cursorX) {
+    _resetGraphemeState();
     _cursorX = cursorX.clamp(0, viewWidth - 1);
   }
 
   void setCursorY(int cursorY) {
+    _clearPendingWrap();
+    _resetGraphemeState();
     _cursorY = cursorY.clamp(0, viewHeight - 1);
   }
 
   void moveCursorX(int offset) {
+    _clearPendingWrap();
     setCursorX(_cursorX + offset);
   }
 
   void moveCursorY(int offset) {
+    _clearPendingWrap();
     setCursorY(_cursorY + offset);
   }
 
   void setCursor(int cursorX, int cursorY) {
+    _resetGraphemeState();
     var maxCursorY = viewHeight - 1;
 
     if (terminal.originMode) {
@@ -324,6 +459,7 @@ class Buffer {
   }
 
   void moveCursor(int offsetX, int offsetY) {
+    _clearPendingWrap();
     final cursorX = _cursorX + offsetX;
     final cursorY = _cursorY + offsetY;
     setCursor(cursorX, cursorY);
@@ -341,8 +477,9 @@ class Buffer {
 
   /// Restore cursor position, charmap and text attributes.
   void restoreCursor() {
-    _cursorX = _savedCursorX;
-    _cursorY = _savedCursorY;
+    _resetGraphemeState();
+    _cursorX = _savedCursorX.clamp(0, viewWidth - 1);
+    _cursorY = _savedCursorY.clamp(0, viewHeight - 1);
     terminal.cursor.foreground = _savedCursorStyle.foreground;
     terminal.cursor.background = _savedCursorStyle.background;
     terminal.cursor.attrs = _savedCursorStyle.attrs;
@@ -368,7 +505,9 @@ class Buffer {
   }
 
   void deleteChars(int count) {
-    final start = _cursorX.clamp(0, viewWidth);
+    _clearPendingWrap();
+    _resetGraphemeState();
+    final start = _cursorX.clamp(0, viewWidth - 1);
     count = min(count, viewWidth - start);
     currentLine.removeCells(start, count, terminal.cursor);
   }
@@ -384,6 +523,7 @@ class Buffer {
 
   /// Clears the viewport and scrollback buffer. Then fill with empty lines.
   void clear() {
+    _resetGraphemeState();
     lines.clear();
     for (int i = 0; i < viewHeight; i++) {
       lines.push(_newEmptyLine());
@@ -391,6 +531,8 @@ class Buffer {
   }
 
   void insertBlankChars(int count) {
+    _clearPendingWrap();
+    _resetGraphemeState();
     currentLine.insertCells(_cursorX, count, terminal.cursor);
   }
 
@@ -446,44 +588,87 @@ class Buffer {
   }
 
   void resize(int oldWidth, int oldHeight, int newWidth, int newHeight) {
-    // 1. Adjust the height.
-    if (newHeight > oldHeight) {
-      // Grow larger
-      for (var i = 0; i < newHeight - oldHeight; i++) {
-        if (newHeight > lines.length) {
-          lines.push(_newEmptyLine(newWidth));
-        } else {
-          _cursorY++;
+    _resetGraphemeState();
+
+    final maxOldX = max(0, oldWidth - 1);
+    final clampedCurX = _cursorX.clamp(0, maxOldX).toInt();
+    final curLineIndex =
+        (_cursorY + (lines.length - oldHeight)).clamp(0, lines.length - 1);
+    final cursorAnchor = lines[curLineIndex].createAnchor(clampedCurX);
+
+    final clampedSavedX = _savedCursorX.clamp(0, maxOldX).toInt();
+    final savedLineIndex =
+        (_savedCursorY + (lines.length - oldHeight)).clamp(0, lines.length - 1);
+    final savedAnchor = lines[savedLineIndex].createAnchor(clampedSavedX);
+
+    try {
+      // 1. Adjust the height.
+      if (newHeight > oldHeight) {
+        // Grow larger
+        for (var i = 0; i < newHeight - oldHeight; i++) {
+          if (newHeight > lines.length) {
+            lines.push(_newEmptyLine(newWidth));
+          } else {
+            _cursorY++;
+          }
         }
-      }
-    } else {
-      // Shrink smaller
-      for (var i = 0; i < oldHeight - newHeight; i++) {
-        if (_cursorY > newHeight - 1) {
-          _cursorY--;
-        } else {
-          lines.pop();
-        }
-      }
-    }
-
-    // Ensure cursor is within the screen.
-    _cursorX = _cursorX.clamp(0, newWidth - 1);
-    _cursorY = _cursorY.clamp(0, newHeight - 1);
-
-    // 2. Adjust the width.
-    if (newWidth != oldWidth) {
-      if (terminal.reflowEnabled && !isAltBuffer) {
-        final reflowResult = reflow(lines, oldWidth, newWidth);
-
-        while (reflowResult.length < newHeight) {
-          reflowResult.add(_newEmptyLine(newWidth));
-        }
-
-        lines.replaceWith(reflowResult);
       } else {
-        lines.forEach((item) => item.resize(newWidth));
+        // Shrink smaller
+        for (var i = 0; i < oldHeight - newHeight; i++) {
+          if (_cursorY > newHeight - 1) {
+            _cursorY--;
+          } else {
+            lines.pop();
+          }
+        }
       }
+
+      // 2. Adjust the width.
+      if (newWidth != oldWidth) {
+        if (terminal.reflowEnabled && !isAltBuffer) {
+          final reflowResult = reflow(lines, oldWidth, newWidth);
+
+          while (reflowResult.length < newHeight) {
+            reflowResult.add(_newEmptyLine(newWidth));
+          }
+
+          while (reflowResult.length > newHeight) {
+            final last = reflowResult.last;
+            if (identical(cursorAnchor.line, last) ||
+                identical(savedAnchor.line, last)) {
+              break;
+            }
+            if (last.getTrimmedLength(newWidth) != 0) {
+              break;
+            }
+            reflowResult.removeLast();
+          }
+
+          lines.replaceWith(reflowResult);
+        } else {
+          lines.forEach((item) => item.resize(newWidth));
+        }
+      }
+
+      final newScrollBack = max(0, lines.length - newHeight);
+      if (cursorAnchor.attached) {
+        _cursorX = cursorAnchor.x.clamp(0, newWidth - 1);
+        _cursorY = (cursorAnchor.y - newScrollBack).clamp(0, newHeight - 1);
+      } else {
+        _cursorX = _cursorX.clamp(0, newWidth - 1);
+        _cursorY = _cursorY.clamp(0, newHeight - 1);
+      }
+
+      if (savedAnchor.attached) {
+        _savedCursorX = savedAnchor.x.clamp(0, newWidth - 1);
+        _savedCursorY = (savedAnchor.y - newScrollBack).clamp(0, newHeight - 1);
+      } else {
+        _savedCursorX = _savedCursorX.clamp(0, newWidth - 1);
+        _savedCursorY = _savedCursorY.clamp(0, newHeight - 1);
+      }
+    } finally {
+      cursorAnchor.dispose();
+      savedAnchor.dispose();
     }
   }
 

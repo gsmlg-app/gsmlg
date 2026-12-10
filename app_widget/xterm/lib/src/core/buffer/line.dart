@@ -135,19 +135,41 @@ class BufferLine with IndexedItem {
   /// Erase cells whose index satisfies [start] <= index < [end]. Erased cells
   /// are filled with [style].
   void eraseRange(int start, int end, CursorStyle style) {
+    final clearsToEnd = end >= _length;
+    start = start.clamp(0, _length);
+    final clampedEnd = end.clamp(0, _length);
+    if (clampedEnd <= start) {
+      if (clearsToEnd) {
+        clearOverflow();
+      }
+      return;
+    }
+
     // reset cell one to the left if start is second cell of a wide char
     if (start > 0 && getWidth(start - 1) == 2) {
       eraseCell(start - 1, style);
     }
 
-    // reset cell one to the right if end is second cell of a wide char
-    if (end < _length && getWidth(end - 1) == 2) {
-      eraseCell(end - 1, style);
+    // reset cell one to the right if clampedEnd is second cell of a wide char
+    if (clampedEnd < _length && getWidth(clampedEnd - 1) == 2) {
+      eraseCell(clampedEnd, style);
     }
 
-    end = min(end, _length);
-    for (var i = start; i < end; i++) {
+    for (var i = start; i < clampedEnd; i++) {
       eraseCell(i, style);
+    }
+
+    if (clearsToEnd) {
+      clearOverflow();
+    }
+  }
+
+  /// Clears any backing storage cells at or beyond [_length] so previously
+  /// truncated content cannot reappear if the line is later widened.
+  void clearOverflow() {
+    final startOffset = _length * _cellSize;
+    if (startOffset < _data.length) {
+      _data.fillRange(startOffset, _data.length, 0);
     }
   }
 

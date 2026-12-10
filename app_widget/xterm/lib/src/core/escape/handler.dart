@@ -55,6 +55,12 @@ abstract class EscapeHandler {
 
   void clearAllTabStops();
 
+  void resetTabStops();
+
+  void cursorForwardTab(int amount);
+
+  void cursorBackwardTab(int amount);
+
   void moveCursorX(int offset);
 
   void moveCursorY(int n);

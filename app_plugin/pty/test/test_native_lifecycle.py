@@ -17,7 +17,7 @@ class NativeLifecycleTest(unittest.TestCase):
         subprocess.run([
             'clang', '-D_GNU_SOURCE', '-pthread', '-g',
             str(source), '-o', str(cls.binary),
-            *(['-Wl,-export_dynamic', '-ldl'] if sys.platform != 'darwin' else []),
+            *(['-rdynamic', '-ldl'] if sys.platform != 'darwin' else []),
         ], check=True, capture_output=True, text=True)
 
     def test_real_native_lifecycle(self):

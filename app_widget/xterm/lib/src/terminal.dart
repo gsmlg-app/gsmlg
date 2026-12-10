@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:xterm/src/base/observable.dart';
 import 'package:xterm/src/core/buffer/buffer.dart';
@@ -279,18 +279,28 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
     );
   }
 
-  /// Flushes the write buffer by parsing accumulated data and notifying listeners.
-  void _flushWriteBuffer() {
+  /// Drains pending buffered data into the parser without notifying listeners.
+  bool _drainWriteBuffer() {
     if (_writeBuffer.isEmpty) {
       _hasPendingWrite = false;
-      return;
+      return false;
     }
 
+    _flushTimer?.cancel();
     final data = _writeBuffer.toString();
     _writeBuffer.clear();
     _hasPendingWrite = false;
 
     _parser.write(data);
+    return true;
+  }
+
+  /// Flushes the write buffer by parsing accumulated data and notifying listeners.
+  void _flushWriteBuffer() {
+    if (!_drainWriteBuffer()) {
+      return;
+    }
+
     notifyListeners();
   }
 
@@ -438,6 +448,10 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
     int? pixelWidth,
     int? pixelHeight,
   ]) {
+    if (batchWrites && _hasPendingWrite) {
+      _drainWriteBuffer();
+    }
+
     newWidth = max(newWidth, 1);
     newHeight = max(newHeight, 1);
 
@@ -490,8 +504,7 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
     if (nextStop != null) {
       _buffer.setCursorX(nextStop);
     } else {
-      _buffer.setCursorX(_viewWidth);
-      _buffer.cursorGoForward(); // Enter pending-wrap state
+      _buffer.setCursorX(_viewWidth - 1);
     }
   }
 
@@ -545,7 +558,7 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
 
   @override
   void setTapStop() {
-    _tabStops.isSetAt(_buffer.cursorX);
+    _tabStops.setAt(_buffer.cursorX);
   }
 
   @override
@@ -612,6 +625,39 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
   }
 
   @override
+  void resetTabStops() {
+    _tabStops.reset();
+  }
+
+  @override
+  void cursorForwardTab(int amount) {
+    var col = _buffer.cursorX;
+    for (var i = 0; i < amount; i++) {
+      final nextStop = _tabStops.find(col + 1, _viewWidth);
+      if (nextStop == null) {
+        col = _viewWidth - 1;
+        break;
+      }
+      col = nextStop;
+    }
+    _buffer.setCursorX(col);
+  }
+
+  @override
+  void cursorBackwardTab(int amount) {
+    var col = min(_buffer.cursorX, _viewWidth - 1);
+    for (var i = 0; i < amount; i++) {
+      final prevStop = _tabStops.findPrevious(col);
+      if (prevStop == null) {
+        col = 0;
+        break;
+      }
+      col = prevStop;
+    }
+    _buffer.setCursorX(col);
+  }
+
+  @override
   void sendPrimaryDeviceAttributes() {
     onOutput?.call(_emitter.primaryDeviceAttributes());
   }
@@ -638,7 +684,13 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
 
   @override
   void setMargins(int top, [int? bottom]) {
-    _buffer.setVerticalMargins(top, bottom ?? viewHeight - 1);
+    final clampedTop = top.clamp(0, viewHeight - 1);
+    final clampedBottom = (bottom ?? viewHeight - 1).clamp(0, viewHeight - 1);
+    if (clampedTop >= clampedBottom && viewHeight > 1) {
+      return;
+    }
+    _buffer.setVerticalMargins(clampedTop, clampedBottom);
+    _buffer.setCursor(0, 0);
   }
 
   @override

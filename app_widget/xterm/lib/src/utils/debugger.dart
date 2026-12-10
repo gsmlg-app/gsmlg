@@ -216,6 +216,21 @@ class _TerminalDebuggerHandler implements EscapeHandler {
   }
 
   @override
+  void resetTabStops() {
+    onCommand('resetTabStops');
+  }
+
+  @override
+  void cursorForwardTab(int amount) {
+    onCommand('cursorForwardTab($amount)');
+  }
+
+  @override
+  void cursorBackwardTab(int amount) {
+    onCommand('cursorBackwardTab($amount)');
+  }
+
+  @override
   void moveCursorX(int offset) {
     onCommand('moveCursorX($offset)');
   }

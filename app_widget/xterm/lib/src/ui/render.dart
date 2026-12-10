@@ -49,6 +49,7 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
           theme: theme,
           textStyle: textStyle,
           textScaler: textScaler,
+          normalizedParagraphKeys: true,
         );
 
   Terminal _terminal;
@@ -155,7 +156,7 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
   var _stickToBottom = true;
 
   void _onScroll() {
-    _stickToBottom = _scrollOffset >= _maxScrollExtent;
+    _stickToBottom = _scrollOffset >= _maxScrollExtent - 0.01;
     markNeedsLayout();
     _notifyEditableRect();
   }
@@ -386,7 +387,7 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
       return;
     }
 
-    final cols = size.width ~/ _painter.cellSize.width;
+    final cols = _viewportWidth ~/ _painter.cellSize.width;
     final rows = _viewportHeight ~/ _painter.cellSize.height;
 
     // Skip resize when the viewport is too small to display anything.
@@ -429,6 +430,10 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
     return _terminal.cursorVisibleMode || _alwaysShowCursor || _isComposingText;
   }
 
+  double get _viewportWidth {
+    return max(size.width - _padding.horizontal, 0.0);
+  }
+
   double get _viewportHeight {
     return size.height - _padding.vertical;
   }
@@ -444,7 +449,7 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
   /// The offset of the cursor from the top left corner of this render object.
   Offset get cursorOffset {
     return Offset(
-      _terminal.buffer.cursorX * _painter.cellSize.width,
+      _terminal.buffer.cursorX * _painter.cellSize.width + _padding.left,
       _terminal.buffer.absoluteCursorY * _painter.cellSize.height + _lineOffset,
     );
   }
@@ -501,7 +506,11 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
 
     for (var i = effectFirstLine; i <= effectLastLine; i++) {
       final lineY = firstLineScreenY + (i - effectFirstLine) * charHeight;
-      _painter.paintLine(canvas, Offset(offset.dx, lineY), lines[i]);
+      _painter.paintLine(
+        canvas,
+        Offset(offset.dx + _padding.left, lineY),
+        lines[i],
+      );
     }
 
     if (_terminal.buffer.absoluteCursorY >= effectFirstLine &&
@@ -640,7 +649,7 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
     }
 
     final startOffset = Offset(
-      paintOffset.dx + start * _painter.cellSize.width,
+      paintOffset.dx + _padding.left + start * _painter.cellSize.width,
       (paintOffset.dy + segment.line * _painter.cellSize.height + _lineOffset)
           .roundToDouble(),
     );

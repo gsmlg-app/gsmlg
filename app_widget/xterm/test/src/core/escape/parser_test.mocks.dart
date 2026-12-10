@@ -259,6 +259,33 @@ class MockEscapeHandler extends _i1.Mock implements _i2.EscapeHandler {
       );
 
   @override
+  void resetTabStops() => super.noSuchMethod(
+        Invocation.method(
+          #resetTabStops,
+          [],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void cursorForwardTab(int? amount) => super.noSuchMethod(
+        Invocation.method(
+          #cursorForwardTab,
+          [amount],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void cursorBackwardTab(int? amount) => super.noSuchMethod(
+        Invocation.method(
+          #cursorBackwardTab,
+          [amount],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
   void moveCursorX(int? offset) => super.noSuchMethod(
         Invocation.method(
           #moveCursorX,

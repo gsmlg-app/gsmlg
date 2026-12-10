@@ -32,20 +32,39 @@ class TabStops {
     return null;
   }
 
+  /// Finds the previous tab stop index strictly before [before], or `null` if
+  /// none exists.
+  int? findPrevious(int before) {
+    if (before <= 0) {
+      return null;
+    }
+    final start = min(before - 1, _stops.length - 1);
+    for (var i = start; i >= 0; i--) {
+      if (_stops[i]) {
+        return i;
+      }
+    }
+    return null;
+  }
+
   /// Sets the tab stop at [index]. If there is already a tab stop at [index],
   /// this method does nothing.
   ///
   /// See also:
   /// * [clearAt] which does the opposite.
   void setAt(int index) {
-    assert(index >= 0 && index < _kMaxColumns);
+    if (index < 0 || index >= _kMaxColumns) {
+      return;
+    }
     _stops[index] = true;
   }
 
   /// Clears the tab stop at [index]. If there is no tab stop at [index], this
   /// method does nothing.
   void clearAt(int index) {
-    assert(index >= 0 && index < _kMaxColumns);
+    if (index < 0 || index >= _kMaxColumns) {
+      return;
+    }
     _stops[index] = false;
   }
 
@@ -57,6 +76,9 @@ class TabStops {
 
   /// Returns true if there is a tab stop at [index].
   bool isSetAt(int index) {
+    if (index < 0 || index >= _kMaxColumns) {
+      return false;
+    }
     return _stops[index];
   }
 

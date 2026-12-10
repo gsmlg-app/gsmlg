@@ -66,7 +66,17 @@ class _LineReflow {
 
     // A fast path for empty lines
     if (trimmedLength == 0) {
-      _lines.add(line);
+      if (_lines.isEmpty && _builder.isEmpty) {
+        _lines.add(line);
+      } else if (line.anchors.isNotEmpty) {
+        for (var anchor in line.anchors.toList()) {
+          if (_builder.isNotEmpty || _lines.isEmpty) {
+            _builder.addAnchor(anchor, 0);
+          } else {
+            anchor.reparent(_lines.last, newWidth);
+          }
+        }
+      }
       return;
     }
 
@@ -129,8 +139,11 @@ class _LineReflow {
         cellsToCopy--;
       }
 
+      final isLastChunk = cellsLeft == cellsToCopy;
       for (var anchor in line.anchors.toList()) {
-        if (anchor.x >= from && anchor.x <= from + cellsToCopy) {
+        if (anchor.x >= from &&
+            (anchor.x < from + cellsToCopy ||
+                (isLastChunk && anchor.x == from + cellsToCopy))) {
           _builder.addAnchor(anchor, anchor.x - from);
         }
       }
@@ -149,7 +162,11 @@ class _LineReflow {
     if (line.anchors.isNotEmpty) {
       for (var anchor in line.anchors.toList()) {
         if (anchor.x >= to) {
-          _builder.addAnchor(anchor, anchor.x - to);
+          if (_builder.isNotEmpty || _lines.isEmpty) {
+            _builder.addAnchor(anchor, anchor.x - to);
+          } else {
+            anchor.reparent(_lines.last, newWidth);
+          }
         }
       }
     }
@@ -196,6 +213,7 @@ List<BufferLine> reflow(
 
   for (var line in result) {
     line.resize(newWidth);
+    line.clearOverflow();
   }
 
   return result;
