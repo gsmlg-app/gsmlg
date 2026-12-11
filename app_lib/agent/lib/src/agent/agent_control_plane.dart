@@ -70,7 +70,7 @@ class AgentControlPlane {
       learning: learning,
       cleanupJobs: workspaces.jobs.cleanupGoal,
     );
-    channels = AgentChannels(database, vault, journal, workspaces: workspaces);
+    channels = AgentChannels(database, vault, workspaces: workspaces);
     scheduler = AgentScheduler(
       database,
       runs,

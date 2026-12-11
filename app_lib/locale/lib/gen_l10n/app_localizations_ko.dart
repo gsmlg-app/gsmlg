@@ -103,16 +103,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentChannels => '알림 채널';
 
   @override
-  String get agentChannelSender => '허용된 Telegram 사용자 ID';
-
-  @override
-  String get agentChannelChat => '허용된 Telegram 채팅 ID';
-
-  @override
   String get agentChannelEndpoint => '전송 URL';
 
   @override
-  String get agentChannelSecret => '봇 토큰 또는 서명 키';
+  String get agentChannelSecret => '서명 키';
 
   @override
   String get agentChannelDelivery => '일정 알림';

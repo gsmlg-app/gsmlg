@@ -54,7 +54,7 @@ void main() {
       old.execute(
           'CREATE TABLE agent_channel_binding_table (id TEXT PRIMARY KEY, transport TEXT NOT NULL, subject TEXT NOT NULL,agent_id TEXT NOT NULL,session_id TEXT NOT NULL, workspace_id TEXT, credential_ref TEXT NOT NULL, cursor INTEGER NOT NULL, enabled INTEGER NOT NULL)');
       old.execute(
-          "INSERT INTO agent_channel_binding_table VALUES ('c','telegram','{}','a','s',NULL,'vault',14,1)");
+          "INSERT INTO agent_channel_binding_table VALUES ('c','webhook','{}','a','s',NULL,'vault',14,1)");
       old.execute('PRAGMA user_version = 26');
     }));
     addTearDown(db.close);

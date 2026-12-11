@@ -104,16 +104,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get agentChannels => 'Kanály oznámení';
 
   @override
-  String get agentChannelSender => 'Povolené ID uživatele Telegramu';
-
-  @override
-  String get agentChannelChat => 'Povolené ID chatu Telegramu';
-
-  @override
   String get agentChannelEndpoint => 'Adresa URL pro doručení';
 
   @override
-  String get agentChannelSecret => 'Token bota nebo podpisový klíč';
+  String get agentChannelSecret => 'Podpisový klíč';
 
   @override
   String get agentChannelDelivery => 'Oznámení plánu';

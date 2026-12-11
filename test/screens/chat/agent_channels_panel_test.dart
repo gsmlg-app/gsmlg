@@ -36,18 +36,15 @@ class _Channels extends Fake implements AgentChannels {
   Future<String> configure({
     required String agentId,
     required String sessionId,
-    required String transport,
     required String secret,
-    String? sender,
-    String? chat,
-    Uri? endpoint,
+    required Uri endpoint,
   }) async {
     scope = '$agentId/$sessionId';
     this.secret = secret;
     rows.add([
       AgentChannelBindingTableData(
         id: 'binding123',
-        transport: transport,
+        transport: 'webhook',
         subject: '{"endpoint":"https://example.invalid/status"}',
         agentId: agentId,
         sessionId: sessionId,

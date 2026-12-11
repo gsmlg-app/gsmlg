@@ -102,16 +102,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentChannels => '通知渠道';
 
   @override
-  String get agentChannelSender => '允许的 Telegram 用户 ID';
-
-  @override
-  String get agentChannelChat => '允许的 Telegram 聊天 ID';
-
-  @override
   String get agentChannelEndpoint => '投递 URL';
 
   @override
-  String get agentChannelSecret => '机器人令牌或签名密钥';
+  String get agentChannelSecret => '签名密钥';
 
   @override
   String get agentChannelDelivery => '定时任务通知';
@@ -2495,16 +2489,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get agentChannels => '通知渠道';
 
   @override
-  String get agentChannelSender => '允许的 Telegram 用户 ID';
-
-  @override
-  String get agentChannelChat => '允许的 Telegram 聊天 ID';
-
-  @override
   String get agentChannelEndpoint => '投递 URL';
 
   @override
-  String get agentChannelSecret => '机器人令牌或签名密钥';
+  String get agentChannelSecret => '签名密钥';
 
   @override
   String get agentChannelDelivery => '定时任务通知';
@@ -3988,16 +3976,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get agentChannels => '通知管道';
 
   @override
-  String get agentChannelSender => '允許的 Telegram 使用者 ID';
-
-  @override
-  String get agentChannelChat => '允許的 Telegram 聊天 ID';
-
-  @override
   String get agentChannelEndpoint => '傳送 URL';
 
   @override
-  String get agentChannelSecret => '機器人權杖或簽章密鑰';
+  String get agentChannelSecret => '簽章密鑰';
 
   @override
   String get agentChannelDelivery => '排程通知';

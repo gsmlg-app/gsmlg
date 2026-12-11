@@ -246,18 +246,6 @@ abstract class AppLocalizations {
   /// **'Notification channels'**
   String get agentChannels;
 
-  /// No description provided for @agentChannelSender.
-  ///
-  /// In en, this message translates to:
-  /// **'Allowed Telegram user ID'**
-  String get agentChannelSender;
-
-  /// No description provided for @agentChannelChat.
-  ///
-  /// In en, this message translates to:
-  /// **'Allowed Telegram chat ID'**
-  String get agentChannelChat;
-
   /// No description provided for @agentChannelEndpoint.
   ///
   /// In en, this message translates to:
@@ -267,7 +255,7 @@ abstract class AppLocalizations {
   /// No description provided for @agentChannelSecret.
   ///
   /// In en, this message translates to:
-  /// **'Bot token or signing secret'**
+  /// **'Signing secret'**
   String get agentChannelSecret;
 
   /// No description provided for @agentChannelDelivery.

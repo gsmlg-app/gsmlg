@@ -104,16 +104,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get agentChannels => 'Canaux de notification';
 
   @override
-  String get agentChannelSender => 'Identifiant Telegram autorisé';
-
-  @override
-  String get agentChannelChat => 'Identifiant de discussion Telegram autorisé';
-
-  @override
   String get agentChannelEndpoint => 'URL de livraison';
 
   @override
-  String get agentChannelSecret => 'Jeton du bot ou clé de signature';
+  String get agentChannelSecret => 'Clé de signature';
 
   @override
   String get agentChannelDelivery => 'Notifications de la planification';

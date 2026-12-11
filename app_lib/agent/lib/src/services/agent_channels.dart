@@ -8,34 +8,24 @@ import 'package:app_secure_storage/vault_repository.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
-import 'invocation_journal.dart';
 import 'agent_workspace_repository.dart';
 
-/// Authenticated external status subscriptions. Incoming text never becomes a
-/// model prompt. A Telegram button can resolve only a pending local read check
-/// for the original bound actor, workspace and session.
+/// Handles signed webhook requests and delivers persisted notifications.
 class AgentChannels {
   AgentChannels(
     this.db,
-    this.vault,
-    this.journal, {
-    Uri? telegram,
+    this.vault, {
     AgentWorkspaceRepository? workspaces,
     DateTime Function()? now,
   }) : workspaces = workspaces ?? AgentWorkspaceRepository(db),
-       telegram = telegram ?? Uri.https('api.telegram.org'),
-       now = now ?? DateTime.now {
-    _checkEndpoint(this.telegram);
-  }
+       now = now ?? DateTime.now;
   final AppDatabase db;
   final VaultRepository vault;
-  final InvocationJournal journal;
   final AgentWorkspaceRepository workspaces;
-  final Uri telegram;
   final DateTime Function() now;
   final _http = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   Timer? _timer;
-  Future<void>? _polling, _draining;
+  Future<void>? _draining;
   bool _closed = false;
   final issues = <String, String>{};
 
@@ -57,24 +47,24 @@ class AgentChannels {
     return base64Url.encode(List.generate(18, (_) => r.nextInt(256)));
   }
 
-  Future<AgentChannelBindingTableData?> _binding(String id) => (db.select(
-    db.agentChannelBindingTable,
-  )..where((b) => b.id.equals(id) & b.enabled.equals(true))).getSingleOrNull();
-  Stream<List<AgentChannelBindingTableData>> bindings(String agent) =>
+  Future<AgentChannelBindingTableData?> _binding(String id) =>
       (db.select(db.agentChannelBindingTable)..where(
             (b) =>
-                b.agentId.equals(agent) &
-                b.transport.isIn(['telegram', 'webhook']),
+                b.id.equals(id) &
+                b.transport.equals('webhook') &
+                b.enabled.equals(true),
+          ))
+          .getSingleOrNull();
+  Stream<List<AgentChannelBindingTableData>> bindings(String agent) =>
+      (db.select(db.agentChannelBindingTable)..where(
+            (b) => b.agentId.equals(agent) & b.transport.equals('webhook'),
           ))
           .watch();
   Future<String> configure({
     required String agentId,
     required String sessionId,
-    required String transport,
     required String secret,
-    String? sender,
-    String? chat,
-    Uri? endpoint,
+    required Uri endpoint,
   }) async {
     if (agentId.isEmpty ||
         agentId.length > 512 ||
@@ -83,23 +73,11 @@ class AgentChannels {
         secret.length > 2048) {
       throw ArgumentError('Invalid channel binding');
     }
-    if (transport == 'telegram') {
-      if (!RegExp(r'^[1-9]\d{0,19}$').hasMatch(sender ?? '') ||
-          !RegExp(r'^-?[1-9]\d{0,19}$').hasMatch(chat ?? '') ||
-          !RegExp(r'^[1-9]\d*:[a-zA-Z0-9_-]+$').hasMatch(secret)) {
-        throw const FormatException(
-          'Invalid Telegram bot token, sender or chat',
-        );
-      }
-    } else if (transport == 'webhook' && endpoint != null) {
-      _checkEndpoint(endpoint);
-      if (secret.length < 16) {
-        throw const FormatException(
-          'Use a signing secret of at least 16 characters',
-        );
-      }
-    } else {
-      throw const FormatException('Unknown channel transport');
+    _checkEndpoint(endpoint);
+    if (secret.length < 16) {
+      throw const FormatException(
+        'Use a signing secret of at least 16 characters',
+      );
     }
     final conversation =
         await (db.select(
@@ -116,45 +94,24 @@ class AgentChannels {
             .getSingleOrNull();
     final id = _randomId(), ref = 'agent_channel_$id';
     final config = {
-      'sender': sender,
-      'chat': chat,
-      'endpoint': endpoint?.toString(),
+      'endpoint': endpoint.toString(),
       'grant': grant?.grantVersion,
-      'bot': transport == 'telegram' ? secret.split(':').first : null,
     };
     await vault.write(key: ref, value: secret);
     try {
-      await db.transaction(() async {
-        if (transport == 'telegram') {
-          final others =
-              await (db.select(db.agentChannelBindingTable)..where(
-                    (b) =>
-                        b.transport.equals('telegram') & b.enabled.equals(true),
-                  ))
-                  .get();
-          for (final other in others) {
-            final meta = jsonDecode(other.subject) as Map;
-            if (meta['bot'] == config['bot'] &&
-                meta['sender'] == sender &&
-                meta['chat'] == chat) {
-              throw StateError('Telegram sender and chat already bound');
-            }
-          }
-        }
-        await db
-            .into(db.agentChannelBindingTable)
-            .insert(
-              AgentChannelBindingTableCompanion.insert(
-                id: id,
-                transport: transport,
-                subject: jsonEncode(config),
-                agentId: agentId,
-                sessionId: sessionId,
-                workspaceId: Value(grant?.workspaceId),
-                credentialRef: ref,
-              ),
-            );
-      });
+      await db
+          .into(db.agentChannelBindingTable)
+          .insert(
+            AgentChannelBindingTableCompanion.insert(
+              id: id,
+              transport: 'webhook',
+              subject: jsonEncode(config),
+              agentId: agentId,
+              sessionId: sessionId,
+              workspaceId: Value(grant?.workspaceId),
+              credentialRef: ref,
+            ),
+          );
     } catch (_) {
       await vault.delete(key: ref);
       rethrow;
@@ -218,7 +175,6 @@ class AgentChannels {
     Uri uri,
     Map body, {
     Map<String, String> headers = const {},
-    bool webhook = false,
   }) async {
     try {
       final req = await _http.postUrl(uri);
@@ -234,29 +190,16 @@ class AgentChannels {
       if (reply.statusCode < 200 || reply.statusCode >= 300) {
         throw HttpException('HTTP ${reply.statusCode}');
       }
-      if (webhook) {
-        if (reply.headers.contentType?.mimeType == 'application/json' &&
-            data.isNotEmpty) {
-          final body = jsonDecode(utf8.decode(data));
-          if (body is Map) return body;
-        }
-        return {'id': reply.headers.value('x-request-id')};
+      if (reply.headers.contentType?.mimeType == 'application/json' &&
+          data.isNotEmpty) {
+        final response = jsonDecode(utf8.decode(data));
+        if (response is Map) return response;
       }
-      return data.isEmpty ? {} : jsonDecode(utf8.decode(data)) as Map;
+      return {'id': reply.headers.value('x-request-id')};
     } catch (_) {
-      // Telegram embeds a token in its path. Propagating the original exception
-      // or an endpoint-controlled error body could expose it to the journal.
+      // Keep endpoint details and response bodies out of the journal.
       throw StateError('Channel HTTP request failed');
     }
-  }
-
-  Future<Object?> _bot(String token, String method, Map data) async {
-    final reply = await _post(
-      telegram.replace(pathSegments: ['bot$token', method]),
-      data,
-    );
-    if (reply['ok'] != true) throw StateError('Telegram rejected the request');
-    return reply['result'];
   }
 
   static String signature(
@@ -289,7 +232,7 @@ class AgentChannels {
         return;
       }
       final binding = await _binding(segments.last);
-      if (binding == null || binding.transport != 'webhook') {
+      if (binding == null) {
         response.statusCode = 404;
         return;
       }
@@ -400,11 +343,6 @@ class AgentChannels {
     if (_closed || _timer != null) return;
     void step() {
       unawaited(
-        poll().catchError((Object e) {
-          issues['poll'] = 'Channel polling unavailable';
-        }),
-      );
-      unawaited(
         drain().catchError((Object e) {
           issues['inbox'] = 'Channel inbox unavailable';
         }),
@@ -415,231 +353,23 @@ class AgentChannels {
     step();
   }
 
-  Future<void> poll() =>
-      _polling ??= _poll().whenComplete(() => _polling = null);
-  Future<void> _poll() async {
-    if (_closed) return;
-    final bindings =
-        await (db.select(db.agentChannelBindingTable)..where(
-              (b) => b.transport.equals('telegram') & b.enabled.equals(true),
-            ))
-            .get();
-    final groups = <String, List<AgentChannelBindingTableData>>{};
-    for (final b in bindings) {
-      final bot = (jsonDecode(b.subject) as Map)['bot'] as String;
-      (groups[bot] ??= []).add(b);
-    }
-    await Future.wait(
-      groups.values.map((group) async {
-        try {
-          final token = await _secret(group.first);
-          final offset = group.map((b) => b.cursor).reduce(max);
-          final updates =
-              await _bot(token, 'getUpdates', {
-                    'offset': offset,
-                    'timeout': 10,
-                    'limit': 32,
-                    'allowed_updates': ['message', 'callback_query'],
-                  })
-                  as List;
-          for (final update in updates.whereType<Map>()) {
-            final updateId = update['update_id'];
-            if (updateId is! int || updateId < offset) continue;
-            await db.transaction(() async {
-              final callback = update['callback_query'];
-              final message = callback is Map
-                  ? callback['message']
-                  : update['message'];
-              final sender = callback is Map
-                  ? callback['from']
-                  : message is Map
-                  ? message['from']
-                  : null;
-              for (final b in group) {
-                final subject = jsonDecode(b.subject) as Map;
-                if (sender is Map &&
-                    message is Map &&
-                    message['chat'] is Map &&
-                    sender['id'].toString() == subject['sender'] &&
-                    message['chat']['id'].toString() == subject['chat']) {
-                  Map<String, dynamic>? command;
-                  if (callback is Map &&
-                      callback['data'] is String &&
-                      (callback['data'] as String).length <= 64) {
-                    command = {
-                      'op': 'approval',
-                      'button': callback['data'],
-                      'callback': callback['id'],
-                    };
-                  } else if (message['text'] == '/list_workspace' &&
-                      b.workspaceId != null) {
-                    command = {'op': 'list_workspace'};
-                  } else if (message['text'] == '/status' ||
-                      message['text'] == '/approvals') {
-                    command = {
-                      'op': message['text'] == '/status'
-                          ? 'status'
-                          : 'approvals',
-                    };
-                  }
-                  if (command != null && await _binding(b.id) != null) {
-                    try {
-                      await _requireActive(b);
-                      await _accept(
-                        b,
-                        'tg-$updateId',
-                        command,
-                        sha256
-                            .convert(utf8.encode(jsonEncode(command)))
-                            .toString(),
-                      );
-                    } on _ReviewLimit {
-                      /* The existing pending requests remain visible locally. */
-                    } on StateError {
-                      /* Treat revoked grants as unauthorized inputs. */
-                    }
-                  }
-                }
-                await (db.update(db.agentChannelBindingTable)..where(
-                      (t) =>
-                          t.id.equals(b.id) &
-                          t.cursor.isSmallerOrEqualValue(updateId),
-                    ))
-                    .write(
-                      AgentChannelBindingTableCompanion(
-                        cursor: Value(updateId + 1),
-                      ),
-                    );
-              }
-            });
-          }
-          for (final b in group) {
-            issues.remove(b.id);
-          }
-        } catch (_) {
-          for (final b in group) {
-            issues[b.id] = 'Telegram polling failed';
-          }
-        }
-      }),
-    );
-  }
-
-  Future<List<({String id, String target, String tool, String arguments})>>
-  _pending(AgentChannelBindingTableData b) async {
-    final rows = await db
-        .customSelect(
-          """
-      SELECT a.id, a.target_hash, i.tool_name, i.arguments
-      FROM agent_approval_table a JOIN agent_run_table r ON r.run_id = a.run_id
-      JOIN agent_invocation_table i ON i.run_id = a.run_id AND i.invocation_id = a.invocation_id
-      WHERE a.status = 'pending' AND a.session_id = ? AND r.session_id = ?
-        AND r.agent_id = ? AND r.status = 'active' AND r.stop_requested = 0
-        AND i.owner_epoch = r.owner_epoch AND i.target_hash = a.target_hash
-        AND i.tool_name IN ('read_file','list_files','search_files','read_artifact')
-      ORDER BY a.expires_at LIMIT 5
-      """,
-          variables: [
-            Variable.withString(b.sessionId),
-            Variable.withString(b.sessionId),
-            Variable.withString(b.agentId),
-          ],
-        )
-        .get();
-    return [
-      for (final row in rows)
-        (
-          id: row.read<String>('id'),
-          target: row.read<String>('target_hash'),
-          tool: row.read<String>('tool_name'),
-          arguments: row.read<String>('arguments'),
-        ),
-    ];
-  }
-
-  String _button(
-    String token,
-    AgentChannelBindingTableData b,
-    String approval,
-    String targetHash,
-    bool allow,
-  ) =>
-      '${allow ? 'a' : 'd'}:${Hmac(sha256, utf8.encode(token)).convert(utf8.encode(jsonEncode([b.id, b.subject, b.agentId, b.sessionId, approval, targetHash, allow]))).toString().substring(0, 40)}';
-  Future<Map> _result(
-    AgentChannelBindingTableData b,
-    Map command,
-    String secret,
-  ) async {
+  Future<Map> _status(AgentChannelBindingTableData b) async {
     await _requireActive(b);
-    if (command['op'] == 'status') {
-      final run =
-          await (db.select(db.agentRunTable)
-                ..where(
-                  (r) =>
-                      r.agentId.equals(b.agentId) &
-                      r.sessionId.equals(b.sessionId),
-                )
-                ..orderBy([(r) => OrderingTerm.desc(r.sequence)])
-                ..limit(1))
-              .getSingleOrNull();
-      return {
-        'text': run == null
-            ? 'No runs in this session.'
-            : 'Run ${run.runId}: ${run.status}.',
-      };
-    }
-    final approvals = await _pending(b);
-    if (command['op'] == 'approvals') {
-      return {
-        'text': approvals.isEmpty
-            ? 'No pending read checks.'
-            : approvals
-                  .asMap()
-                  .entries
-                  .map(
-                    (e) =>
-                        '${e.key + 1}. ${e.value.tool} ${String.fromCharCodes(e.value.arguments.runes.take(400))}',
-                  )
-                  .join('\n'),
-        if (approvals.isNotEmpty)
-          'reply_markup': {
-            'inline_keyboard': [
-              for (final (i, item) in approvals.indexed)
-                [
-                  for (final allow in [true, false])
-                    {
-                      'text': '${allow ? 'Allow' : 'Deny'} ${i + 1}',
-                      'callback_data': _button(
-                        secret,
-                        b,
-                        item.id,
-                        item.target,
-                        allow,
-                      ),
-                    },
-                ],
-            ],
-          },
-      };
-    }
-    for (final item in approvals) {
-      for (final allow in [true, false]) {
-        if (_equals(
-          command['button'] as String?,
-          _button(secret, b, item.id, item.target, allow),
-        )) {
-          final accepted = await journal.resolve(
-            item.id,
-            sessionId: b.sessionId,
-            allow: allow,
-          );
-          if (accepted) {
-            return {'text': 'Read check ${allow ? 'allowed' : 'denied'}.'};
-          }
-        }
-      }
-    }
-    return {'text': 'This approval is no longer available.'};
+    final run =
+        await (db.select(db.agentRunTable)
+              ..where(
+                (r) =>
+                    r.agentId.equals(b.agentId) &
+                    r.sessionId.equals(b.sessionId),
+              )
+              ..orderBy([(r) => OrderingTerm.desc(r.sequence)])
+              ..limit(1))
+            .getSingleOrNull();
+    return {
+      'text': run == null
+          ? 'No runs in this session.'
+          : 'Run ${run.runId}: ${run.status}.',
+    };
   }
 
   Stream<List<AgentChannelInboxTableData>> pendingReads(String channel) =>
@@ -714,17 +444,16 @@ class AgentChannels {
   Future<void> _saveResult(
     AgentChannelInboxTableData row,
     AgentChannelBindingTableData b,
-    String secret,
   ) => db.transaction(() async {
     final live = await (db.select(
       db.agentChannelInboxTable,
     )..where((i) => i.id.equals(row.id))).getSingle();
     if (live.resultJson != null) return;
     final command = jsonDecode(row.commandJson) as Map;
-    if (command['op'] == 'list_workspace') {
+    if (command['op'] != 'status') {
       throw StateError('A reviewed result is required');
     }
-    final result = await _result(b, command, secret);
+    final result = await _status(b);
     await (db.update(
       db.agentChannelInboxTable,
     )..where((i) => i.id.equals(row.id))).write(
@@ -784,19 +513,12 @@ class AgentChannels {
           continue;
         }
         final secret = await _secret(b);
-        await _saveResult(row, b, secret);
+        await _saveResult(row, b);
         final current = await (db.select(
           db.agentChannelInboxTable,
         )..where((i) => i.id.equals(row.id))).getSingle();
         final payload = jsonDecode(current.resultJson!) as Map;
-        final command = jsonDecode(row.commandJson) as Map;
-        final remote = await _send(
-          b,
-          row.id,
-          payload,
-          secret,
-          callback: command['callback'] as String?,
-        );
+        final remote = await _send(b, row.id, payload, secret);
         await update.write(
           AgentChannelInboxTableCompanion(
             status: const Value('delivered'),
@@ -819,27 +541,10 @@ class AgentChannels {
     AgentChannelBindingTableData b,
     String key,
     Map payload,
-    String secret, {
-    String? callback,
-  }) async {
+    String secret,
+  ) async {
     await _requireActive(b);
     final subject = jsonDecode(b.subject) as Map;
-    if (b.transport == 'telegram') {
-      if (callback != null) {
-        await _bot(secret, 'answerCallbackQuery', {
-          'callback_query_id': callback,
-          'text': payload['text'],
-        });
-        return callback;
-      }
-      final result =
-          await _bot(secret, 'sendMessage', {
-                'chat_id': subject['chat'],
-                ...payload,
-              })
-              as Map;
-      return (result['message_id'] as int).toString();
-    }
     final endpoint = Uri.parse(subject['endpoint'] as String);
     _checkEndpoint(endpoint);
     final time = (now().millisecondsSinceEpoch ~/ 1000).toString();
@@ -848,7 +553,6 @@ class AgentChannels {
     final result = await _post(
       endpoint,
       body,
-      webhook: true,
       headers: {
         'Idempotency-Key': id,
         'X-GSMLG-Timestamp': time,
@@ -891,7 +595,7 @@ class AgentChannels {
     _closed = true;
     _timer?.cancel();
     _http.close(force: true);
-    await Future.wait([?_polling, ?_draining]);
+    await _draining;
   }
 }
 

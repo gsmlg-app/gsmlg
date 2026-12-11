@@ -103,16 +103,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get agentChannels => 'قنوات الإشعارات';
 
   @override
-  String get agentChannelSender => 'معرّف مستخدم تيليجرام المسموح';
-
-  @override
-  String get agentChannelChat => 'معرّف محادثة تيليجرام المسموحة';
-
-  @override
   String get agentChannelEndpoint => 'عنوان URL للتسليم';
 
   @override
-  String get agentChannelSecret => 'رمز البوت أو مفتاح التوقيع';
+  String get agentChannelSecret => 'مفتاح التوقيع';
 
   @override
   String get agentChannelDelivery => 'إشعارات الجدول';

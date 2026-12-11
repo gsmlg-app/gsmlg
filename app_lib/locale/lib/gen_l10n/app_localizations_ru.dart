@@ -103,16 +103,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get agentChannels => 'Каналы уведомлений';
 
   @override
-  String get agentChannelSender => 'Разрешённый ID пользователя Telegram';
-
-  @override
-  String get agentChannelChat => 'Разрешённый ID чата Telegram';
-
-  @override
   String get agentChannelEndpoint => 'URL доставки';
 
   @override
-  String get agentChannelSecret => 'Токен бота или ключ подписи';
+  String get agentChannelSecret => 'Ключ подписи';
 
   @override
   String get agentChannelDelivery => 'Уведомления расписания';

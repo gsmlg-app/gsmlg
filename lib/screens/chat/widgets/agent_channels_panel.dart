@@ -33,21 +33,18 @@ class _AgentChannelsPanelState extends State<AgentChannelsPanel> {
     }
   }
 
-  Future<void> add(String transport) async {
-    final chosen =
-        await showDialog<
-          ({String secret, String sender, String chat, String endpoint})
-        >(context: context, builder: (dialog) => _ChannelForm(transport));
+  Future<void> add() async {
+    final chosen = await showDialog<({String secret, String endpoint})>(
+      context: context,
+      builder: (dialog) => const _ChannelForm(),
+    );
     if (chosen == null || !mounted) return;
     try {
       final id = await channels.configure(
         agentId: widget.agentId,
         sessionId: widget.sessionId,
-        transport: transport,
         secret: chosen.secret,
-        sender: transport == 'telegram' ? chosen.sender : null,
-        chat: transport == 'telegram' ? chosen.chat : null,
-        endpoint: transport == 'webhook' ? Uri.parse(chosen.endpoint) : null,
+        endpoint: Uri.parse(chosen.endpoint),
       );
       if (mounted) {
         setState(() {
@@ -93,16 +90,13 @@ class _AgentChannelsPanelState extends State<AgentChannelsPanel> {
     return ExpansionTile(
       title: Text(l.agentChannels),
       children: [
-        OverflowBar(
-          children: [
-            for (final transport in ['telegram', 'webhook'])
-              TextButton.icon(
-                onPressed: () => add(transport),
-                icon: const Icon(Icons.add),
-                label: Text(transport == 'telegram' ? 'Telegram' : 'Webhook'),
-              ),
-          ],
+        TextButton.icon(
+          onPressed: add,
+          icon: const Icon(Icons.add),
+          label: const Text('Webhook'),
         ),
+        if (channels.issues['inbox'] case final message?)
+          SelectableText(message),
         if (error != null) SelectableText(error!),
         StreamBuilder<List<AgentChannelBindingTableData>>(
           stream: rows,
@@ -141,20 +135,9 @@ class _AgentChannelsPanelState extends State<AgentChannelsPanel> {
                   ),
                 for (final row in current) ...[
                   ListTile(
-                    title: Text(
-                      row.transport == 'telegram' ? 'Telegram' : 'Webhook',
-                    ),
+                    title: const Text('Webhook'),
                     subtitle: SelectableText(
-                      [
-                        if (row.transport == 'webhook')
-                          '/v1/channels/webhook/${row.id}',
-                        if (row.transport == 'webhook')
-                          jsonDecode(row.subject)['endpoint']
-                        else
-                          "${jsonDecode(row.subject)['chat']} / ${jsonDecode(row.subject)['sender']}",
-                        if (channels.issues[row.id] != null)
-                          channels.issues[row.id],
-                      ].whereType<String>().join('\n'),
+                      '/v1/channels/webhook/${row.id}\n${jsonDecode(row.subject)['endpoint']}',
                     ),
                     trailing: IconButton(
                       tooltip: l.delete,
@@ -171,7 +154,7 @@ class _AgentChannelsPanelState extends State<AgentChannelsPanel> {
                           ListTile(
                             title: Text(l.agentApprovalRequested),
                             subtitle: SelectableText(
-                              'list_files (./, 24) → ${jsonDecode(row.subject)[row.transport == 'telegram' ? 'chat' : 'endpoint']}',
+                              'list_files (./, 24) → ${jsonDecode(row.subject)['endpoint']}',
                             ),
                             trailing: Wrap(
                               children: [
@@ -202,20 +185,16 @@ class _AgentChannelsPanelState extends State<AgentChannelsPanel> {
 }
 
 class _ChannelForm extends StatefulWidget {
-  const _ChannelForm(this.transport);
-  final String transport;
+  const _ChannelForm();
   @override
   State<_ChannelForm> createState() => _ChannelFormState();
 }
 
 class _ChannelFormState extends State<_ChannelForm> {
-  final secret = TextEditingController(),
-      sender = TextEditingController(),
-      chat = TextEditingController(),
-      endpoint = TextEditingController();
+  final secret = TextEditingController(), endpoint = TextEditingController();
   @override
   void dispose() {
-    for (final c in [secret, sender, chat, endpoint]) {
+    for (final c in [secret, endpoint]) {
       c.dispose();
     }
     super.dispose();
@@ -236,16 +215,12 @@ class _ChannelFormState extends State<_ChannelForm> {
       decoration: InputDecoration(labelText: label),
     );
     return AlertDialog(
-      title: Text(widget.transport == 'telegram' ? 'Telegram' : 'Webhook'),
+      title: const Text('Webhook'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (widget.transport == 'telegram') ...[
-              field(sender, l.agentChannelSender),
-              field(chat, l.agentChannelChat),
-            ] else
-              field(endpoint, l.agentChannelEndpoint),
+            field(endpoint, l.agentChannelEndpoint),
             field(secret, l.agentChannelSecret, password: true),
           ],
         ),
@@ -258,8 +233,6 @@ class _ChannelFormState extends State<_ChannelForm> {
         FilledButton(
           onPressed: () => Navigator.pop(context, (
             secret: secret.text.trim(),
-            sender: sender.text.trim(),
-            chat: chat.text.trim(),
             endpoint: endpoint.text.trim(),
           )),
           child: Text(l.save),
