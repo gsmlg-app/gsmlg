@@ -133,6 +133,95 @@ class GoalCoordinator {
     });
   }
 
+  void _validateChecks(List<Map<String, dynamic>> verification) {
+    if (verification.isEmpty)
+      throw ArgumentError('At least one verification is required');
+    for (final gate in verification) {
+      switch (gate['kind']) {
+        case 'fileContains':
+          if ((gate['path'] as String).isEmpty ||
+              (gate['text'] as String).isEmpty) {
+            throw ArgumentError('File check requires a path and expected text');
+          }
+        case 'shellExit':
+          if ((gate['command'] as String).trim().isEmpty) {
+            throw ArgumentError('Missing verification command');
+          }
+        case 'artifact':
+          if ((gate['name'] as String).trim().isEmpty) {
+            throw ArgumentError('Missing artifact name');
+          }
+        default:
+          throw ArgumentError('Unknown required check');
+      }
+    }
+  }
+
+  Future<void> revise(
+    String id, {
+    required String commandId,
+    required int expectedRevision,
+    required String outcome,
+    required List<Map<String, dynamic>> verification,
+  }) async {
+    const caller = 'local-ui';
+    _validateChecks(verification);
+    if (outcome.trim().isEmpty) throw ArgumentError('Outcome is empty');
+    final change = {'outcome': outcome, 'verification': verification};
+    await db.transaction(() async {
+      final c = db.agentCommandTable;
+      final old = await (db.select(
+        c,
+      )..where((r) => r.commandId.equals(commandId))).getSingleOrNull();
+      if (old != null) {
+        if (old.kind != 'revise' ||
+            old.goalId != id ||
+            old.caller != caller ||
+            jsonEncode(jsonDecode(old.payloadJson)['change']) !=
+                jsonEncode(change)) {
+          throw StateError('Conflicting goal revision command');
+        }
+        return;
+      }
+      final goal = await get(id);
+      if (goal.revision != expectedRevision ||
+          goal.activeRunId != null ||
+          !['paused', 'blocked'].contains(goal.status)) {
+        throw StateError(
+          'Pause the goal and reload its current revision before editing',
+        );
+      }
+      final previous = jsonDecode(goal.contractJson) as Map;
+      final revision = (previous['revision'] as int? ?? 1) + 1;
+      await db
+          .into(c)
+          .insert(
+            AgentCommandTableCompanion.insert(
+              commandId: commandId,
+              goalId: id,
+              caller: caller,
+              kind: 'revise',
+              status: 'applied',
+              payloadJson: jsonEncode({
+                'revision': revision,
+                'previous': previous,
+                'change': change,
+              }),
+            ),
+          );
+      await (db.update(db.agentGoalTable)..where((g) => g.id.equals(id))).write(
+        AgentGoalTableCompanion(
+          contractJson: Value(
+            jsonEncode({...previous, ...change, 'revision': revision}),
+          ),
+          checksJson: const Value('[]'),
+          status: const Value('paused'),
+          revision: Value(goal.revision + 1),
+        ),
+      );
+    });
+  }
+
   Future<void> create({
     required String id,
     required String agentId,
@@ -172,25 +261,7 @@ class GoalCoordinator {
         'Goal requires an outcome, verification and a positive execution budget',
       );
     }
-    for (final gate in verification) {
-      switch (gate['kind']) {
-        case 'fileContains':
-          if ((gate['path'] as String).isEmpty ||
-              (gate['text'] as String).isEmpty) {
-            throw ArgumentError('File check requires a path and expected text');
-          }
-        case 'shellExit':
-          if ((gate['command'] as String).trim().isEmpty) {
-            throw ArgumentError('Missing verification command');
-          }
-        case 'artifact':
-          if ((gate['name'] as String).trim().isEmpty) {
-            throw ArgumentError('Missing artifact name');
-          }
-        default:
-          throw ArgumentError('Unknown required check');
-      }
-    }
+    _validateChecks(verification);
     final bound = await workspaces.current(agentId, sessionId);
     final grant = await workspaces.binding(agentId, sessionId);
     final contract = jsonEncode({
@@ -221,11 +292,26 @@ class GoalCoordinator {
       if (runTime != null) 'runTimeMs': runTime.inMilliseconds,
       'elapsedMs': elapsed.inMilliseconds,
     });
+    final identity = jsonEncode([
+      agentId,
+      sessionId,
+      contract,
+      budget,
+      modelConfig.toWire(),
+    ]);
     await db.transaction(() async {
       final old = await (db.select(
         db.agentGoalTable,
       )..where((g) => g.id.equals(id))).getSingleOrNull();
       if (old != null) {
+        final original = await (db.select(
+          db.agentCommandTable,
+        )..where((c) => c.commandId.equals('create:$id'))).getSingleOrNull();
+        if (original != null) {
+          if (original.kind != 'create' || original.payloadJson != identity)
+            throw StateError('Conflicting goal identity');
+          return;
+        }
         if (old.contractJson != contract ||
             old.sessionId != sessionId ||
             old.agentId != agentId ||
@@ -235,6 +321,18 @@ class GoalCoordinator {
         }
         return;
       }
+      await db
+          .into(db.agentCommandTable)
+          .insert(
+            AgentCommandTableCompanion.insert(
+              commandId: 'create:$id',
+              goalId: id,
+              caller: 'goal-owner',
+              kind: 'create',
+              payloadJson: identity,
+              status: 'applied',
+            ),
+          );
       await db
           .into(db.agentGoalTable)
           .insert(
@@ -414,6 +512,16 @@ class GoalCoordinator {
     if (goal.status == 'waiting') return _awaitActivity(goal, budget);
     final active = goal.activeRunId;
     if (active == null) {
+      final retryAfter = budget['retryAfter'] as int?;
+      if (retryAfter != null) {
+        final delay = DateTime.fromMillisecondsSinceEpoch(
+          retryAfter,
+        ).difference(DateTime.now());
+        if (delay > Duration.zero) {
+          await Future<void>.delayed(delay);
+          return !_closed;
+        }
+      }
       final count = await db
           .customSelect(
             "SELECT count(*) AS n FROM agent_run_event_table e JOIN agent_run_table r USING (run_id) "
@@ -665,6 +773,13 @@ class GoalCoordinator {
         }
       }
     }
+    final unchanged =
+        goal.checksJson == jsonEncode(checks) &&
+        goal.planJson == plan &&
+        pending.isEmpty;
+    final repeats = unchanged
+        ? (budget['unchangedAttempts'] as int? ?? 0) + 1
+        : 0;
     if (goal.status == 'paused' || goal.status == 'cancelled') {
       status = goal.status;
       if (goal.waitJson != null)
@@ -690,9 +805,8 @@ class GoalCoordinator {
     } else if (pending.isEmpty && response['status'] == 'blocked') {
       status = 'blocked';
       reason = response['summary']?.toString() ?? 'No executable step';
-    } else if (pending.isEmpty &&
-        goal.attempts > (budget['maxRetries'] as int) &&
-        goal.checksJson == jsonEncode(checks)) {
+    } else if (unchanged &&
+        repeats >= math.max(1, budget['maxRetries'] as int)) {
       status = 'blocked';
       reason = 'Repeated runs produced the same verification evidence';
     }
@@ -700,6 +814,7 @@ class GoalCoordinator {
       goal,
       status,
       checks: checks,
+      unchangedAttempts: status == 'queued' ? repeats : 0,
       plan: plan,
       reason: reason,
       activity: status == 'waiting' ? {'references': waits} : null,
@@ -835,6 +950,7 @@ class GoalCoordinator {
     Map<String, dynamic>? activity,
     String? plan,
     bool expectNoInputs = false,
+    int unchangedAttempts = 0,
   }) => db.transaction(() async {
     if (expectNoInputs) {
       final inputs =
@@ -846,7 +962,15 @@ class GoalCoordinator {
               .getSingleOrNull();
       if (inputs != null) return false;
     }
-    final budget = jsonDecode(goal.budgetJson) as Map;
+    final current = await get(goal.id);
+    final budget = jsonDecode(current.budgetJson) as Map;
+    budget['unchangedAttempts'] = unchangedAttempts;
+    budget.remove('retryAfter');
+    if (unchangedAttempts > 0) {
+      final milliseconds = 125 * (1 << math.min(unchangedAttempts - 1, 3));
+      budget['retryAfter'] =
+          DateTime.now().millisecondsSinceEpoch + milliseconds;
+    }
     final since = budget.remove('activeSince') as int?;
     if (since != null)
       budget['spentMs'] =

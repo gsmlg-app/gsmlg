@@ -320,6 +320,64 @@ void main() {
     final done = await settled();
     expect(done.status, 'completed', reason: done.waitJson);
   });
+  test(
+    'local contract revision preserves history and rejects a stale edit',
+    () async {
+      await create((_, _) async => complete, steps: 1);
+      final old = await settled();
+      final checks = [
+        {'kind': 'fileContains', 'path': 'result.txt', 'text': 'pending'},
+      ];
+      Future<void> edit(String id, int revision) => goals.revise(
+        'goal',
+        commandId: id,
+        expectedRevision: revision,
+        outcome: 'inspect result',
+        verification: checks,
+      );
+      await edit('change', old.revision);
+      await edit('change', old.revision);
+      await expectLater(edit('stale', old.revision), throwsStateError);
+      final changed = await goals.get('goal');
+      expect(jsonDecode(changed.contractJson)['outcome'], 'inspect result');
+      expect(jsonDecode(changed.checksJson), isEmpty);
+      final command = await (db.select(
+        db.agentCommandTable,
+      )..where((c) => c.kind.equals('revise'))).getSingle();
+      expect(command.caller, 'local-ui');
+      expect(
+        jsonDecode(command.payloadJson)['previous'],
+        jsonDecode(old.contractJson),
+      );
+      await goals.extendBudget('goal', commandId: 'extend', steps: 1, tools: 0);
+      await goals.command(
+        id: 'goal',
+        commandId: 'resume',
+        kind: 'resume',
+        caller: 'local-ui',
+      );
+      expect((await settled()).status, 'completed');
+    },
+  );
+
+  test(
+    'unchanged plan and evidence back off then block within the retry budget',
+    () async {
+      final starts = <DateTime>[];
+      await create((_, _) async {
+        starts.add(DateTime.now());
+        return complete;
+      }, steps: 10);
+      final done = await settled();
+      expect(done.status, 'blocked');
+      expect(done.attempts, 4);
+      expect(
+        starts[3].difference(starts[1]).inMilliseconds,
+        greaterThanOrEqualTo(355),
+      );
+    },
+  );
+
   test('budget exhaustion preserves failing verification and pauses', () async {
     await create((_, _) async => complete, steps: 1);
     final done = await settled();
@@ -356,7 +414,9 @@ void main() {
       expect(await submit(), 'applied');
       expect(runner.seen, hasLength(2));
       expect(
-        (await db.select(db.agentCommandTable).getSingle()).appliedRunId,
+        (await (db.select(
+          db.agentCommandTable,
+        )..where((c) => c.kind.equals('steer'))).getSingle()).appliedRunId,
         'goal:run:2',
       );
     },
