@@ -42,5 +42,8 @@ void main() {
     expect(await db.select(db.agentRunTable).get(), isEmpty);
     expect(await db.select(db.agentRunEventTable).get(), isEmpty);
     expect(await db.select(db.agentWorkspaceBindingTable).get(), isEmpty);
+    expect(await db.select(db.agentScheduleTable).get(), isEmpty);
+    expect(await db.select(db.agentDeliveryTable).get(), isEmpty);
+    expect(await db.select(db.agentChannelBindingTable).get(), isEmpty);
   });
 }

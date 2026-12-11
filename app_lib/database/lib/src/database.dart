@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'tables/agent_definition.dart';
 import 'tables/agent_execution.dart';
+import 'tables/agent_automation.dart';
 import 'tables/agent_workspace.dart';
 import 'tables/agent_knowledge.dart';
 import 'tables/agent_memory.dart';
@@ -65,6 +66,10 @@ part 'database.g.dart';
   AgentRunEventTable,
   AgentCommandTable,
   AgentChildTable,
+  AgentScheduleTable,
+  AgentOccurrenceTable,
+  AgentDeliveryTable,
+  AgentChannelBindingTable,
   AgentGoalTable,
   AgentKnowledgeTable,
   AgentApprovalTable,
@@ -102,7 +107,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration {
@@ -318,6 +323,12 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(agentShellJobTable);
           await m.createTable(agentShellLogTable);
           await _installAgentRunIndexes();
+        }
+        if (from < 26) {
+          await m.createTable(agentScheduleTable);
+          await m.createTable(agentOccurrenceTable);
+          await m.createTable(agentDeliveryTable);
+          await m.createTable(agentChannelBindingTable);
         }
       },
     );
