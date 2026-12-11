@@ -6,7 +6,11 @@ import 'package:dart_mcp/client.dart' as mcp;
 import 'package:dart_mcp/stdio.dart';
 import 'package:app_logging/app_logging.dart';
 import 'package:dio/dio.dart';
+import 'package:crypto/crypto.dart';
+
 import 'package:stream_channel/stream_channel.dart';
+
+part 'mcp_connection_pool.dart';
 
 const _mcpSessionIdHeader = 'Mcp-Session-Id';
 
@@ -175,109 +179,158 @@ class DartMcpToolClient {
     return callback(server);
   }
 
-  StreamChannel<String> _httpChannel(DartMcpHttpServerConfig config) {
+  StreamChannel<String> _httpChannel(
+    DartMcpHttpServerConfig config, {
+    bool pooled = false,
+    void Function()? onSessionExpired,
+  }) {
     final controller = StreamChannelController<String>();
-    String? sessionId;
+    String? sessionId, protocol;
     var closed = false;
-    unawaited(
-      controller.local.sink.done.whenComplete(() {
-        closed = true;
-      }),
+    final pending = <Object, CancelToken>{};
+    Map<String, String> headers() => {
+      ...config.headers,
+      'Accept': 'application/json, text/event-stream',
+      'Content-Type': 'application/json',
+      if (sessionId != null) _mcpSessionIdHeader: sessionId!,
+      if (protocol != null) 'MCP-Protocol-Version': protocol!,
+    };
+    Options options(ResponseType type) => Options(
+      responseType: type,
+      followRedirects: false,
+      receiveTimeout: const Duration(minutes: 3),
+      sendTimeout: const Duration(seconds: 15),
+      headers: headers(),
+      extra: {
+        'log_category': config.name == null ? 'mcp' : 'mcp:${config.name}',
+        'log_secret_headers': config.headers.keys.toSet(),
+      },
     );
-
-    void safeAdd(String message) {
-      if (!closed) controller.local.sink.add(message);
-    }
-
-    void safeAddError(Object error, StackTrace stackTrace) {
-      if (!closed) controller.local.sink.addError(error, stackTrace);
+    void receive(String value) {
+      if (!closed) controller.local.sink.add(value);
     }
 
     controller.local.stream.listen(
       (message) async {
+        final outgoing = jsonDecode(message) as Map;
+        final id = outgoing['id'];
+        final method = outgoing['method'];
+        final cancel = CancelToken();
+        if (id != null) pending[id] = cancel;
+        if (method == 'notifications/cancelled') {
+          final target = (outgoing['params'] as Map?)?['requestId'];
+          pending[target]?.cancel('Request cancelled');
+        }
         try {
-          final headers = {
-            'Accept': 'application/json, text/event-stream',
-            'Content-Type': 'application/json',
-            ...config.headers,
-          };
-          final currentSessionId = sessionId;
-          if (currentSessionId != null) {
-            headers[_mcpSessionIdHeader] = currentSessionId;
-          }
-          final response = await _dio.post<String>(
+          final response = await _dio.post<ResponseBody>(
             config.url,
-            options: Options(
-              responseType: ResponseType.plain,
-              headers: headers,
-              extra: {
-                'log_category': config.name == null
-                    ? 'mcp'
-                    : 'mcp:${config.name}',
-                // User-configured MCP headers are all treated as secrets.
-                'log_secret_headers': config.headers.keys.toSet(),
-              },
-            ),
+            options: options(ResponseType.stream),
             data: message,
+            cancelToken: cancel,
           );
-          final responseSessionId = response.headers.value(_mcpSessionIdHeader);
-          if (responseSessionId != null &&
-              responseSessionId.trim().isNotEmpty) {
-            sessionId = responseSessionId.trim();
-          }
-          final messages = _responseMessages(response.data);
-          for (final responseMessage in messages) {
-            safeAdd(responseMessage);
-          }
-        } on DioException catch (error, stackTrace) {
-          final exception = _httpExceptionFrom(error);
-          final rpcError = _jsonRpcErrorResponse(message, exception.message);
-          if (rpcError == null) {
-            safeAddError(exception, stackTrace);
+          final sid = response.headers.value(_mcpSessionIdHeader);
+          if (sid != null && sid.isNotEmpty) sessionId = sid;
+          final stream = response.data?.stream;
+          if (stream == null) return;
+          const maxBytes = 4 * 1024 * 1024;
+          var count = 0;
+          final limited = stream.map((chunk) {
+            count += chunk.length;
+            if (count > maxBytes)
+              throw const FormatException('MCP response exceeds size limit');
+            return chunk;
+          });
+          if (response.headers
+                  .value('content-type')
+                  ?.startsWith('text/event-stream') ==
+              true) {
+            final lines = utf8.decoder
+                .bind(limited)
+                .transform(const LineSplitter());
+            final data = <String>[];
+            await for (final line in lines) {
+              if (line.startsWith('data:')) {
+                data.add(line.substring(5).trimLeft());
+              }
+              if (line.isNotEmpty || data.isEmpty) continue;
+              final frame = data.join('\n');
+              data.clear();
+              if (frame == '[DONE]') break;
+              final item = jsonDecode(frame) as Map;
+              if (method == 'initialize' && item['id'] == id)
+                protocol =
+                    (item['result'] as Map?)?['protocolVersion'] as String?;
+              receive(frame);
+              if (id != null && item['id'] == id && !item.containsKey('method'))
+                break;
+            }
           } else {
-            safeAdd(rpcError);
+            final text = await utf8.decoder.bind(limited).join();
+            if (text.trim().isEmpty) return;
+            final item = jsonDecode(text) as Map;
+            if (method == 'initialize' && item['id'] == id)
+              protocol =
+                  (item['result'] as Map?)?['protocolVersion'] as String?;
+            receive(text);
           }
-        } catch (error, stackTrace) {
-          safeAddError(error, stackTrace);
+        } on DioException catch (error, stack) {
+          if (cancel.isCancelled || closed) return;
+          if (sessionId != null && error.response?.statusCode == 404) {
+            onSessionExpired?.call();
+          }
+          String? bodyDetail;
+          final detail = error.response?.data;
+          if (!pooled && detail is ResponseBody) {
+            final body = detail;
+            final bytes = <int>[];
+            await for (final chunk in body.stream) {
+              bytes.addAll(chunk.take(301 - bytes.length));
+              if (bytes.length >= 301) break;
+            }
+            bodyDetail = utf8.decode(bytes, allowMalformed: true);
+          }
+          final exception = pooled
+              ? DartMcpHttpException(
+                  'MCP HTTP request failed (${error.response?.statusCode ?? error.type.name})',
+                )
+              : _httpExceptionFrom(error, bodyDetail: bodyDetail);
+          final rpc = _jsonRpcErrorResponse(message, exception.message);
+          if (rpc != null) {
+            receive(rpc);
+          } else if (!closed) {
+            controller.local.sink.addError(exception, stack);
+          }
+        } catch (error, stack) {
+          final rpc = _jsonRpcErrorResponse(message, 'Invalid MCP response');
+          if (rpc != null) {
+            receive(rpc);
+          } else if (!closed) {
+            controller.local.sink.addError(error, stack);
+          }
+        } finally {
+          pending.remove(id);
         }
       },
-      onError: safeAddError,
-      onDone: () {
+      onError: controller.local.sink.addError,
+      onDone: () async {
         closed = true;
-        controller.local.sink.close();
+        for (final token in pending.values) {
+          token.cancel('MCP connection closed');
+        }
+        if (pooled && sessionId != null) {
+          try {
+            await _dio
+                .delete<void>(config.url, options: options(ResponseType.plain))
+                .timeout(const Duration(seconds: 3));
+          } on Object {
+            // Session termination is optional on the server. Local requests and
+            // handles are released even when DELETE is unavailable.
+          }
+        }
+        await controller.local.sink.close();
       },
     );
     return controller.foreign;
-  }
-
-  List<String> _responseMessages(String? body) {
-    if (body == null || body.trim().isEmpty) return const [];
-    final trimmed = body.trimLeft();
-    if (!trimmed.startsWith('event:') && !trimmed.startsWith('data:')) {
-      return [body];
-    }
-
-    final messages = <String>[];
-    final dataLines = <String>[];
-    for (final line in const LineSplitter().convert(body)) {
-      if (line.isEmpty) {
-        _flushSseData(dataLines, messages);
-        continue;
-      }
-      if (line.startsWith('data:')) {
-        dataLines.add(line.substring(5).trimLeft());
-      }
-    }
-    _flushSseData(dataLines, messages);
-    return messages;
-  }
-
-  void _flushSseData(List<String> dataLines, List<String> messages) {
-    if (dataLines.isEmpty) return;
-    final data = dataLines.join('\n').trim();
-    dataLines.clear();
-    if (data.isEmpty || data == '[DONE]') return;
-    messages.add(data);
   }
 
   Map<String, dynamic> _toolToJson(mcp.Tool tool) {
@@ -286,6 +339,8 @@ class DartMcpToolClient {
       if (tool.title != null) 'title': tool.title,
       if (tool.description != null) 'description': tool.description,
       'inputSchema': _mapFrom(tool.inputSchema),
+      if (tool.toolAnnotations != null)
+        'annotations': _mapFrom(tool.toolAnnotations!),
       if (tool.outputSchema != null)
         'outputSchema': _mapFrom(tool.outputSchema!),
     };
@@ -324,7 +379,10 @@ class DartMcpHttpException implements Exception {
   String toString() => message;
 }
 
-DartMcpHttpException _httpExceptionFrom(DioException error) {
+DartMcpHttpException _httpExceptionFrom(
+  DioException error, {
+  String? bodyDetail,
+}) {
   final response = error.response;
   if (response == null) {
     return DartMcpHttpException(
@@ -349,7 +407,7 @@ DartMcpHttpException _httpExceptionFrom(DioException error) {
     buffer.write(' WWW-Authenticate: ${_truncateHttpDetail(challenge)}');
   }
 
-  final body = response.data?.toString().trim();
+  final body = bodyDetail?.trim() ?? response.data?.toString().trim();
   if (body != null && body.isNotEmpty) {
     buffer.write(' Response: ${_truncateHttpDetail(body)}');
   }

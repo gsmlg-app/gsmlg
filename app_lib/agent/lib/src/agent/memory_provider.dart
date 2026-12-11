@@ -436,6 +436,18 @@ typedef MemoryIndexProgress = ({
   int failed,
 });
 
+/// Scope *kinds* are user settings. Actual ids are always derived from the
+/// host-bound agent, conversation and workspace.
+class MemoryScopeAccess {
+  const MemoryScopeAccess({
+    this.read = kinds,
+    this.write = const {'conversation', 'agent', 'workspace'},
+  });
+  static const kinds = {'conversation', 'agent', 'workspace', 'global'};
+  final Set<String> read;
+  final Set<String> write;
+}
+
 /// Provider for scoped, provenance-tracked memory retrieval and updates.
 class ScopedMemoryProvider implements AgentMemoryGateway {
   ScopedMemoryProvider({
@@ -637,20 +649,102 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     }
   }
 
+  final _ephemeralAccess = <String, MemoryScopeAccess>{};
+  Future<MemoryScopeAccess> scopeAccess(String agentId) async {
+    final store = _store;
+    if (store is! DriftMemoryStore)
+      return _ephemeralAccess[agentId] ?? const MemoryScopeAccess();
+    final db = store._db;
+    final row =
+        await (db.select(db.agentKnowledgeTable)..where(
+              (r) => r.agentId.equals(agentId) & r.id.equals('memory-scopes'),
+            ))
+            .getSingleOrNull();
+    if (row == null) return const MemoryScopeAccess();
+    final value = jsonDecode(row.payloadJson) as Map;
+    if (value['schemaVersion'] != 1)
+      throw const FormatException('Unknown memory policy version');
+    return MemoryScopeAccess(
+      read: (value['read'] as List).cast<String>().toSet(),
+      write: (value['write'] as List).cast<String>().toSet(),
+    );
+  }
+
+  Future<void> setScopeAccess(
+    String agentId, {
+    required String kind,
+    required bool write,
+    required bool allow,
+  }) async {
+    if (!MemoryScopeAccess.kinds.contains(kind) || agentId.isEmpty)
+      throw ArgumentError('Invalid memory policy');
+    await _store.transaction(() async {
+      final previous = await scopeAccess(agentId);
+      final read = previous.read.toSet(), writes = previous.write.toSet();
+      final changed = write ? writes : read;
+      if (allow) {
+        changed.add(kind);
+      } else {
+        changed.remove(kind);
+      }
+      final store = _store;
+      if (store is DriftMemoryStore) {
+        final db = store._db;
+        final old =
+            await (db.select(db.agentKnowledgeTable)..where(
+                  (r) =>
+                      r.agentId.equals(agentId) & r.id.equals('memory-scopes'),
+                ))
+                .getSingleOrNull();
+        await db
+            .into(db.agentKnowledgeTable)
+            .insertOnConflictUpdate(
+              AgentKnowledgeTableCompanion.insert(
+                agentId: agentId,
+                id: 'memory-scopes',
+                kind: 'policy',
+                scope: 'agent:$agentId',
+                revision: (old?.revision ?? 0) + 1,
+                payloadJson: jsonEncode({
+                  'schemaVersion': 1,
+                  'read': read.toList(),
+                  'write': writes.toList(),
+                }),
+                updatedAt: Value(DateTime.now()),
+              ),
+            );
+      } else {
+        _ephemeralAccess[agentId] = MemoryScopeAccess(
+          read: read,
+          write: writes,
+        );
+      }
+    });
+  }
+
   Future<Set<String>> _scopes(
     String? agentId,
-    Iterable<String> sessionIds,
-  ) async {
+    Iterable<String> sessionIds, {
+    bool write = false,
+    bool human = false,
+  }) async {
     final ids = sessionIds.where((id) => id.isNotEmpty).toSet();
     final store = _store;
-    return {
+    final scopes = {
       'global',
       for (final id in ids) 'conversation:$id',
       if (agentId != null && agentId.isNotEmpty) 'agent:$agentId',
       if (agentId != null && store is DriftMemoryStore)
         ...await store.workspaceScopes(agentId, ids),
     };
+    if (human || agentId == null) return scopes;
+    final permission = await scopeAccess(agentId);
+    final kinds = write ? permission.write : permission.read;
+    return scopes.where((s) => kinds.contains(s.split(':').first)).toSet();
   }
+
+  Future<bool> canLearn(String agent, String session, String scope) async =>
+      (await _scopes(agent, [session], write: true)).contains(scope);
 
   /// Reconciles existing authorized memories when a model becomes available,
   /// including rows created before embeddings were configured. Subsequent
@@ -783,6 +877,7 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
           );
     // Read the source of truth after the asynchronous vector query. Deleted
     // rows, stale revisions, and rows outside these scopes cannot be returned.
+    targetScopes.retainAll(await _scopes(agentId, [sessionId]));
     final candidates = (await _store.listByScopes(
       targetScopes,
     )).where((row) => row.isActive).toList();
@@ -887,7 +982,7 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     final scope = (requestedScope != null && requestedScope.isNotEmpty)
         ? requestedScope
         : (sessionId.isNotEmpty ? 'conversation:$sessionId' : 'global');
-    if (!(await _scopes(agentId, [sessionId])).contains(scope)) {
+    if (!(await _scopes(agentId, [sessionId], write: true)).contains(scope)) {
       return {
         'status': 'scope_denied',
         'error': 'Memory entry is outside allowed scopes',
@@ -901,11 +996,18 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
       scope: scope,
       content: content,
       provenance: 'agent_inference',
-      metadata: {if (reported != null) 'reportedProvenance': reported},
+      metadata: {
+        if (reported != null) 'reportedProvenance': reported,
+        if (args['_sourceInvocation'] != null)
+          'sourceInvocationId': args['_sourceInvocation'],
+      },
       sourceId: sessionId.isNotEmpty ? sessionId : agentId,
     );
 
     final stored = await _store.transaction(() async {
+      if (!(await _scopes(agentId, [sessionId], write: true)).contains(scope)) {
+        throw StateError('Memory write permission changed');
+      }
       final hash = MemoryEntry.normalizedHash(content);
       if ((await _store.listByScopes({
         scope,
@@ -941,7 +1043,7 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     final content = (args['content'] as String).trim();
     final result = await _reviseEntry(
       id: id,
-      scopes: await _scopes(agentId, [sessionId]),
+      scopes: () => _scopes(agentId, [sessionId], write: true),
       actor: 'agent',
       text: content,
       provenance: 'agent_inference',
@@ -958,7 +1060,7 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
   ) async {
     final result = await _reviseEntry(
       id: args['id'] as String,
-      scopes: await _scopes(agentId, [sessionId]),
+      scopes: () => _scopes(agentId, [sessionId], write: true),
       actor: 'agent',
       state: MemoryEntryState.deleted,
       expectedRevision: args['revision'] as int?,
@@ -970,7 +1072,8 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
   Future<List<MemoryEntry>> inspect({
     required String agentId,
     required Iterable<String> sessionIds,
-  }) async => _store.listByScopes(await _scopes(agentId, sessionIds));
+  }) async =>
+      _store.listByScopes(await _scopes(agentId, sessionIds, human: true));
 
   Future<MemoryIndexProgress> backfillAgentIndex({
     required String agentId,
@@ -993,7 +1096,7 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     String? content,
   }) async => _reviseEntry(
     id: id,
-    scopes: await _scopes(agentId, sessionIds),
+    scopes: () => _scopes(agentId, sessionIds, human: true),
     actor: 'user',
     expectedRevision: expectedRevision,
     state: state,
@@ -1002,7 +1105,7 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
 
   Future<Map<String, dynamic>> _reviseEntry({
     required String id,
-    required Set<String> scopes,
+    required Future<Set<String>> Function() scopes,
     required String actor,
     required MemoryEntryState state,
     int? expectedRevision,
@@ -1014,7 +1117,8 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
       if (old == null || old.state == MemoryEntryState.deleted) {
         return {'id': id, 'error': 'Memory entry not found'};
       }
-      if (!scopes.contains(old.scope) || (actor != 'user' && !old.isActive)) {
+      if (!(await scopes()).contains(old.scope) ||
+          (actor != 'user' && !old.isActive)) {
         return {'id': id, 'error': 'Memory entry is outside allowed scopes'};
       }
       if (expectedRevision != null && old.revision != expectedRevision) {

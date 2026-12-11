@@ -14,6 +14,7 @@ class SkillEntry {
     required this.pathToSkillMd,
     this.source = 'directory',
     this.version = '1.0.0',
+    this.resources = const [],
     this.allowedTools,
     this.requiredPlatform,
   });
@@ -21,8 +22,10 @@ class SkillEntry {
   final String name;
   final String description;
   final String pathToSkillMd;
+  String get id => '$source::$name';
   final String source;
   final String version;
+  final List<String> resources;
   final Set<String>? allowedTools;
   final String? requiredPlatform;
 
@@ -35,7 +38,38 @@ class SkillEntry {
 
 /// Registry that discovers, indexes, and loads skills on demand.
 class SkillRegistry {
-  SkillRegistry({List<String>? rootPaths}) : _rootPaths = rootPaths ?? [];
+  SkillRegistry({
+    List<String>? rootPaths,
+    Future<String> Function(String, String)? readPinned,
+    this.readReference,
+  }) : _rootPaths = rootPaths ?? [],
+       _readPinned = readPinned;
+
+  factory SkillRegistry.fromSnapshot(
+    List<dynamic> rows,
+    Future<String> Function(String, String) read, {
+    Future<String> Function(String, String, String)? readReference,
+  }) {
+    final registry = SkillRegistry(
+      readPinned: read,
+      readReference: readReference,
+    );
+    for (final raw in rows.cast<Map>().reversed) {
+      registry.registerSkill(
+        SkillEntry(
+          name: raw['name'] as String,
+          description: raw['description'] as String,
+          pathToSkillMd: '',
+          source: raw['source'] as String,
+          version: raw['version'] as String,
+          resources: (raw['resourceNames'] as List? ?? []).cast<String>(),
+        ),
+      );
+    }
+    return registry;
+  }
+  final Future<String> Function(String, String)? _readPinned;
+  final Future<String> Function(String, String, String)? readReference;
 
   final List<String> _rootPaths;
   final Map<String, SkillEntry> _skills = {};
@@ -58,7 +92,11 @@ class SkillRegistry {
         'properties': {
           'name': {
             'type': 'string',
-            'description': 'The name of the skill to read.',
+            'description': 'Skill id or visible alias.',
+          },
+          'resource': {
+            'type': 'string',
+            'description': 'A reference path listed when reading this skill.',
           },
         },
         'required': ['name'],
@@ -103,7 +141,7 @@ class SkillRegistry {
           final content = await entity.readAsString();
           final entry = _parseSkillFile(canonicalPath, content, source: source);
           if (entry != null) {
-            _skills[entry.name] = entry;
+            _skills[entry.id] = entry;
           }
         } catch (_) {}
       }
@@ -112,7 +150,7 @@ class SkillRegistry {
 
   /// Registers an explicit skill entry (e.g. from an installed plugin).
   void registerSkill(SkillEntry entry) {
-    _skills[entry.name] = entry;
+    _skills[entry.id] = entry;
   }
 
   /// Unregisters skills with the specified source (e.g. uninstalled plugin).
@@ -121,11 +159,29 @@ class SkillRegistry {
   }
 
   /// Reads the on-demand content of a skill markdown.
-  Future<String> readSkillContent(String name) async {
-    final skill = _skills[name];
+  SkillEntry _entry(String name) {
+    final skill =
+        _skills[name] ??
+        _skills.values
+            .toList()
+            .reversed
+            .where((s) => s.name == name)
+            .firstOrNull;
     if (skill == null) {
       throw ArgumentError('Skill "$name" not found in registry');
     }
+    return skill;
+  }
+
+  Future<String> readSkillContent(String name, {String? resource}) async {
+    final skill = _entry(name);
+    if (resource != null) {
+      if (!skill.resources.contains(resource) || readReference == null)
+        throw StateError('Unknown skill reference');
+      return readReference!(skill.id, skill.version, resource);
+    }
+    final read = _readPinned;
+    if (read != null) return read(skill.id, skill.version);
     final file = File(skill.pathToSkillMd);
     if (!file.existsSync()) {
       throw StateError('Skill file "${skill.pathToSkillMd}" not found');
@@ -141,8 +197,14 @@ class SkillRegistry {
       case _readSkillTool:
         final name = arguments['name'] as String;
         try {
-          final content = await readSkillContent(name);
-          return {'name': name, 'content': content};
+          final resource = arguments['resource'] as String?;
+          final content = await readSkillContent(name, resource: resource);
+          return {
+            'name': name,
+            'content': content,
+            if (resource == null && _entry(name).resources.isNotEmpty)
+              'resources': _entry(name).resources,
+          };
         } catch (e) {
           return {'error': e.toString()};
         }
@@ -151,6 +213,7 @@ class SkillRegistry {
           'skills': _skills.values
               .map(
                 (s) => {
+                  'id': s.id,
                   'name': s.name,
                   'description': s.description,
                   'source': s.source,

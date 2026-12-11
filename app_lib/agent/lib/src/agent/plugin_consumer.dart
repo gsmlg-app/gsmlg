@@ -45,6 +45,11 @@ class PluginMcpServerConfig {
     required this.command,
     required this.args,
     required this.env,
+    this.cwd,
+    this.url,
+    this.headerRefs = const {},
+    this.envRefs = const {},
+    this.unsupportedReason,
   });
 
   final String serverName;
@@ -52,12 +57,23 @@ class PluginMcpServerConfig {
   final String command;
   final List<String> args;
   final Map<String, String> env;
+  final String? cwd;
+  final String? url;
+  final Map<String, String> headerRefs;
+  final Map<String, String> envRefs;
+  final String? unsupportedReason;
 
   Map<String, dynamic> toJson() => {
     'type': type,
-    'command': command,
-    'args': args,
-    'env': env,
+    if (type == 'stdio') ...{
+      'command': command,
+      'args': args,
+      'env': env,
+      'cwd': cwd,
+      'envRefs': envRefs,
+    },
+    if (type == 'http') ...{'url': url, 'headerRefs': headerRefs},
+    if (unsupportedReason != null) 'unsupportedReason': unsupportedReason,
   };
 }
 
@@ -142,7 +158,23 @@ class PluginConsumer {
       throw ArgumentError('Plugin directory "$pluginDirectory" does not exist');
     }
 
-    final canonicalRoot = p.canonicalize(pluginDirectory);
+    final canonicalRoot = await rootDir.resolveSymbolicLinks();
+    Future<Map<String, dynamic>> readConfig(File file) async {
+      if (await FileSystemEntity.type(file.path, followLinks: false) !=
+              FileSystemEntityType.file ||
+          !p.isWithin(canonicalRoot, await file.resolveSymbolicLinks())) {
+        throw FormatException('Invalid plugin configuration file');
+      }
+      final handle = await file.open();
+      try {
+        final bytes = await handle.read(65537);
+        if (bytes.length > 65536)
+          throw FormatException('Plugin configuration exceeds 64 KiB');
+        return jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+      } finally {
+        await handle.close();
+      }
+    }
 
     // 1. Parse plugin.json
     final manifestFile = File(p.join(canonicalRoot, 'plugin.json'));
@@ -150,27 +182,77 @@ class PluginConsumer {
       throw FormatException('Missing plugin.json in $canonicalRoot');
     }
 
-    final manifestJson =
-        jsonDecode(await manifestFile.readAsString()) as Map<String, dynamic>;
+    final manifestJson = await readConfig(manifestFile);
     final manifest = PluginManifest.fromJson(manifestJson);
+
+    if (!RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$').hasMatch(manifest.name) ||
+        manifest.version.trim().isEmpty ||
+        manifest.version.length > 128) {
+      throw FormatException('Invalid plugin name or version');
+    }
 
     // 2. Parse mcp.json if present with ${PLUGIN_ROOT} variable expansion
     final mcpServers = <String, PluginMcpServerConfig>{};
     final mcpFile = File(p.join(canonicalRoot, 'mcp.json'));
     if (mcpFile.existsSync()) {
-      final mcpJson =
-          jsonDecode(await mcpFile.readAsString()) as Map<String, dynamic>;
+      final mcpJson = await readConfig(mcpFile);
       final serversMap = mcpJson['mcpServers'] as Map<String, dynamic>? ?? {};
 
       for (final entry in serversMap.entries) {
         final serverName = entry.key;
         final serverData = entry.value as Map<String, dynamic>;
         final type = (serverData['type'] as String?) ?? 'stdio';
+        if (!RegExp(
+              r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$',
+            ).hasMatch(serverName) ||
+            !['stdio', 'http'].contains(type))
+          throw FormatException('Invalid MCP transport or server name');
+        final headerRefs = Map<String, String>.from(
+          serverData['headerRefs'] as Map? ?? {},
+        );
+        final envRefs = Map<String, String>.from(
+          serverData['envRefs'] as Map? ?? {},
+        );
+        if (serverData.containsKey('headers') ||
+            serverData.containsKey('token')) {
+          throw FormatException('HTTP credentials require Vault references');
+        }
+        final url = serverData['url'] as String?;
+        if (type == 'http') {
+          final uri = Uri.tryParse(url ?? '');
+          if (uri == null ||
+              !['http', 'https'].contains(uri.scheme) ||
+              uri.host.isEmpty ||
+              uri.hasQuery ||
+              uri.hasFragment ||
+              uri.userInfo.isNotEmpty) {
+            throw FormatException(
+              'Expected an HTTP URL without embedded credentials',
+            );
+          }
+        }
         final rawCommand = (serverData['command'] as String?) ?? '';
         final rawArgs = (serverData['args'] as List?)?.cast<String>() ?? [];
         final rawEnv =
             (serverData['env'] as Map?)?.cast<String, dynamic>() ?? {};
 
+        if (type == 'stdio' && rawCommand.trim().isEmpty)
+          throw FormatException('Missing stdio command');
+        if (rawEnv.keys.any(
+          (k) => RegExp(
+            r'(^|_)(KEY|TOKEN|PASSWORD|SECRET|CREDENTIALS?)($|_)',
+            caseSensitive: false,
+          ).hasMatch(k),
+        )) {
+          throw FormatException(
+            'Sensitive environment variables require envRefs',
+          );
+        }
+        if ([
+          ...headerRefs.values,
+          ...envRefs.values,
+        ].any((v) => v.trim().isEmpty))
+          throw FormatException('Empty credential reference');
         final expandedCommand = _expandPluginRoot(rawCommand, canonicalRoot);
         final expandedArgs = rawArgs
             .map((a) => _expandPluginRoot(a, canonicalRoot))
@@ -185,6 +267,18 @@ class PluginConsumer {
           command: expandedCommand,
           args: expandedArgs,
           env: expandedEnv,
+          cwd: type == 'stdio'
+              ? _expandPluginRoot(
+                  serverData['cwd'] as String? ?? canonicalRoot,
+                  canonicalRoot,
+                )
+              : null,
+          url: url,
+          headerRefs: headerRefs,
+          envRefs: envRefs,
+          unsupportedReason: type == 'stdio' && _isMobile
+              ? 'Stdio requires a desktop host'
+              : null,
         );
       }
     }
@@ -216,15 +310,13 @@ class PluginConsumer {
       }
     }
 
-    // 4. Platform compatibility check
-    String? unsupportedReason;
-    if (_isMobile && mcpServers.isNotEmpty) {
-      final hasStdio = mcpServers.values.any((s) => s.type == 'stdio');
-      if (hasStdio) {
-        unsupportedReason =
-            'Stdio MCP servers are not supported on mobile platforms';
-      }
-    }
+    final noSupportedComponents =
+        skills.isEmpty &&
+        mcpServers.isNotEmpty &&
+        mcpServers.values.every((s) => s.unsupportedReason != null);
+    final unsupportedReason = noSupportedComponents
+        ? 'No supported plugin components on this platform'
+        : null;
 
     final package = PluginPackage(
       manifest: manifest,
