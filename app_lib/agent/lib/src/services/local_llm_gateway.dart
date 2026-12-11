@@ -21,16 +21,14 @@ abstract interface class LocalLlmGateway {
   Future<void> stop();
 }
 
-/// Main-isolate [LocalLlmGateway] backed by [GemmaRepository].
-///
-/// When [access] is given, each generation holds a FIFO local-model lease
-/// from listen until the stream ends or is cancelled.
+/// Prepares the selected model under the same FIFO lease as one generation.
 class GemmaLocalLlmGateway implements LocalLlmGateway {
   GemmaLocalLlmGateway(this._gemma, {LocalModelAccess? access})
-    : _access = access;
+    : _access = access ?? LocalModelAccess.forResource(_gemma);
 
   final GemmaRepository _gemma;
-  final LocalModelAccess? _access;
+  final LocalModelAccess _access;
+  final _active = <Future<void> Function()>{};
 
   @override
   Stream<ChatGenerationChunk> generate(
@@ -39,54 +37,113 @@ class GemmaLocalLlmGateway implements LocalLlmGateway {
     List<Map<String, dynamic>> tools = const [],
     String? runId,
   }) {
-    final access = _access;
-    if (access == null) {
-      return _gemma.generateResponse(messages, config: config, tools: tools);
-    }
+    LocalModelRequest? request;
     LocalModelLease? lease;
-    StreamSubscription<ChatGenerationChunk>? sub;
+    StreamSubscription<ChatGenerationChunk>? native;
     var cancelled = false;
+    final prepared = Completer<void>();
     late final StreamController<ChatGenerationChunk> controller;
 
-    void release() {
-      lease?.release();
-      lease = null;
+    Future<void> cancelGeneration() async {
+      cancelled = true;
+      request?.cancelWaiting();
+      await prepared.future;
+      final subscription = native;
+      try {
+        if (subscription != null) {
+          // The native server must acknowledge shutdown before the next
+          // owner can use it. A Dart stream unsubscribe alone cannot do so.
+          await Future.wait([subscription.cancel(), _gemma.stopGeneration()]);
+        }
+      } catch (_) {
+        lease?.requireRecovery(_gemma.stopGeneration);
+        rethrow;
+      } finally {
+        lease?.release();
+      }
+    }
+
+    Future<void>? cancellation;
+    Future<void> cancel() => cancellation ??= cancelGeneration();
+    Future<void> stopAndClose() async {
+      await cancel();
+      if (!controller.isClosed) await controller.close();
     }
 
     controller = StreamController<ChatGenerationChunk>(
+      sync: true,
       onListen: () async {
-        final acquired = await access.acquire();
-        if (cancelled) return acquired.release();
-        lease = acquired;
+        _active.add(stopAndClose);
         try {
-          sub = _gemma
-              .generateResponse(messages, config: config, tools: tools)
+          request = _access.request(runId: runId);
+          lease = await request!.lease;
+          if (cancelled) return;
+          final effective = await _prepare(config);
+          if (cancelled) return;
+          native = _gemma
+              .generateResponse(messages, config: effective, tools: tools)
               .listen(
                 controller.add,
                 onError: controller.addError,
                 onDone: () {
-                  release();
+                  if (cancelled) return;
+                  native = null;
+                  lease?.release();
                   controller.close();
                 },
               );
-        } catch (e, st) {
-          release();
-          controller.addError(e, st);
-          await controller.close();
+          lease!.generationStarted();
+        } catch (error, stack) {
+          if (!cancelled) {
+            controller.addError(error, stack);
+            controller.close();
+            lease?.release();
+          }
+        } finally {
+          prepared.complete();
         }
       },
-      // Release immediately: a generator blocked between yields would
-      // otherwise hold the lease until its next token.
       onCancel: () {
-        cancelled = true;
-        release();
-        unawaited(sub?.cancel());
-        sub = null;
+        _active.remove(stopAndClose);
+        return cancel();
       },
     );
     return controller.stream;
   }
 
+  Future<ModelConfig> _prepare(ModelConfig requested) async {
+    var config = requested.withSupportedBackendForCurrentPlatform();
+    final id = config.localModelId;
+    if (id != null) {
+      final info = GemmaModelInfo.findById(id);
+      if (info == null) throw StateError('Unknown local model: $id');
+      final reason = info.localInferenceBlockReason;
+      if (reason != null) throw StateError(reason);
+      final limit = info.maxKvCacheSize;
+      if (limit != null && config.maxTokens > limit) {
+        config = config.copyWith(maxTokens: limit);
+      }
+      if (info.requiresCpuBackendOnDesktop) {
+        config = config.copyWith(backend: GemmaBackend.cpu);
+      }
+      if (!_gemma.isLoadedFor(config)) {
+        await _gemma.activateModel(info);
+        await _gemma.loadModel(
+          config,
+          supportImage: info.effectiveSupportsMultimodal,
+          supportAudio: info.effectiveSupportsAudio,
+          isThinking:
+              config.localThinkingEnabled && info.effectiveSupportsThinking,
+          supportsFunctionCalls: info.effectiveSupportsFunctionCalls,
+        );
+      }
+    }
+    if (!_gemma.isReady) throw StateError('Model is not loaded');
+    return config;
+  }
+
   @override
-  Future<void> stop() => _gemma.stopGeneration();
+  Future<void> stop() async {
+    await Future.wait([for (final cancel in _active.toList()) cancel()]);
+  }
 }

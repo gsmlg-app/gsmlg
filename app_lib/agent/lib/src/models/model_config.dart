@@ -615,6 +615,15 @@ class ModelConfig extends Equatable {
     this.modelType = GemmaModelType.gemma2bIt,
     this.customModelPath,
     this.localModelId,
+    this.localThinkingEnabled = false,
+    this.contextWindowTokens,
+    this.fallbackTargets = const [],
+    this.allowFallbackToCloud = false,
+    this.allowFallbackToLocal = false,
+    this.acceptsTools = true,
+    this.acceptsImages = true,
+    this.acceptsJson = true,
+    this.retainProviderResponse = false,
     this.maxTokens = 2048,
     this.temperature = 0.8,
     this.topK = 40,
@@ -662,6 +671,50 @@ class ModelConfig extends Equatable {
 
   /// The local model ID.
   final String? localModelId;
+  final bool localThinkingEnabled;
+
+  /// User or provider supplied context limit. Unknown remote models use a
+  /// conservative default; native backends also enforce their configured size.
+  final int? contextWindowTokens;
+
+  /// Ordered, explicit inference targets. Nested fallbacks are not followed.
+  final List<ModelConfig> fallbackTargets;
+  final bool allowFallbackToCloud;
+  final bool allowFallbackToLocal;
+  final bool acceptsTools;
+  final bool acceptsImages;
+  final bool acceptsJson;
+  final bool retainProviderResponse;
+
+  String get routeModel => inferenceMode == ChatInferenceMode.remote
+      ? remoteModel
+      : localModelId ?? modelType.name;
+  String get routeIdentity => [
+    inferenceMode.name,
+    routeModel,
+    remoteApiType.name,
+    remoteProvider.name,
+    remoteAccountId,
+    remoteBaseUrl,
+    backend.name,
+  ].join('|');
+
+  int get effectiveContextWindow {
+    if (inferenceMode == ChatInferenceMode.remote) {
+      return (contextWindowTokens ?? 32768).clamp(512, 2097152);
+    }
+    if (Platform.isAndroid || Platform.isIOS) {
+      final info = localModelId == null
+          ? null
+          : GemmaModelInfo.findById(localModelId!);
+      final limit = (info?.maxKvCacheSize ?? 2048).clamp(512, 2048);
+      return (contextWindowTokens ?? limit).clamp(512, limit);
+    }
+    // Match the native desktop allocation when an older configuration has
+    // only an output limit. An explicit context size applies independently.
+    final legacy = (maxTokens + 1024).clamp(4096, 2097152);
+    return (contextWindowTokens ?? legacy).clamp(512, 2097152);
+  }
 
   /// Maximum number of tokens to generate.
   final int maxTokens;
@@ -711,6 +764,15 @@ class ModelConfig extends Equatable {
     modelType,
     customModelPath,
     localModelId,
+    localThinkingEnabled,
+    contextWindowTokens,
+    fallbackTargets,
+    allowFallbackToCloud,
+    allowFallbackToLocal,
+    acceptsTools,
+    acceptsImages,
+    acceptsJson,
+    retainProviderResponse,
     maxTokens,
     temperature,
     topK,
@@ -790,6 +852,15 @@ class ModelConfig extends Equatable {
     String? customModelPath,
     String? localModelId,
     bool clearLocalModel = false,
+    bool? localThinkingEnabled,
+    int? contextWindowTokens,
+    List<ModelConfig>? fallbackTargets,
+    bool? allowFallbackToCloud,
+    bool? allowFallbackToLocal,
+    bool? acceptsTools,
+    bool? acceptsImages,
+    bool? acceptsJson,
+    bool? retainProviderResponse,
     int? maxTokens,
     double? temperature,
     int? topK,
@@ -812,6 +883,16 @@ class ModelConfig extends Equatable {
       inferenceMode: inferenceMode ?? this.inferenceMode,
       modelType: modelType ?? this.modelType,
       customModelPath: customModelPath ?? this.customModelPath,
+      localThinkingEnabled: localThinkingEnabled ?? this.localThinkingEnabled,
+      contextWindowTokens: contextWindowTokens ?? this.contextWindowTokens,
+      fallbackTargets: fallbackTargets ?? this.fallbackTargets,
+      allowFallbackToCloud: allowFallbackToCloud ?? this.allowFallbackToCloud,
+      allowFallbackToLocal: allowFallbackToLocal ?? this.allowFallbackToLocal,
+      acceptsTools: acceptsTools ?? this.acceptsTools,
+      acceptsImages: acceptsImages ?? this.acceptsImages,
+      acceptsJson: acceptsJson ?? this.acceptsJson,
+      retainProviderResponse:
+          retainProviderResponse ?? this.retainProviderResponse,
       localModelId: clearLocalModel
           ? null
           : (localModelId ?? this.localModelId),

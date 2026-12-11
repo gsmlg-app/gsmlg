@@ -33,6 +33,66 @@ class AgentModelConfigTiles extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showModelPicker(context),
         ),
+        ExpansionTile(
+          leading: const Icon(Icons.alt_route),
+          title: Text(l10n.agentModelRouting),
+          children: [
+            ListTile(
+              title: Text(agentModelLabel(context, config)),
+              subtitle: Text(
+                '${l10n.agentModelContextLimit} · ${config.effectiveContextWindow}',
+              ),
+              onTap: () => _editTarget(context, config, onChanged),
+            ),
+            for (final entry in config.fallbackTargets.asMap().entries)
+              ListTile(
+                title: Text(
+                  '${entry.key + 1}. ${agentModelLabel(context, entry.value)}',
+                ),
+                subtitle: Text(
+                  '${l10n.agentModelContextLimit} · ${entry.value.effectiveContextWindow}',
+                ),
+                onTap: () => _editTarget(context, entry.value, (value) {
+                  final updated = [...config.fallbackTargets];
+                  updated[entry.key] = value;
+                  onChanged(config.copyWith(fallbackTargets: updated));
+                }),
+                trailing: IconButton(
+                  icon: const Icon(Icons.remove_circle_outline),
+                  tooltip: MaterialLocalizations.of(
+                    context,
+                  ).deleteButtonTooltip,
+                  onPressed: () {
+                    final updated = [...config.fallbackTargets]
+                      ..removeAt(entry.key);
+                    onChanged(config.copyWith(fallbackTargets: updated));
+                  },
+                ),
+              ),
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: Text(l10n.agentModelFallbackAdd),
+              onTap: () => _showModelPicker(context, fallback: true),
+            ),
+            if (config.fallbackTargets.any(
+              (m) => m.inferenceMode != config.inferenceMode,
+            ))
+              if (config.inferenceMode == ChatInferenceMode.local)
+                SwitchListTile(
+                  title: Text(l10n.agentModelFallbackToCloud),
+                  value: config.allowFallbackToCloud,
+                  onChanged: (v) =>
+                      onChanged(config.copyWith(allowFallbackToCloud: v)),
+                )
+              else
+                SwitchListTile(
+                  title: Text(l10n.agentModelFallbackToLocal),
+                  value: config.allowFallbackToLocal,
+                  onChanged: (v) =>
+                      onChanged(config.copyWith(allowFallbackToLocal: v)),
+                ),
+          ],
+        ),
         if (_supportsSamplingControls(config)) ...[
           ListTile(
             leading: const Icon(Icons.thermostat),
@@ -58,8 +118,20 @@ class AgentModelConfigTiles extends StatelessWidget {
         config.remoteProvider == RemoteLlmProvider.openAiCompatible;
   }
 
-  void _showModelPicker(BuildContext context) {
-    final choices = configuredAgentModels(context);
+  void _showModelPicker(BuildContext context, {bool fallback = false}) {
+    final used = {
+      config.routeIdentity,
+      for (final target in config.fallbackTargets) target.routeIdentity,
+    };
+    final choices = configuredAgentModels(context)
+        .where(
+          (choice) =>
+              !fallback ||
+              !used.contains(
+                applyModelChoice(choice.config, choice).routeIdentity,
+              ),
+        )
+        .toList();
     final l10n = context.l10n;
     showModalBottomSheet<void>(
       context: context,
@@ -82,7 +154,19 @@ class AgentModelConfigTiles extends StatelessWidget {
                             ? null
                             : Text(choice.subtitle!),
                         onTap: () {
-                          onChanged(applyModelChoice(config, choice));
+                          onChanged(
+                            fallback
+                                ? config.copyWith(
+                                    fallbackTargets: [
+                                      ...config.fallbackTargets,
+                                      applyModelChoice(
+                                        choice.config,
+                                        choice,
+                                      ).copyWith(fallbackTargets: const []),
+                                    ],
+                                  )
+                                : applyModelChoice(config, choice),
+                          );
                           Navigator.pop(sheetContext);
                         },
                       ),
@@ -92,6 +176,83 @@ class AgentModelConfigTiles extends StatelessWidget {
               ),
       ),
     );
+  }
+
+  Future<void> _editTarget(
+    BuildContext context,
+    ModelConfig initial,
+    ValueChanged<ModelConfig> save,
+  ) async {
+    final l10n = context.l10n;
+    var draft = initial;
+    var limit = initial.contextWindowTokens ?? initial.effectiveContextWindow;
+    final result = await showDialog<ModelConfig>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, set) => AlertDialog(
+          title: Text(agentModelLabel(context, initial)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  initialValue: '$limit',
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: l10n.agentModelContextLimit,
+                  ),
+                  onChanged: (value) =>
+                      set(() => limit = int.tryParse(value) ?? 0),
+                ),
+                SwitchListTile(
+                  title: Text(l10n.agentModelTools),
+                  value: draft.acceptsTools,
+                  onChanged: (v) =>
+                      set(() => draft = draft.copyWith(acceptsTools: v)),
+                ),
+                SwitchListTile(
+                  title: Text(l10n.agentModelImages),
+                  value: draft.acceptsImages,
+                  onChanged: (v) =>
+                      set(() => draft = draft.copyWith(acceptsImages: v)),
+                ),
+                if (draft.inferenceMode == ChatInferenceMode.remote &&
+                    draft.remoteApiType == RemoteLlmApiType.openAiResponses)
+                  SwitchListTile(
+                    title: Text(l10n.agentModelRetainResponse),
+                    value: draft.retainProviderResponse,
+                    onChanged: (v) => set(
+                      () => draft = draft.copyWith(retainProviderResponse: v),
+                    ),
+                  ),
+                SwitchListTile(
+                  title: Text(l10n.agentModelJson),
+                  value: draft.acceptsJson,
+                  onChanged: (v) =>
+                      set(() => draft = draft.copyWith(acceptsJson: v)),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: limit < 512 || limit > 2097152
+                  ? null
+                  : () => Navigator.pop(
+                      dialog,
+                      draft.copyWith(contextWindowTokens: limit),
+                    ),
+              child: Text(l10n.save),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result != null) save(result);
   }
 
   void _showTemperatureDialog(BuildContext context) {

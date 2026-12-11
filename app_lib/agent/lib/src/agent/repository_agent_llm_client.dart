@@ -19,8 +19,7 @@ import '../services/local_llm_gateway.dart';
 ///
 /// Local generation goes through [localLlm]; [gemmaRepository] is a
 /// main-isolate convenience wrapped in [GemmaLocalLlmGateway]. The
-/// [localModelAccess] lease is taken here, so a gateway that leases itself
-/// (an agent isolate's bridged gateway) must be paired with no access.
+/// native gateway owns model access for exactly one generation.
 class RepositoryAgentLlmClient implements LLMClient {
   RepositoryAgentLlmClient({
     required this.config,
@@ -32,6 +31,9 @@ class RepositoryAgentLlmClient implements LLMClient {
     this.runId,
     this.generationId,
     this.onFirstToken,
+    this.beforeGeneration,
+    this.onProviderResponseId,
+    this.retrieveResponseId,
     List<app_msg.Message>? initialMessages,
     List<Map<String, dynamic>> initialTools = const [],
   }) {
@@ -41,6 +43,7 @@ class RepositoryAgentLlmClient implements LLMClient {
   }
 
   final app_cfg.ModelConfig config;
+  final Future<void> Function(int tokens)? beforeGeneration;
   final RemoteLlmRepository? remoteRepository;
   final GemmaRepository? gemmaRepository;
   final LocalLlmGateway? localLlm;
@@ -49,16 +52,19 @@ class RepositoryAgentLlmClient implements LLMClient {
   late final LocalLlmGateway? _local =
       localLlm ??
       switch (gemmaRepository) {
-        final gemma? => GemmaLocalLlmGateway(gemma),
+        final gemma? => GemmaLocalLlmGateway(gemma, access: localModelAccess),
         null => null,
       };
   final String? conversationId;
   final String? runId;
   final String? generationId;
   final void Function()? onFirstToken;
+  final Future<void> Function(String)? onProviderResponseId;
+  final String? retrieveResponseId;
 
   StreamController<ChatGenerationChunk>? _primedBuffer;
   StreamSubscription<ChatGenerationChunk>? _primedSub;
+  String? _primedRemoteGeneration;
   var _firstTokenReceived = false;
 
   /// Number of model calls issued so far; the current call's 1-based turn.
@@ -87,7 +93,8 @@ class RepositoryAgentLlmClient implements LLMClient {
         tools: tools,
         runId: runId,
       );
-    } else if (remoteRepository != null) {
+    } else if (!_isLocal && remoteRepository != null) {
+      _primedRemoteGeneration = effectiveGenId;
       raw = remoteRepository!.generateResponse(
         messages,
         config,
@@ -116,8 +123,6 @@ class RepositoryAgentLlmClient implements LLMClient {
       cancelOnError: true,
     );
   }
-
-  LocalModelAccess? get _localModelAccess => localModelAccess;
 
   bool get _isLocal => config.inferenceMode == ChatInferenceMode.local;
 
@@ -190,6 +195,24 @@ class RepositoryAgentLlmClient implements LLMClient {
     bool? jsonOutput,
     CancelToken? cancelToken,
   }) async {
+    if (beforeGeneration case final reserve?) {
+      final bytes = utf8
+          .encode(jsonEncode([for (final m in messages) m.toJson()]))
+          .length;
+      final schemaBytes = utf8
+          .encode(
+            jsonEncode([for (final tool in tools ?? <Tool>[]) tool.parameters]),
+          )
+          .length;
+      await reserve(
+        (bytes + schemaBytes + 2) ~/ 3 +
+            (modelConfig.maxTokens ?? config.maxTokens),
+      );
+    }
+    final effectiveConfig = config.copyWith(
+      maxTokens: modelConfig.maxTokens,
+      contextWindowTokens: _isLocal ? config.effectiveContextWindow : null,
+    );
     final appMessages = _convertToAppMessages(messages);
     final openAiTools = tools != null
         ? tools
@@ -206,155 +229,174 @@ class RepositoryAgentLlmClient implements LLMClient {
               .toList(growable: false)
         : const <Map<String, dynamic>>[];
 
-    LocalModelLease? lease;
-    final access = _localModelAccess;
-    if (_isLocal && access != null) {
-      lease = await access.acquire();
-    }
-
-    try {
-      final Stream<ChatGenerationChunk> rawStream;
-      if (_primedBuffer != null) {
-        rawStream = _primedBuffer!.stream;
-        _primedBuffer = null;
-        _primedSub = null;
-      } else {
-        final effectiveGenId =
-            generationId ?? 'gen_${DateTime.now().microsecondsSinceEpoch}';
-        final logContext = _nextLogContext(effectiveGenId);
-        final local = _local;
-        if (_isLocal && local != null) {
-          rawStream = local.generate(
-            appMessages,
-            config: config,
-            tools: openAiTools,
-            runId: runId,
+    final Stream<ChatGenerationChunk> rawStream;
+    String? remoteGeneration;
+    String? providerResponseId = retrieveResponseId;
+    if (_primedBuffer != null) {
+      rawStream = _primedBuffer!.stream;
+      _primedBuffer = null;
+      remoteGeneration = _primedRemoteGeneration;
+      _primedRemoteGeneration = null;
+      // Retain the raw subscription until the buffered generation ends.
+    } else {
+      final effectiveGenId =
+          generationId ?? 'gen_${DateTime.now().microsecondsSinceEpoch}';
+      final logContext = _nextLogContext(effectiveGenId);
+      final local = _local;
+      if (_isLocal && local != null) {
+        rawStream = local.generate(
+          appMessages,
+          config: effectiveConfig,
+          tools: openAiTools,
+          runId: runId,
+        );
+      } else if (!_isLocal && remoteRepository != null) {
+        remoteGeneration = effectiveGenId;
+        final repo = remoteRepository!;
+        final observer = onProviderResponseId;
+        if (retrieveResponseId case final id?) {
+          rawStream = repo.retrieveResponse(
+            effectiveConfig,
+            id,
+            generationId: effectiveGenId,
           );
-        } else if (remoteRepository != null) {
-          rawStream = remoteRepository!.generateResponse(
+        } else if (observer != null &&
+            config.retainProviderResponse &&
+            config.remoteApiType == RemoteLlmApiType.openAiResponses) {
+          rawStream = repo.generateTrackedResponse(
             appMessages,
-            config,
+            effectiveConfig,
+            tools: openAiTools,
+            generationId: effectiveGenId,
+            logContext: logContext,
+            onResponseId: (id) async {
+              await observer(id);
+              providerResponseId = id;
+            },
+          );
+        } else {
+          rawStream = repo.generateResponse(
+            appMessages,
+            effectiveConfig,
             tools: openAiTools,
             generationId: effectiveGenId,
             logContext: logContext,
           );
-        } else {
-          throw StateError('No LLM repository available to handle request');
         }
+      } else {
+        throw StateError('No LLM repository available to handle request');
       }
+    }
 
-      StreamSubscription<ChatGenerationChunk>? rawSub;
-      late final StreamController<StreamingMessage> controller;
+    StreamSubscription<ChatGenerationChunk>? rawSub;
+    late final StreamController<StreamingMessage> controller;
 
-      Future<void> cleanup() async {
-        try {
-          rawSub?.cancel();
-        } catch (_) {}
-        try {
-          _primedSub?.cancel();
-        } catch (_) {}
-        lease?.release();
-        lease = null;
-      }
+    Future<void> cleanup() async {
+      await rawSub?.cancel();
+      await _primedSub?.cancel();
+    }
 
-      controller = StreamController<StreamingMessage>(
-        sync: true,
-        onCancel: cleanup,
-      );
+    controller = StreamController<StreamingMessage>(
+      sync: true,
+      onCancel: cleanup,
+    );
 
-      // Link cancel token
-      if (cancelToken != null) {
-        cancelToken.whenCancel.then((_) async {
-          await cleanup();
-          if (!controller.isClosed) {
-            controller.addError(
-              cancelToken.cancelError ?? Exception('Cancelled'),
-            );
-            controller.close();
-          }
-        });
-      }
+    // Link cancel token
+    if (cancelToken != null) {
+      cancelToken.whenCancel.then((_) async {
+        if (controller.isClosed) return;
+        if (remoteGeneration != null) {
+          await remoteRepository!.stopGeneration(
+            generationId: remoteGeneration,
+          );
+        }
+        await cleanup();
+        if (!controller.isClosed) {
+          controller.addError(
+            cancelToken.cancelError ?? Exception('Cancelled'),
+          );
+          controller.close();
+        }
+      });
+    }
 
-      var callIndex = 0;
-      var hasFunctionCalls = false;
+    var callIndex = 0;
+    var hasFunctionCalls = false;
 
-      rawSub = rawStream.listen(
-        (chunk) {
-          if (controller.isClosed) return;
-          _recordFirstToken(chunk);
-          switch (chunk) {
-            case ChatTextChunk(:final text):
-              controller.add(
-                StreamingMessage(
-                  modelMessage: ModelMessage(
-                    model: modelConfig.model,
-                    textOutput: text,
-                  ),
-                ),
-              );
-            case ChatThinkingChunk(:final content):
-              controller.add(
-                StreamingMessage(
-                  modelMessage: ModelMessage(
-                    model: modelConfig.model,
-                    thought: content,
-                  ),
-                ),
-              );
-            case ChatFunctionCallChunk(
-              :final name,
-              :final args,
-              :final id,
-              :final index,
-            ):
-              hasFunctionCalls = true;
-              final callId = id ?? 'call_${index ?? callIndex++}';
-              controller.add(
-                StreamingMessage(
-                  modelMessage: ModelMessage(
-                    model: modelConfig.model,
-                    functionCalls: [
-                      FunctionCall(
-                        id: callId,
-                        name: name,
-                        arguments: jsonEncode(args),
-                      ),
-                    ],
-                    stopReason: 'tool_calls',
-                  ),
-                ),
-              );
-          }
-        },
-        onError: (err, st) {
-          cleanup();
-          if (!controller.isClosed) {
-            controller.addError(err, st);
-            controller.close();
-          }
-        },
-        onDone: () {
-          if (!controller.isClosed) {
+    rawSub = rawStream.listen(
+      (chunk) {
+        if (controller.isClosed) return;
+        _recordFirstToken(chunk);
+        switch (chunk) {
+          case ChatTextChunk(:final text):
             controller.add(
               StreamingMessage(
                 modelMessage: ModelMessage(
                   model: modelConfig.model,
-                  stopReason: hasFunctionCalls ? 'tool_calls' : 'stop',
+                  textOutput: text,
                 ),
               ),
             );
-            controller.close();
-          }
-          cleanup();
-        },
-        cancelOnError: true,
-      );
+          case ChatThinkingChunk(:final content):
+            controller.add(
+              StreamingMessage(
+                modelMessage: ModelMessage(
+                  model: modelConfig.model,
+                  thought: content,
+                ),
+              ),
+            );
+          case ChatFunctionCallChunk(
+            :final name,
+            :final args,
+            :final id,
+            :final index,
+          ):
+            hasFunctionCalls = true;
+            final callId = id ?? 'call_${index ?? callIndex++}';
+            controller.add(
+              StreamingMessage(
+                modelMessage: ModelMessage(
+                  model: modelConfig.model,
+                  functionCalls: [
+                    FunctionCall(
+                      id: callId,
+                      name: name,
+                      arguments: jsonEncode(args),
+                    ),
+                  ],
+                  stopReason: 'tool_calls',
+                ),
+              ),
+            );
+        }
+      },
+      onError: (err, st) {
+        cleanup();
+        if (!controller.isClosed) {
+          controller.addError(err, st);
+          controller.close();
+        }
+      },
+      onDone: () {
+        if (!controller.isClosed) {
+          controller.add(
+            StreamingMessage(
+              modelMessage: ModelMessage(
+                model: modelConfig.model,
+                responseId: providerResponseId,
+                stopReason: hasFunctionCalls ? 'tool_calls' : 'stop',
+              ),
+            ),
+          );
+          controller.close();
+        }
+        cleanup();
+      },
+      cancelOnError: true,
+    );
 
-      return controller.stream;
-    } catch (_) {
-      lease?.release();
-      rethrow;
-    }
+    return controller.stream;
   }
 
   List<app_msg.Message> _convertToAppMessages(List<LLMMessage> messages) {

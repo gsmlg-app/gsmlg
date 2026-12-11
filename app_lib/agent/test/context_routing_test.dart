@@ -1,0 +1,525 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:agent_runtime/agent_runtime.dart' as rt;
+import 'package:app_agent/app_agent.dart';
+import 'package:app_database/app_database.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class _UnusedClient implements rt.LLMClient {
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Secrets implements SecretReader {
+  @override
+  Future<String?> read(String key) async => null;
+}
+
+class _UnusedServices implements LocalLlmGateway, ToolDataSource {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CountedTool extends ToolExecutor {
+  int calls = 0;
+  @override
+  Future<Map<String, dynamic>> execute(
+    String name,
+    Map<String, dynamic> args,
+  ) async {
+    calls++;
+    return {'value': 'observed once'};
+  }
+}
+
+class _InterruptedRepository extends RemoteLlmRepository {
+  _InterruptedRepository() : super(secrets: _Secrets());
+  final models = <String>[];
+
+  @override
+  Stream<ChatGenerationChunk> generateResponse(
+    List<Message> messages,
+    ModelConfig config, {
+    List<Map<String, dynamic>> tools = const [],
+    String? generationId,
+    LogContext? logContext,
+  }) async* {
+    models.add(config.routeModel);
+    if (models.length == 1) {
+      yield const ChatThinkingChunk('abandoned thought');
+      yield const ChatTextChunk('partial');
+      throw const SocketException('interrupted');
+    }
+    yield const ChatTextChunk('complete');
+  }
+}
+
+void main() {
+  rt.ModelCallHookContext context(
+    List<rt.LLMMessage> history, [
+    Map<String, dynamic>? saved,
+  ]) {
+    final state = saved == null
+        ? rt.AgentState(
+            sessionId: 's',
+            history: rt.AgentMessageHistory(messages: history),
+          )
+        : rt.AgentState.fromJson(saved);
+    return rt.ModelCallHookContext(
+      agent: rt.AgentRuntime(
+        name: 'fixture',
+        client: _UnusedClient(),
+        state: state,
+        modelConfig: const rt.ModelConfig(model: 'primary'),
+      ),
+      turnIndex: 0,
+      request: rt.ModelCallRequest(
+        tools: const [],
+        modelConfig: const rt.ModelConfig(model: 'primary', maxTokens: 512),
+        messages: [
+          const rt.SystemMessage('Protect this goal'),
+          ...state.history.messages,
+        ],
+      ),
+    );
+  }
+
+  List<rt.LLMMessage> batch() {
+    final calls = [
+      for (final id in ['a', 'b'])
+        rt.FunctionCall(id: id, name: 'check', arguments: '{}'),
+    ];
+    return [
+      rt.ModelMessage(
+        model: 'primary',
+        functionCalls: calls,
+        thoughtSignature: 'original signature',
+        thought: 'trace',
+      ),
+      rt.FunctionExecutionResultMessage(
+        results: [
+          for (final call in calls)
+            rt.FunctionExecutionResult(
+              id: call.id,
+              name: 'check',
+              content: [rt.TextPart('result ${call.id}')],
+            ),
+        ],
+      ),
+    ];
+  }
+
+  test(
+    'compaction preserves a complete multi-call batch and restores its original session checkpoint',
+    () async {
+      final history = [
+        rt.UserMessage.text('early ${'x' * 3500}'),
+        rt.ModelMessage(model: 'primary', textOutput: 'old reply'),
+        rt.UserMessage.text('check active goal'),
+        ...batch(),
+      ];
+      final input = context(history);
+      var summaries = 0;
+      Map<String, dynamic>? saved;
+      final engine = AgentContextEngine(
+        window: 2300,
+        modelIdentity: 'primary',
+        checkCancelled: () {},
+        summarize: (source, _) async {
+          summaries++;
+          expect(source, contains('early'));
+          return 'Old finding';
+        },
+        persist: (checkpoint) async {
+          saved = {
+            ...input.agent.state.toJson(),
+            'metadata': {'contextCheckpoint': checkpoint},
+          };
+        },
+      );
+      final projected = (await engine.beforeModelCall(input)).request!.messages;
+      expect(
+        projected.whereType<rt.ModelMessage>().last.functionCalls.map(
+          (c) => c.id,
+        ),
+        ['a', 'b'],
+      );
+      expect(
+        projected
+            .whereType<rt.FunctionExecutionResultMessage>()
+            .last
+            .results
+            .map((r) => r.id),
+        ['a', 'b'],
+      );
+      expect(
+        projected.whereType<rt.ModelMessage>().last.thoughtSignature,
+        'original signature',
+      );
+      expect(input.agent.state.history.messages, history);
+      expect(
+        (await engine.beforeModelCall(context([], saved))).request!.messages,
+        projected,
+      );
+      expect(summaries, 1);
+    },
+  );
+
+  test(
+    'failed summary or cancellation keeps existing checkpoint intact',
+    () async {
+      for (final cancel in [false, true]) {
+        final input = context([
+          rt.UserMessage.text('x' * 3000),
+          rt.ModelMessage(model: 'p', textOutput: 'old'),
+          rt.UserMessage.text('continue'),
+        ]);
+        input.agent.state.metadata['contextCheckpoint'] = {
+          'schemaVersion': 0,
+          'old': true,
+        };
+        var cancelled = false, calls = 0, writes = 0;
+        final engine = AgentContextEngine(
+          window: 1536,
+          modelIdentity: 'p',
+          checkCancelled: () {
+            if (cancelled) throw StateError('cancelled');
+          },
+          summarize: (_, _) async {
+            calls++;
+            if (!cancel) throw StateError('summary failed');
+            cancelled = true;
+            return 'summary';
+          },
+          persist: (_) async {
+            writes++;
+          },
+        );
+        await expectLater(
+          Future.sync(() => engine.beforeModelCall(input)),
+          throwsStateError,
+        );
+        expect(calls, 1);
+        expect(writes, 0);
+        expect(input.agent.state.metadata['contextCheckpoint']['old'], true);
+      }
+    },
+  );
+
+  test(
+    'large tool output and media retain original bytes as scoped readable artifacts',
+    () async {
+      final temp = await Directory.systemTemp.createTemp('context-archive');
+      addTearDown(() => temp.delete(recursive: true));
+      final db = AppDatabase.forTesting();
+      addTearDown(db.close);
+      final repo = AgentWorkspaceRepository(
+        db,
+        applicationSupport: () async => temp,
+      );
+      final blobs = List<int>.generate(12000, (i) => i % 256);
+      final result = rt.TextPart('y' * 10000);
+      final input = context([
+        rt.UserMessage([
+          rt.TextPart('Inspect'),
+          rt.ImagePart(base64Encode(blobs), 'image/png'),
+        ]),
+        rt.ModelMessage(
+          model: 'p',
+          functionCalls: [
+            rt.FunctionCall(id: 'c', name: 'read', arguments: '{}'),
+          ],
+        ),
+        rt.FunctionExecutionResultMessage(
+          results: [
+            rt.FunctionExecutionResult(
+              id: 'c',
+              name: 'read',
+              content: [result],
+            ),
+          ],
+        ),
+      ]);
+      final engine = AgentContextEngine(
+        window: 8192,
+        modelIdentity: 'primary',
+        checkCancelled: () {},
+        summarize: (_, _) => throw StateError('Unexpected summary'),
+        persist: (_) async {},
+        archive: (source, name, type, bytes) => repo.archiveContextPart(
+          agentId: 'a',
+          sessionId: 's',
+          workspaceId: 'w',
+          runId: 'r',
+          sourceId: source,
+          name: name,
+          mediaType: type,
+          bytes: bytes,
+        ),
+      );
+      for (var i = 0; i < 2; i++) {
+        final projection = (await engine.beforeModelCall(input)).request!;
+        expect(
+          jsonEncode(
+            projection.messages.map((m) => m.toJson()).toList(),
+          ).length,
+          lessThan(8192 - 512),
+        );
+      }
+      final files = await repo.artifacts.list(
+        agentId: 'a',
+        sessionId: 's',
+        workspaceId: 'w',
+      );
+      expect(files, hasLength(2));
+      final bridge = AgentServicesServer(
+        secrets: _Secrets(),
+        data: _UnusedServices(),
+        localLlm: _UnusedServices(),
+        workspaces: repo,
+      );
+      addTearDown(bridge.close);
+      final scoped = AgentServicesClient(
+        bridge.bindRun(
+          'home-run',
+          'a',
+          'home',
+          allowedTools: {'read_artifact'},
+        ),
+      );
+      addTearDown(scoped.close);
+      await scoped.workspaceContext();
+      final home = await scoped.archiveContext(
+        'tool:big:0',
+        'payload.bin',
+        'application/octet-stream',
+        blobs,
+      );
+      final page = await scoped.readArtifact('read_artifact', {
+        'id': home['id'],
+        'offset': 100,
+        'limit': 10,
+        'base64': true,
+      }, '1:read');
+      expect(base64Decode(page['content']), blobs.sublist(100, 110));
+      expect(page['nextOffset'], 110);
+      await expectLater(
+        scoped.readArtifact('read_artifact', {'id': files.first.id}, '1:other'),
+        throwsA(isA<RemoteAgentError>()),
+      );
+      final restricted = AgentServicesClient(
+        bridge.bindRun('restricted', 'a', 'home', allowedTools: {}),
+      );
+      addTearDown(restricted.close);
+      await restricted.workspaceContext();
+      await expectLater(
+        restricted.readArtifact('read_artifact', {'id': home['id']}, '1:no'),
+        throwsA(isA<RemoteAgentError>()),
+      );
+      for (final f in files) {
+        final bytes = await (await repo.artifacts.open(
+          id: f.id,
+          agentId: 'a',
+          sessionId: 's',
+          workspaceId: 'w',
+        )).expand((b) => b).toList();
+        expect(
+          bytes,
+          f.mediaType == 'image/png'
+              ? blobs
+              : utf8.encode(jsonEncode([result.toJson()])),
+        );
+        await expectLater(
+          repo.artifacts.open(
+            id: f.id,
+            agentId: 'b',
+            sessionId: 's',
+            workspaceId: 'w',
+          ),
+          throwsStateError,
+        );
+      }
+    },
+  );
+
+  test(
+    'provider fallback switches the actual endpoint and output budget without repeating the tool',
+    () async {
+      final calls = <Map<String, dynamic>>[];
+      final urls = <String>[];
+      final client = MockClient((request) async {
+        final data = jsonDecode(request.body) as Map<String, dynamic>;
+        calls.add(data);
+        urls.add(request.url.host);
+        if (calls.length == 2) return http.Response('busy', 503);
+        final answer = calls.length == 1
+            ? {
+                'role': 'assistant',
+                'content': '',
+                'tool_calls': [
+                  {
+                    'id': 'one',
+                    'type': 'function',
+                    'function': {
+                      'name': 'domain_list_zones',
+                      'arguments': '{}',
+                    },
+                  },
+                ],
+              }
+            : {'role': 'assistant', 'content': 'verified'};
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': answer,
+                'finish_reason': calls.length == 1 ? 'tool_calls' : 'stop',
+              },
+            ],
+          }),
+          200,
+        );
+      });
+      final repo = RemoteLlmRepository(client: client, secrets: _Secrets());
+      addTearDown(repo.dispose);
+      const config = ModelConfig(
+        inferenceMode: ChatInferenceMode.remote,
+        remoteBaseUrl: 'http://primary.test/v1',
+        remoteModel: 'primary',
+        remoteAccountId: 0,
+        maxTokens: 6000,
+        remoteStreamingEnabled: false,
+        fallbackTargets: [
+          ModelConfig(
+            inferenceMode: ChatInferenceMode.remote,
+            remoteModel: 'text-only',
+            acceptsTools: false,
+          ),
+          ModelConfig(
+            inferenceMode: ChatInferenceMode.remote,
+            remoteModel: 'secondary',
+            remoteAccountId: 0,
+            remoteBaseUrl: 'http://secondary.test/v1',
+            remoteStreamingEnabled: false,
+            contextWindowTokens: 8192,
+            maxTokens: 5000,
+          ),
+        ],
+      );
+      final exec = _CountedTool();
+      final events =
+          await ChatAgentRuntime(toolExecutor: exec, remoteRepository: repo)
+              .runStream(
+                runId: 'r',
+                sessionId: 's',
+                modelConfig: config,
+                historyMessages: const [],
+                userPrompt: 'list zones',
+                allowedTools: {'domain_list_zones'},
+              )
+              .toList();
+      expect(
+        events.last,
+        isA<AgentRunCompletedEvent>(),
+        reason: events.last.toString(),
+      );
+      expect(urls, ['primary.test', 'primary.test', 'secondary.test']);
+      expect(calls.last['model'], 'secondary');
+      expect(
+        calls.last['max_tokens'] ?? calls.last['max_completion_tokens'],
+        4096,
+      );
+      expect(
+        (calls.last['messages'] as List).last['content'],
+        contains('observed once'),
+      );
+      expect(
+        events.whereType<ModelTurnStartedEvent>().last.attemptReason,
+        'HTTP 503',
+      );
+      expect(
+        events.whereType<ModelTurnCompletedEvent>().last.modelMessage.model,
+        'secondary',
+      );
+      expect(exec.calls, 1);
+    },
+  );
+
+  test(
+    'partial output is replaced under a fresh provider attempt identity',
+    () async {
+      final repo = _InterruptedRepository();
+      addTearDown(repo.dispose);
+      final events =
+          await ChatAgentRuntime(
+                remoteRepository: repo,
+                toolExecutor: _CountedTool(),
+              )
+              .runStream(
+                runId: 'r',
+                sessionId: 's',
+                historyMessages: const [],
+                userPrompt: 'hello',
+                allowedTools: {},
+                modelConfig: const ModelConfig(
+                  inferenceMode: ChatInferenceMode.remote,
+                  remoteModel: 'first',
+                  fallbackTargets: [
+                    ModelConfig(
+                      inferenceMode: ChatInferenceMode.remote,
+                      remoteModel: 'second',
+                    ),
+                  ],
+                ),
+              )
+              .toList();
+      expect(events.last, isA<AgentRunCompletedEvent>());
+      final starts = events.whereType<ModelTurnStartedEvent>().toList();
+      expect(starts, hasLength(2));
+      expect(starts.last.replacesMessageId, starts.first.messageId);
+      expect(starts.last.messageId, isNot(starts.first.messageId));
+      expect(starts.last.attemptReason, 'Provider connection interrupted');
+      final message = events.whereType<ModelTurnCompletedEvent>().single;
+      expect(message.modelMessage.textOutput, 'complete');
+      expect(message.modelMessage.thought ?? '', isEmpty);
+      expect(message.message?.id, starts.last.messageId);
+      expect(repo.models, ['first', 'second']);
+    },
+  );
+
+  test(
+    'fallback cannot transmit a local prompt to cloud without consent',
+    () async {
+      final repo = _InterruptedRepository();
+      addTearDown(repo.dispose);
+      final events =
+          await ChatAgentRuntime(
+                remoteRepository: repo,
+                toolExecutor: _CountedTool(),
+              )
+              .runStream(
+                runId: 'r',
+                sessionId: 's',
+                historyMessages: const [],
+                userPrompt: 'list zones',
+                allowedTools: {'domain_list_zones'},
+                modelConfig: const ModelConfig(
+                  inferenceMode: ChatInferenceMode.local,
+                  acceptsTools: false,
+                  fallbackTargets: [
+                    ModelConfig(
+                      inferenceMode: ChatInferenceMode.remote,
+                      remoteModel: 'cloud',
+                    ),
+                  ],
+                ),
+              )
+              .toList();
+      expect(events.last, isA<AgentRunFailedEvent>());
+      expect(repo.models, isEmpty);
+    },
+  );
+}

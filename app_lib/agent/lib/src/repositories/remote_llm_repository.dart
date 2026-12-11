@@ -33,6 +33,7 @@ class RemoteLlmRepository {
   final http.Client _client;
   final bool _ownsClient;
   final Map<Object, Completer<void>> _generationAborts = {};
+  final _responseObservers = <String, Future<void> Function(String)>{};
   bool _disposed = false;
 
   static const _accountKeyPrefix = 'service_account_';
@@ -121,6 +122,99 @@ class RemoteLlmRepository {
     return models;
   }
 
+  Stream<ChatGenerationChunk> generateTrackedResponse(
+    List<Message> messages,
+    ModelConfig config, {
+    required List<Map<String, dynamic>> tools,
+    required String generationId,
+    required LogContext logContext,
+    required Future<void> Function(String) onResponseId,
+  }) async* {
+    if (_responseObservers.containsKey(generationId)) {
+      throw StateError('Duplicate generation id');
+    }
+    _responseObservers[generationId] = onResponseId;
+    try {
+      yield* generateResponse(
+        messages,
+        config,
+        tools: tools,
+        generationId: generationId,
+        logContext: logContext,
+      );
+    } finally {
+      _responseObservers.remove(generationId);
+    }
+  }
+
+  /// A saved Responses operation is retrieved using only its original endpoint
+  /// and account. No request with a generation side effect is issued here.
+  Stream<ChatGenerationChunk> retrieveResponse(
+    ModelConfig config,
+    String id, {
+    required String generationId,
+  }) async* {
+    if (!config.retainProviderResponse ||
+        config.remoteApiType != RemoteLlmApiType.openAiResponses ||
+        !RegExp(r'^[A-Za-z0-9_-]{1,200}$').hasMatch(id)) {
+      throw StateError('Provider response is unavailable for retrieval');
+    }
+    final endpoint = _generationUri(config);
+    final uri = endpoint.replace(
+      pathSegments: [...endpoint.pathSegments.where((s) => s.isNotEmpty), id],
+    );
+    final headers = _generationHeaders(
+      config.copyWith(remoteStreamingEnabled: false),
+      await _apiKeyFor(config),
+    );
+    final abort = Completer<void>();
+    if (_generationAborts.containsKey(generationId)) {
+      throw StateError('Duplicate generation id');
+    }
+    _generationAborts[generationId] = abort;
+    try {
+      for (var attempt = 0; attempt < 6; attempt++) {
+        final request = http.AbortableRequest(
+          'GET',
+          uri,
+          abortTrigger: abort.future,
+        )..headers.addAll(headers);
+        _tag(request, config);
+        final response = await _client.send(request);
+        final body = await response.stream.bytesToString();
+        if (response.statusCode != 200) {
+          throw RemoteLlmException(
+            'Provider response lookup failed (HTTP ${response.statusCode})',
+            statusCode: response.statusCode,
+          );
+        }
+        final result = jsonDecode(body) as Map;
+        if (result['id'] != id) {
+          throw StateError('Provider returned a different response');
+        }
+        if (result['status'] == 'completed') {
+          yield* Stream.fromIterable(_chunksFromResponsesResponse(body));
+          return;
+        }
+        if (!['queued', 'in_progress'].contains(result['status'])) {
+          throw StateError(
+            'Provider response $id has status ${result['status']}',
+          );
+        }
+        await Future.any([
+          Future<void>.delayed(const Duration(seconds: 1)),
+          abort.future,
+        ]);
+        if (abort.isCompleted) return;
+      }
+      throw StateError(
+        'Provider response $id remains pending; inspect its status before retrying.',
+      );
+    } finally {
+      _generationAborts.remove(generationId);
+    }
+  }
+
   Stream<ChatGenerationChunk> generateResponse(
     List<Message> messages,
     ModelConfig config, {
@@ -154,11 +248,18 @@ class RemoteLlmRepository {
         throw RemoteLlmException(
           'Remote LLM request failed (${response.statusCode}): '
           '${_shortenErrorBody(body)}',
+          statusCode: response.statusCode,
         );
       }
 
       if (!config.remoteStreamingEnabled) {
         final body = await response.stream.bytesToString();
+        if (apiType == RemoteLlmApiType.openAiResponses &&
+            generationId != null &&
+            _responseObservers.containsKey(generationId)) {
+          final id = (jsonDecode(body) as Map)['id'];
+          if (id is String) await _responseObservers[generationId]!(id);
+        }
         final chunks = switch (apiType) {
           RemoteLlmApiType.openAiChatCompletions =>
             _chunksFromNonStreamingResponse(body),
@@ -187,7 +288,10 @@ class RemoteLlmRepository {
 
       switch (apiType) {
         case RemoteLlmApiType.openAiResponses:
-          yield* _chunksFromStreamingResponses(responseStream);
+          yield* _chunksFromStreamingResponses(
+            responseStream,
+            _responseObservers[generationId],
+          );
           return;
         case RemoteLlmApiType.anthropicMessages:
           yield* _chunksFromStreamingAnthropic(responseStream);
@@ -411,7 +515,12 @@ class RemoteLlmRepository {
     ModelConfig config, {
     List<Map<String, dynamic>> tools = const [],
   }) {
-    final extra = <String, dynamic>{};
+    final extra = <String, dynamic>{
+      (config.remoteProvider == RemoteLlmProvider.openAi
+              ? 'max_completion_tokens'
+              : 'max_tokens'):
+          config.maxTokens,
+    };
     if (config.remoteProvider == RemoteLlmProvider.deepSeek) {
       final effort = config.remoteThinkingEffort.deepSeekReasoningEffort;
       extra['thinking'] = {'type': effort == null ? 'disabled' : 'enabled'};
@@ -444,7 +553,8 @@ class RemoteLlmRepository {
       input: _toOpenAiMessages(messages, responsesFormat: true),
       stream: config.remoteStreamingEnabled,
       temperature: config.temperature,
-      store: false,
+      store: config.retainProviderResponse,
+      extra: {'max_output_tokens': config.maxTokens},
       tools: openai.OpenAiResponsesTool.fromChatCompletionsTools(tools),
     ).toJson();
     if (!_supportsRemoteSamplingParameters(config)) {
@@ -924,6 +1034,7 @@ class RemoteLlmRepository {
 
   Stream<ChatGenerationChunk> _chunksFromStreamingResponses(
     Stream<List<int>> stream,
+    Future<void> Function(String)? onId,
   ) async* {
     final toolCallBuffers = <int, _RemoteToolCallBuffer>{};
     final thinkTagParser = _ThinkTagParser();
@@ -948,6 +1059,9 @@ class RemoteLlmRepository {
       if (decoded is! Map<String, dynamic>) continue;
 
       switch (_stringValue(decoded['type'])) {
+        case 'response.created':
+          final id = decoded['response']?['id'];
+          if (id is String) await onId?.call(id);
         case 'response.output_text.delta':
           final text = _stringValue(decoded['delta']);
           if (text != null && text.isNotEmpty) {
@@ -1408,7 +1522,9 @@ class _AnthropicMessagePayload {
 }
 
 class RemoteLlmException implements Exception {
-  const RemoteLlmException(this.message);
+  const RemoteLlmException(this.message, {this.statusCode});
+
+  final int? statusCode;
 
   final String message;
 

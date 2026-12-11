@@ -160,6 +160,89 @@ void main() {
       await preferences.clear();
     });
 
+    testWidgets(
+      'saves an ordered fallback, cloud consent, and response recovery settings',
+      (tester) async {
+        await preferences.setStringList('remote_model_provider_profiles', [
+          jsonEncode({
+            'id': 'recoverable',
+            'name': 'Recoverable',
+            'baseUrl': 'https://fixture.example/v1',
+            'defaultModel': 'remote-fixture',
+            'useDummyToken': true,
+            'remoteProvider': RemoteLlmProvider.openAiCompatible.name,
+            'remoteApiType': RemoteLlmApiType.openAiResponses.name,
+          }),
+        ]);
+        final agents = AgentRepository(database);
+        chatSettingsBloc =
+            ChatSettingsBloc(
+                repository: ChatStorageRepository(database),
+                preferences: preferences,
+                agentRepository: agents,
+              )
+              ..add(const ChatSettingsLoad())
+              ..add(
+                const ChatSettingsSaveAgent(
+                  id: 'route-agent',
+                  name: 'Routing',
+                  instructions: '',
+                  config: ModelConfig(),
+                ),
+              );
+        await _pumpScreen(
+          tester,
+          chatSettingsBloc: chatSettingsBloc,
+          accountsBloc: accountsBloc,
+          preferences: preferences,
+          agentId: 'route-agent',
+        );
+        await _pumpUntil(
+          tester,
+          () => find.text('Model routing').evaluate().isNotEmpty,
+        );
+        Future<void> tap(Finder finder) async {
+          await tester.ensureVisible(finder);
+          await tester.tap(finder);
+          await tester.pumpAndSettle();
+        }
+
+        await tap(find.text('Model routing'));
+        await tap(find.text('Add fallback model'));
+        await tap(find.text('remote-fixture').last);
+        await tap(find.text('Allow local to cloud fallback'));
+        await tap(find.textContaining('1. '));
+        final dialog = find.byType(AlertDialog);
+        await tester.enterText(
+          find.descendant(of: dialog, matching: find.byType(TextFormField)),
+          '3072',
+        );
+        await tap(
+          find.text('Allow the provider to store responses for recovery'),
+        );
+        await tap(
+          find.descendant(
+            of: dialog,
+            matching: find.widgetWithText(FilledButton, 'Save'),
+          ),
+        );
+        await _saveEditor(tester);
+        await _pumpUntil(
+          tester,
+          () =>
+              chatSettingsBloc.state.activeAgent?.config.allowFallbackToCloud ==
+              true,
+        );
+        final stored = (await agents.get('route-agent'))!.config;
+        expect(stored.inferenceMode, ChatInferenceMode.local);
+        expect(stored.allowFallbackToCloud, isTrue);
+        final backup = stored.fallbackTargets.single;
+        expect(backup.remoteModel, 'remote-fixture');
+        expect(backup.contextWindowTokens, 3072);
+        expect(backup.retainProviderResponse, isTrue);
+      },
+    );
+
     testWidgets('selects a configured remote model for an agent', (
       tester,
     ) async {

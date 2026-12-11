@@ -119,6 +119,20 @@ Map<String, Object?> modelConfigToJson(ModelConfig config) => {
   'modelType': config.modelType.name,
   'customModelPath': config.customModelPath,
   'localModelId': config.localModelId,
+  'localThinkingEnabled': config.localThinkingEnabled,
+  if (config.fallbackTargets.isNotEmpty)
+    'fallbackTargets': [
+      for (final target in config.fallbackTargets)
+        modelConfigToJson(target.copyWith(fallbackTargets: const [])),
+    ],
+  'allowFallbackToCloud': config.allowFallbackToCloud,
+  'allowFallbackToLocal': config.allowFallbackToLocal,
+  'acceptsTools': config.acceptsTools,
+  'acceptsImages': config.acceptsImages,
+  'acceptsJson': config.acceptsJson,
+  'retainProviderResponse': config.retainProviderResponse,
+  if (config.contextWindowTokens != null)
+    'contextWindowTokens': config.contextWindowTokens,
   'maxTokens': config.maxTokens,
   'temperature': config.temperature,
   'topK': config.topK,
@@ -158,6 +172,22 @@ ModelConfig modelConfigFromJson(Map<String, Object?>? json) {
     ),
     customModelPath: json['customModelPath'] as String?,
     localModelId: json['localModelId'] as String?,
+    localThinkingEnabled: json['localThinkingEnabled'] as bool? ?? false,
+    contextWindowTokens: json['contextWindowTokens'] as int?,
+    fallbackTargets: [
+      for (final target
+          in (json['fallbackTargets'] as List? ?? []).whereType<Map>())
+        modelConfigFromJson({
+          ...target.cast<String, Object?>(),
+          'fallbackTargets': [],
+        }),
+    ],
+    allowFallbackToCloud: json['allowFallbackToCloud'] as bool? ?? false,
+    allowFallbackToLocal: json['allowFallbackToLocal'] as bool? ?? false,
+    acceptsTools: json['acceptsTools'] as bool? ?? true,
+    acceptsImages: json['acceptsImages'] as bool? ?? true,
+    acceptsJson: json['acceptsJson'] as bool? ?? true,
+    retainProviderResponse: json['retainProviderResponse'] as bool? ?? false,
     maxTokens: json['maxTokens'] as int? ?? defaults.maxTokens,
     temperature:
         (json['temperature'] as num?)?.toDouble() ?? defaults.temperature,

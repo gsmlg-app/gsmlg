@@ -21,9 +21,6 @@ import '../models/message.dart';
 import '../models/model_config.dart';
 import 'llama_request_adapter.dart';
 
-const _defaultLlamaContextSize = 4096;
-const _llamaContextPromptReserve = 1024;
-const _mobileLiteRtLmContextSize = 2048;
 const _localPromptApproxCharsPerToken = 4;
 const _localPromptSafetyTokens = 64;
 const _localPromptOutputReserveTokens = 512;
@@ -199,6 +196,13 @@ class GemmaRepository {
 
   /// Whether a model is currently loaded and ready.
   bool get isReady => _status == GemmaModelStatus.ready;
+
+  bool isLoadedFor(ModelConfig config) =>
+      isReady &&
+      _llamaModelInfo?.id == config.localModelId &&
+      _llamaConfig?.backend == config.backend &&
+      _llamaConfig?.effectiveContextWindow == config.effectiveContextWindow &&
+      _llamaConfig?.localThinkingEnabled == config.localThinkingEnabled;
 
   /// Stream controller for status changes.
   final _statusController = StreamController<GemmaModelStatus>.broadcast();
@@ -1160,14 +1164,10 @@ class GemmaRepository {
     String? downloadProxyUrl,
   }) async {
     final effectiveConfig = config.withSupportedBackendForCurrentPlatform();
-    final contextSize = math.max(
-      _defaultLlamaContextSize,
-      effectiveConfig.maxTokens + _llamaContextPromptReserve,
-    );
     return LocalLlamaServerConfig(
       model: _localLlamaModelAlias,
       modelPath: modelPath,
-      contextSize: contextSize,
+      contextSize: effectiveConfig.effectiveContextWindow,
       gpuLayerCount: effectiveConfig.backend.usesGpuLayers ? 99 : 0,
       libraryRequest: await _libraryRequestForBackend(
         effectiveConfig.backend,
@@ -1194,11 +1194,9 @@ class GemmaRepository {
 
   Future<void> _closeLlamaServer() async {
     final server = _llamaServer;
+    if (server != null) await server.close();
     _llamaServer = null;
     _llamaServerConfig = null;
-    if (server != null) {
-      await server.close();
-    }
   }
 
   /// Builds OpenAI-compatible messages from app [Message] list, injecting tool
@@ -1251,12 +1249,7 @@ class GemmaRepository {
   }
 
   int _localPromptBudgetChars(ModelConfig config) {
-    final contextTokens = Platform.isAndroid || Platform.isIOS
-        ? _mobileLiteRtLmContextSize
-        : math.max(
-            _defaultLlamaContextSize,
-            config.maxTokens + _llamaContextPromptReserve,
-          );
+    final contextTokens = config.effectiveContextWindow;
     final outputReserve = math.min(
       config.maxTokens,
       _localPromptOutputReserveTokens,
@@ -1542,7 +1535,27 @@ class GemmaRepository {
   }
 
   /// Stops the current generation.
-  Future<void> stopGeneration() async {}
+  Future<void> stopGeneration() async {
+    if (Platform.isAndroid || Platform.isIOS) {
+      // The mobile API has no per-request native stop acknowledgement.
+      // Reset the backend and restore the selected model before handoff.
+      final config = _llamaConfig;
+      final info = _llamaModelInfo;
+      if (config == null) {
+        await app_local_llm.LocalLlm.instance.unloadModel();
+        return;
+      }
+      await loadModel(
+        config,
+        supportImage: info?.effectiveSupportsMultimodal ?? false,
+        supportAudio: info?.effectiveSupportsAudio ?? false,
+        downloadProxyUrl: _llamaDownloadProxyUrl,
+      );
+      if (!isReady) throw StateError(lastError ?? 'Local model reset failed');
+    } else {
+      await _closeLlamaServer();
+    }
+  }
 
   /// Disposes all resources.
   Future<void> dispose() async {
