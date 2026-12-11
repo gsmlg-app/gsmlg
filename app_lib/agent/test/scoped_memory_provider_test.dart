@@ -2,8 +2,18 @@ import 'package:app_agent/app_agent.dart';
 import 'package:app_database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _FakeSemanticIndex implements MemorySemanticIndex {
+class _FakeSemanticIndex implements RecoverableMemorySemanticIndex {
   bool ready = true;
+  String version = 'model-a-768-v1';
+  String? failedId;
+  final writes = <String>[];
+
+  @override
+  Future<String?> prepare() async => ready ? version : null;
+
+  @override
+  bool covers(MemoryEntry entry) =>
+      indexed[entry.id]?.contentHash == entry.contentHash;
   final Map<String, MemoryEntry> indexed = {};
 
   @override
@@ -11,6 +21,9 @@ class _FakeSemanticIndex implements MemorySemanticIndex {
 
   @override
   Future<void> upsert(MemoryEntry entry) async {
+    if (!ready) return;
+    if (entry.id == failedId) throw StateError('Injected indexing fault');
+    writes.add(entry.id);
     indexed[entry.id] = entry;
   }
 
@@ -38,7 +51,13 @@ class _FakeSemanticIndex implements MemorySemanticIndex {
           ? 0.92
           : 0.1;
       if (score >= 0.5) {
-        hits.add(MemorySemanticHit(entryId: entry.id, score: score));
+        hits.add(
+          MemorySemanticHit(
+            entryId: entry.id,
+            score: score,
+            contentHash: entry.contentHash,
+          ),
+        );
       }
     }
     hits.sort((a, b) => b.score.compareTo(a.score));
@@ -73,7 +92,7 @@ void main() {
       expect(res['status'], equals('stored'));
       expect(res['id'], startsWith('mem_'));
       expect(res['contentHash'], isNotEmpty);
-      expect(res['provenance'], equals('user_fact'));
+      expect(res['provenance'], equals('agent_inference'));
     });
 
     test('searches memories respecting scope boundaries', () async {
@@ -143,7 +162,7 @@ void main() {
         sessionId: 'session_1',
       );
       expect(updateRes['updated'], isTrue);
-      expect(updateRes['provenance'], 'user_fact');
+      expect(updateRes['provenance'], 'agent_inference');
 
       final searchUpdated = await provider.executeTool(
         toolName: 'memory_search',
@@ -166,6 +185,147 @@ void main() {
       );
       expect((searchRes['results'] as List), isEmpty);
     });
+
+    test(
+      'inspector revisions, disable and deletion survive replay and restart',
+      () async {
+        final db = AppDatabase.forTesting();
+        addTearDown(db.close);
+        ScopedMemoryProvider open() => ScopedMemoryProvider(
+          store: DriftMemoryStore(db),
+          defaultAgentId: 'A',
+        );
+        var memory = open();
+        Future<Map<String, dynamic>> store(String text) =>
+            memory.executeMemoryTool(
+              toolName: 'memory_store',
+              arguments: {'content': text, 'scope': 'agent:A'},
+              sessionId: 's',
+            );
+        final id = (await store('Use blue'))['id'] as String;
+        Future<Map<String, dynamic>> revise(
+          int rev,
+          MemoryEntryState state, {
+          String? text,
+        }) => memory.reviseFromInspector(
+          agentId: 'A',
+          sessionIds: const [],
+          id: id,
+          expectedRevision: rev,
+          state: state,
+          content: text,
+        );
+        final writes = await Future.wait([
+          revise(1, MemoryEntryState.active, text: 'Use green'),
+          revise(1, MemoryEntryState.active, text: 'Use orange'),
+        ]);
+        expect(
+          writes.map((r) => r['status']),
+          unorderedEquals(['updated', 'conflict']),
+        );
+        memory = open();
+        final edited = (await memory.inspect(
+          agentId: 'A',
+          sessionIds: [],
+        )).single;
+        expect(edited.revision, 2);
+        expect(edited.sourceId, 's');
+        expect(edited.revisions.single['changedBy'], 'user');
+        expect((await store('  use BLUE '))['status'], 'suppressed');
+
+        expect(
+          (await revise(2, MemoryEntryState.disabled))['status'],
+          'updated',
+        );
+        final search = await memory.executeMemoryTool(
+          toolName: 'memory_search',
+          arguments: {'query': ''},
+          sessionId: 's',
+        );
+        expect(search['results'], isEmpty);
+        expect((await store(edited.content))['status'], 'suppressed');
+        expect((await revise(3, MemoryEntryState.active))['status'], 'updated');
+        expect(
+          (await revise(4, MemoryEntryState.deleted))['status'],
+          'deleted',
+        );
+        memory = open();
+        final tombstone = (await memory.inspect(
+          agentId: 'A',
+          sessionIds: [],
+        )).single;
+        expect(tombstone.state, MemoryEntryState.deleted);
+        expect(tombstone.revision, 5);
+        expect(tombstone.content, isEmpty);
+        expect((await store(edited.content))['status'], 'suppressed');
+        expect((await memory.inspect(agentId: 'B', sessionIds: [])), isEmpty);
+      },
+    );
+
+    test(
+      'late embeddings keep lexical coverage and resume across providers',
+      () async {
+        final db = AppDatabase.forTesting();
+        addTearDown(db.close);
+        final index = _FakeSemanticIndex()..ready = false;
+        ScopedMemoryProvider open() => ScopedMemoryProvider(
+          store: DriftMemoryStore(db),
+          semanticIndex: index,
+          defaultAgentId: 'A',
+        );
+        var memory = open();
+        Future<String> store(
+          String content,
+          String scope, {
+          String agent = 'A',
+        }) async {
+          final result = await memory.executeMemoryTool(
+            toolName: 'memory_store',
+            arguments: {'content': content, 'scope': scope},
+            sessionId: 's',
+            agentId: agent,
+          );
+          return result['id'] as String;
+        }
+
+        final old = await store('red planet deployment', 'agent:A');
+        final other = await store('red planet private', 'agent:B', agent: 'B');
+        expect(index.indexed, isEmpty);
+        index.ready = true;
+        final recent = await store('Mars landing', 'agent:A');
+        index.failedId = old;
+        final first = await memory.executeMemoryTool(
+          toolName: 'memory_search',
+          arguments: {'query': 'red planet'},
+          sessionId: 's',
+        );
+        expect(first['searchMode'], 'hybrid');
+        expect(
+          (first['results'] as List).map((r) => r['id']),
+          unorderedEquals([old, recent]),
+        );
+        final partial = await memory.backfillIndex(sessionId: 's');
+        expect(partial.indexed, 1);
+        expect(partial.failed, 1);
+
+        memory = open();
+        index.failedId = null;
+        final resumed = await memory.backfillIndex(sessionId: 's');
+        expect(resumed, (
+          version: index.version,
+          total: 2,
+          indexed: 2,
+          failed: 0,
+        ));
+        expect(index.writes, [recent, old]);
+        expect(index.indexed.containsKey(other), isFalse);
+
+        index.version = 'model-b-512-v2';
+        index.indexed.clear();
+        expect((await memory.backfillIndex(sessionId: 's')).indexed, 2);
+        expect(index.writes.skip(2), unorderedEquals([old, recent]));
+      },
+    );
 
     test(
       'persists across provider restarts with DriftMemoryStore and uses semantic index',

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+import 'dart:io';
 
 import 'package:app_embedding/app_embedding.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -9,10 +11,15 @@ import 'memory_provider.dart';
 
 /// One semantic search match returned by a [MemorySemanticIndex].
 final class MemorySemanticHit {
-  const MemorySemanticHit({required this.entryId, required this.score});
+  const MemorySemanticHit({
+    required this.entryId,
+    required this.score,
+    this.contentHash,
+  });
 
   final String entryId;
   final double score;
+  final String? contentHash;
 }
 
 /// Optional vector index for semantic memory retrieval.
@@ -38,13 +45,22 @@ abstract interface class MemorySemanticIndex {
   Future<void> dispose();
 }
 
+/// Coverage is derived from the actual persisted vector records. A missing
+/// vector file, changed model, or interrupted rebuild therefore invalidates
+/// only the affected projection.
+abstract interface class RecoverableMemorySemanticIndex
+    implements MemorySemanticIndex {
+  Future<String?> prepare();
+  bool covers(MemoryEntry entry);
+}
+
 /// On-device semantic index powered by `app_embedding` (`mediapipe_retrieval`
 /// `TextEmbedder` + `SemanticRetriever` running EmbeddingGemma 2).
 ///
 /// The runtime stays dormant until a verified local `.litertlm` model exists
 /// (or [ensureLoaded] is called with `allowDownload: true`), avoiding unwanted
 /// multi-hundred-megabyte downloads on startup.
-class MediaPipeMemorySemanticIndex implements MemorySemanticIndex {
+class MediaPipeMemorySemanticIndex implements RecoverableMemorySemanticIndex {
   MediaPipeMemorySemanticIndex({
     this.modelPath,
     this.databasePath,
@@ -65,6 +81,17 @@ class MediaPipeMemorySemanticIndex implements MemorySemanticIndex {
   SemanticRetriever? _retriever;
   Future<bool>? _loading;
   bool _disposed = false;
+  String? _version;
+  final _recordIds = <String>{};
+
+  String _recordId(MemoryEntry entry) => '${entry.id}/${entry.contentHash}';
+
+  @override
+  bool covers(MemoryEntry entry) =>
+      isReady && _recordIds.contains(_recordId(entry));
+
+  @override
+  Future<String?> prepare() async => await ensureLoaded() ? _version : null;
 
   @override
   bool get isReady => !_disposed && _retriever != null;
@@ -93,13 +120,11 @@ class MediaPipeMemorySemanticIndex implements MemorySemanticIndex {
         resolvedPath = source.path;
       }
 
-      final embedder = await TextEmbedder.load(
-        modelPath: resolvedPath,
-        variant: variant,
-        allowDownload: allowDownload,
-        modelStore: _modelStore,
-      );
-      final effectiveDbPath =
+      final modelDigest = modelPath == null
+          ? variant.asset.sha256
+          : (await sha256.bind(File(modelPath!).openRead()).first).toString();
+      final version = 'v2-${EmbeddingGemmaModel.dimensions}-$modelDigest';
+      final basePath =
           databasePath ??
           (usePersistentIndex
               ? p.join(
@@ -107,6 +132,15 @@ class MediaPipeMemorySemanticIndex implements MemorySemanticIndex {
                   'agent_memory_vectors.sqlite',
                 )
               : null);
+      final effectiveDbPath = basePath == null
+          ? null
+          : '${p.withoutExtension(basePath)}-$version${p.extension(basePath)}';
+      final embedder = await TextEmbedder.load(
+        modelPath: resolvedPath,
+        variant: variant,
+        allowDownload: allowDownload,
+        modelStore: _modelStore,
+      );
       final SemanticRetriever retriever;
       try {
         retriever = await embedder.createRetriever(
@@ -121,6 +155,19 @@ class MediaPipeMemorySemanticIndex implements MemorySemanticIndex {
         await embedder.disposeQuietly();
         return false;
       }
+      try {
+        _recordIds.addAll(await retriever.getAllRecordIds());
+        if (_disposed) {
+          await retriever.dispose();
+          await embedder.disposeQuietly();
+          return false;
+        }
+      } catch (_) {
+        await retriever.dispose();
+        await embedder.disposeQuietly();
+        rethrow;
+      }
+      _version = version;
       _embedder = embedder;
       _retriever = retriever;
       return true;
@@ -141,14 +188,25 @@ class MediaPipeMemorySemanticIndex implements MemorySemanticIndex {
     if (retriever == null) return;
     try {
       await retriever.insertDocument(
-        entry.id,
+        _recordId(entry),
         entry.content,
         metadata: {
+          'memoryId': entry.id,
           'scope': entry.scope,
           'provenance': entry.provenance,
           'contentHash': entry.contentHash,
         },
       );
+      _recordIds.add(_recordId(entry));
+      for (final oldId
+          in _recordIds
+              .where(
+                (id) => id.startsWith('${entry.id}/') && id != _recordId(entry),
+              )
+              .toList()) {
+        await retriever.delete(oldId);
+        _recordIds.remove(oldId);
+      }
     } catch (error) {
       developer.log(
         'Failed to upsert memory ${entry.id} into semantic index: $error',
@@ -163,7 +221,8 @@ class MediaPipeMemorySemanticIndex implements MemorySemanticIndex {
     final retriever = _retriever;
     if (retriever == null) return;
     try {
-      await retriever.delete(id);
+      await retriever.deleteWithMetadataFilter({'memoryId': id});
+      _recordIds.removeWhere((recordId) => recordId.startsWith('$id/'));
     } catch (error) {
       developer.log(
         'Failed to delete memory $id from semantic index: $error',
@@ -184,7 +243,7 @@ class MediaPipeMemorySemanticIndex implements MemorySemanticIndex {
     if (retriever == null) return null;
 
     try {
-      final bestById = <String, double>{};
+      final bestById = <String, MemorySemanticHit>{};
       for (final scope in scopes) {
         final result = await retriever.retrieve(
           query,
@@ -193,16 +252,20 @@ class MediaPipeMemorySemanticIndex implements MemorySemanticIndex {
           metadataFilter: {'scope': scope},
         );
         for (final record in result.records) {
+          final id = record.metadata['memoryId'];
+          if (id == null) continue;
           final previous = bestById[record.id];
-          if (previous == null || record.score > previous) {
-            bestById[record.id] = record.score;
+          if (previous == null || record.score > previous.score) {
+            bestById[record.id] = MemorySemanticHit(
+              entryId: id,
+              contentHash: record.metadata['contentHash'],
+              score: record.score,
+            );
           }
         }
       }
-      final hits = [
-        for (final entry in bestById.entries)
-          MemorySemanticHit(entryId: entry.key, score: entry.value),
-      ]..sort((a, b) => b.score.compareTo(a.score));
+      final hits = bestById.values.toList()
+        ..sort((a, b) => b.score.compareTo(a.score));
       return hits.take(limit).toList(growable: false);
     } catch (error) {
       developer.log(

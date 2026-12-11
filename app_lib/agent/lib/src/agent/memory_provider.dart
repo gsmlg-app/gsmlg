@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
+import 'dart:math';
 
 import 'package:app_database/app_database.dart';
 import 'package:crypto/crypto.dart';
@@ -7,6 +9,8 @@ import 'package:drift/drift.dart';
 
 import '../services/tool_executor.dart';
 import 'memory_semantic_index.dart';
+
+enum MemoryEntryState { active, disabled, deleted }
 
 /// Represents a single persistent memory entry with provenance and hash.
 class MemoryEntry {
@@ -32,6 +36,68 @@ class MemoryEntry {
   final DateTime updatedAt;
   final Map<String, dynamic> metadata;
 
+  static const _controlKey = '_gsmlgMemoryV1';
+  Map get _control => metadata[_controlKey] as Map? ?? const {};
+  int get revision => _control['revision'] as int? ?? 1;
+  MemoryEntryState get state =>
+      MemoryEntryState.values.byName(_control['state'] as String? ?? 'active');
+  bool get isActive => state == MemoryEntryState.active;
+  List<Map<String, dynamic>> get revisions => [
+    for (final record in _control['history'] as List? ?? const [])
+      Map<String, dynamic>.from(record as Map),
+  ];
+  static String normalizedHash(String text) => sha256
+      .convert(
+        utf8.encode(text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ')),
+      )
+      .toString();
+
+  bool suppresses(String hash) =>
+      (_control['suppressed'] as List? ?? const []).contains(hash) ||
+      (!isActive && normalizedHash(content) == hash);
+
+  MemoryEntry revise({
+    String? text,
+    required MemoryEntryState newState,
+    required String actor,
+    String? newProvenance,
+  }) {
+    final when = DateTime.now();
+    final next = text ?? content;
+    final suppress = <String>{
+      ...(_control['suppressed'] as List? ?? const []).cast<String>(),
+    };
+    if (newState != MemoryEntryState.active || next != content) {
+      suppress.add(normalizedHash(content));
+    }
+    if (newState == MemoryEntryState.active) {
+      suppress.remove(normalizedHash(next));
+    }
+    return copyWith(
+      content: newState == MemoryEntryState.deleted ? '' : next,
+      updatedAt: when,
+      provenance: newProvenance ?? provenance,
+      metadata: {
+        ...metadata,
+        _controlKey: {
+          'revision': revision + 1,
+          'state': newState.name,
+          'suppressed': suppress.toList(),
+          'history': [
+            ...revisions,
+            {
+              'revision': revision,
+              'hash': contentHash,
+              'state': state.name,
+              'changedBy': actor,
+              'at': when.toUtc().toIso8601String(),
+            },
+          ],
+        },
+      },
+    );
+  }
+
   factory MemoryEntry.create({
     required String scope,
     required String content,
@@ -40,7 +106,8 @@ class MemoryEntry {
     Map<String, dynamic> metadata = const {},
   }) {
     final now = DateTime.now();
-    final id = 'mem_${now.microsecondsSinceEpoch}';
+    final id =
+        'mem_${now.microsecondsSinceEpoch}_${Random.secure().nextInt(0x7fffffff)}';
     final hash = sha256.convert(utf8.encode(content)).toString();
     return MemoryEntry(
       id: id,
@@ -99,12 +166,20 @@ class MemoryEntry {
     if (score != null) 'score': double.parse(score.toStringAsFixed(4)),
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
-    if (metadata.isNotEmpty) 'metadata': metadata,
+    'revision': revision,
+    'state': state.name,
+    if (metadata.keys.any((key) => key != _controlKey))
+      'metadata': {
+        for (final item in metadata.entries)
+          if (item.key != _controlKey) item.key: item.value,
+      },
   };
 }
 
 /// Durable storage abstraction for [MemoryEntry] records.
 abstract interface class MemoryStore {
+  Future<T> transaction<T>(Future<T> Function() body);
+
   Future<MemoryEntry> store(MemoryEntry entry);
 
   Future<MemoryEntry?> update({
@@ -132,6 +207,15 @@ class InMemoryMemoryStore implements MemoryStore {
   }
 
   final Map<String, MemoryEntry> _entries = {};
+
+  Future<void> _tail = Future<void>.value();
+
+  @override
+  Future<T> transaction<T>(Future<T> Function() body) {
+    final result = _tail.then((_) => body());
+    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
+  }
 
   @override
   Future<MemoryEntry> store(MemoryEntry entry) async {
@@ -173,6 +257,78 @@ class DriftMemoryStore implements MemoryStore {
   DriftMemoryStore(this._db);
 
   final AppDatabase _db;
+
+  @override
+  Future<T> transaction<T>(Future<T> Function() body) => _db.transaction(body);
+
+  Future<Set<String>> workspaceScopes(
+    String agentId,
+    Iterable<String> sessionIds,
+  ) async {
+    final ids = sessionIds.toSet();
+    if (ids.isEmpty) return {};
+    final rows = await (_db.select(
+      _db.agentWorkspaceBindingTable,
+    )..where((t) => t.agentId.equals(agentId) & t.sessionId.isIn(ids))).get();
+    return {for (final row in rows) 'workspace:${row.workspaceId}'};
+  }
+
+  /// Searches the actual transcript with a literal SQLite substring query.
+  /// Neighbours come only from the same authorized conversation.
+  Future<List<Map<String, dynamic>>> searchHistory({
+    required String agentId,
+    required String sessionId,
+    required String query,
+    required int limit,
+  }) async {
+    if (query.trim().isEmpty || query.length > 512)
+      throw ArgumentError('Expected 1–512 search characters');
+    final rows = await _db
+        .customSelect(
+          '''
+      WITH allowed AS (
+        SELECT c.id, b.workspace_id FROM chat_conversation_table c
+        LEFT JOIN agent_workspace_binding_table b ON b.session_id = c.id AND b.agent_id = c.agent_id
+        WHERE c.agent_id = ? AND (c.id = ? OR b.workspace_id =
+          (SELECT workspace_id FROM agent_workspace_binding_table WHERE agent_id = ? AND session_id = ?))
+      )
+      SELECT m.id, m.conversation_id, m.role, m.timestamp, a.workspace_id,
+        substr(m.content, max(1, instr(lower(m.content), lower(?)) - 128), 768) AS excerpt,
+        (SELECT substr(p.content,1,256) FROM chat_message_table p WHERE p.conversation_id = m.conversation_id
+          AND (p.timestamp, p.rowid) < (m.timestamp, m.rowid) ORDER BY p.timestamp DESC,p.rowid DESC LIMIT 1) AS previous,
+        (SELECT substr(n.content,1,256) FROM chat_message_table n WHERE n.conversation_id = m.conversation_id
+          AND (n.timestamp, n.rowid) > (m.timestamp, m.rowid) ORDER BY n.timestamp,n.rowid LIMIT 1) AS following
+      FROM chat_message_table m JOIN allowed a ON a.id = m.conversation_id
+      WHERE instr(lower(m.content), lower(?)) > 0 ORDER BY m.timestamp DESC, m.rowid DESC LIMIT ?
+    ''',
+          variables: [
+            Variable.withString(agentId),
+            Variable.withString(sessionId),
+            Variable.withString(agentId),
+            Variable.withString(sessionId),
+            Variable.withString(query),
+            Variable.withString(query),
+            Variable.withInt(limit.clamp(1, 20)),
+          ],
+        )
+        .get();
+    return [
+      for (final row in rows)
+        {
+          'messageId': row.read<String>('id'),
+          'sessionId': row.read<String>('conversation_id'),
+          'workspaceId': row.readNullable<String>('workspace_id'),
+          'role': row.read<String>('role'),
+          'timestamp': row
+              .read<DateTime>('timestamp')
+              .toUtc()
+              .toIso8601String(),
+          'excerpt': row.read<String>('excerpt'),
+          'previous': row.readNullable<String>('previous'),
+          'following': row.readNullable<String>('following'),
+        },
+    ];
+  }
 
   MemoryEntry _fromRow(AgentMemoryTableData row) {
     Map<String, dynamic> decodedMetadata = const {};
@@ -272,6 +428,14 @@ abstract interface class AgentMemoryGateway {
   });
 }
 
+/// Progress for one authorized scope set and embedding model version.
+typedef MemoryIndexProgress = ({
+  String? version,
+  int total,
+  int indexed,
+  int failed,
+});
+
 /// Provider for scoped, provenance-tracked memory retrieval and updates.
 class ScopedMemoryProvider implements AgentMemoryGateway {
   ScopedMemoryProvider({
@@ -288,6 +452,8 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
   final MemorySemanticIndex? _semanticIndex;
   final AgentMemoryGateway? _remoteGateway;
   final String? defaultAgentId;
+  final _backfills = <String, Future<MemoryIndexProgress>>{};
+  Future<void> _indexWriteTail = Future<void>.value();
 
   static const _searchTool = 'memory_search';
   static const _storeTool = 'memory_store';
@@ -296,6 +462,19 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
 
   /// Canonical list of memory tool definitions exposed to agents and editor UI.
   static const List<ChatToolDefinition> defaultToolDefinitions = [
+    ChatToolDefinition(
+      name: 'session_search',
+      description:
+          'Find verbatim transcript passages in this conversation and authorized conversations in the same workspace.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'query': {'type': 'string'},
+          'limit': {'type': 'integer'},
+        },
+        'required': ['query'],
+      },
+    ),
     ChatToolDefinition(
       name: _searchTool,
       description:
@@ -389,8 +568,13 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     ),
   ];
 
-  bool handlesTool(String toolName) =>
-      {_searchTool, _storeTool, _updateTool, _deleteTool}.contains(toolName);
+  bool handlesTool(String toolName) => {
+    _searchTool,
+    _storeTool,
+    _updateTool,
+    _deleteTool,
+    'session_search',
+  }.contains(toolName);
 
   List<ChatToolDefinition> get toolDefinitions => defaultToolDefinitions;
 
@@ -428,6 +612,18 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     }
 
     switch (toolName) {
+      case 'session_search':
+        final store = _store;
+        if (store is! DriftMemoryStore || effectiveAgentId == null)
+          return {'error': 'Persistent scoped transcripts unavailable'};
+        return {
+          'results': await store.searchHistory(
+            agentId: effectiveAgentId,
+            sessionId: sessionId,
+            query: arguments['query'] as String,
+            limit: arguments['limit'] as int? ?? 5,
+          ),
+        };
       case _searchTool:
         return _search(arguments, sessionId, effectiveAgentId);
       case _storeTool:
@@ -441,11 +637,118 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     }
   }
 
-  Set<String> _allowedScopes(String sessionId, String? agentId) => {
-    'global',
-    if (sessionId.isNotEmpty) 'conversation:$sessionId',
-    if (agentId != null && agentId.isNotEmpty) 'agent:$agentId',
-  };
+  Future<Set<String>> _scopes(
+    String? agentId,
+    Iterable<String> sessionIds,
+  ) async {
+    final ids = sessionIds.where((id) => id.isNotEmpty).toSet();
+    final store = _store;
+    return {
+      'global',
+      for (final id in ids) 'conversation:$id',
+      if (agentId != null && agentId.isNotEmpty) 'agent:$agentId',
+      if (agentId != null && store is DriftMemoryStore)
+        ...await store.workspaceScopes(agentId, ids),
+    };
+  }
+
+  /// Reconciles existing authorized memories when a model becomes available,
+  /// including rows created before embeddings were configured. Subsequent
+  /// calls resume from the records actually present in the index.
+  Future<MemoryIndexProgress> backfillIndex({
+    required String sessionId,
+    String? agentId,
+  }) async {
+    final scopes = await _scopes(agentId ?? defaultAgentId, [sessionId]);
+    return _backfillScopes(scopes);
+  }
+
+  Future<MemoryIndexProgress> _backfillScopes(Set<String> scopes) {
+    final key = jsonEncode(scopes.toList()..sort());
+    return _backfills.putIfAbsent(
+      key,
+      () => _backfill(scopes).whenComplete(() {
+        _backfills.remove(key);
+      }),
+    );
+  }
+
+  Future<MemoryIndexProgress> _backfill(Set<String> scopes) async {
+    final index = _semanticIndex;
+    final version = index is RecoverableMemorySemanticIndex
+        ? await index.prepare()
+        : null;
+    final rows = (await _store.listByScopes(
+      scopes,
+    )).where((row) => row.isActive).toList();
+    if (index is! RecoverableMemorySemanticIndex || version == null) {
+      return (version: null, total: rows.length, indexed: 0, failed: 0);
+    }
+    var failed = 0;
+    for (final entry in rows) {
+      if (!index.covers(entry)) {
+        try {
+          await _syncIndex(entry.id);
+        } catch (error, stack) {
+          failed++;
+          developer.log(
+            'Memory index backfill failed for ${entry.id}',
+            name: 'app_agent.memory',
+            error: error,
+            stackTrace: stack,
+          );
+        }
+      }
+    }
+    final current = (await _store.listByScopes(
+      scopes,
+    )).where((row) => row.isActive).toList();
+    final indexed = current.where(index.covers).length;
+    return (
+      version: version,
+      total: current.length,
+      indexed: indexed,
+      failed: failed,
+    );
+  }
+
+  Future<void> _syncIndex(String id) {
+    final index = _semanticIndex;
+    if (index == null) return Future.value();
+    // Read the latest authoritative row inside the queue. An older backfill
+    // snapshot cannot resurrect a deletion or replace a more recent edit.
+    final next = _indexWriteTail.then((_) async {
+      final current = await _store.getById(id);
+      if (current == null || !current.isActive) {
+        await index.delete(id);
+      } else if (index is! RecoverableMemorySemanticIndex ||
+          !index.covers(current)) {
+        await index.upsert(current);
+        if (index is RecoverableMemorySemanticIndex &&
+            index.isReady &&
+            !index.covers(current)) {
+          throw StateError('Vector write was not confirmed for $id');
+        }
+      }
+    });
+    _indexWriteTail = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _projectMutation(String id) async {
+    try {
+      await _syncIndex(id);
+    } catch (error, stack) {
+      // The Drift mutation already committed. Keep its receipt accurate. A
+      // failed projection remains uncovered and can be rebuilt later.
+      developer.log(
+        'Memory projection update failed for $id',
+        name: 'app_agent.memory',
+        error: error,
+        stackTrace: stack,
+      );
+    }
+  }
 
   Future<Map<String, dynamic>> _search(
     Map<String, dynamic> args,
@@ -456,7 +759,7 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     final requestedScope = (args['scope'] as String?)?.trim();
     final limit = ((args['limit'] as num?)?.toInt() ?? 10).clamp(1, 50);
 
-    final allowed = _allowedScopes(sessionId, agentId);
+    final allowed = await _scopes(agentId, [sessionId]);
     final targetScopes = (requestedScope != null && requestedScope.isNotEmpty)
         ? {if (allowed.contains(requestedScope)) requestedScope}
         : allowed;
@@ -470,37 +773,46 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
       };
     }
 
-    final candidates = await _store.listByScopes(targetScopes);
-    final byId = {for (final entry in candidates) entry.id: entry};
-
-    // 1. Semantic search when MediaPipe Retrieval index is ready and query is non-empty.
     final semanticIndex = _semanticIndex;
-    if (semanticIndex != null && rawQuery.isNotEmpty && candidates.isNotEmpty) {
-      final hits = await semanticIndex.search(
-        query: rawQuery,
-        scopes: targetScopes,
-        limit: limit,
-      );
-      if (hits != null && hits.isNotEmpty) {
-        final results = <Map<String, dynamic>>[];
-        for (final hit in hits) {
-          final entry = byId[hit.entryId];
-          if (entry != null) {
-            results.add(entry.toSummary(score: hit.score));
-          }
-        }
-        if (results.isNotEmpty) {
-          return {
-            'query': rawQuery,
-            'searchMode': 'semantic',
-            'total': results.length,
-            'results': results,
-          };
-        }
+    final hits = rawQuery.isEmpty
+        ? null
+        : await semanticIndex?.search(
+            query: rawQuery,
+            scopes: targetScopes,
+            limit: limit,
+          );
+    // Read the source of truth after the asynchronous vector query. Deleted
+    // rows, stale revisions, and rows outside these scopes cannot be returned.
+    final candidates = (await _store.listByScopes(
+      targetScopes,
+    )).where((row) => row.isActive).toList();
+    final byId = {for (final entry in candidates) entry.id: entry};
+    final semantic = <String, double>{};
+    for (final hit in hits ?? const <MemorySemanticHit>[]) {
+      final entry = byId[hit.entryId];
+      if (entry != null &&
+          (hit.contentHash == null || hit.contentHash == entry.contentHash)) {
+        semantic[entry.id] = hit.score;
       }
     }
+    if (semanticIndex is RecoverableMemorySemanticIndex &&
+        semanticIndex.isReady &&
+        candidates.any((entry) => !semanticIndex.covers(entry))) {
+      unawaited(
+        _backfillScopes(targetScopes).then<void>(
+          (_) {},
+          onError: (Object e, StackTrace stack) {
+            developer.log(
+              'Memory backfill failed',
+              name: 'app_agent.memory',
+              error: e,
+              stackTrace: stack,
+            );
+          },
+        ),
+      );
+    }
 
-    // 2. Keyword ranking fallback (always available offline without model weights).
     final query = rawQuery.toLowerCase();
     final queryTokens = query
         .split(RegExp(r'\s+'))
@@ -522,15 +834,44 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
       }
     }
 
-    scored.sort((a, b) => b.score.compareTo(a.score));
-    final results = scored
-        .take(limit)
-        .map((s) => s.entry.toSummary())
-        .toList(growable: false);
-
+    scored.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      if (byScore != 0) return byScore;
+      final byDate = b.entry.updatedAt.compareTo(a.entry.updatedAt);
+      return byDate == 0 ? a.entry.id.compareTo(b.entry.id) : byDate;
+    });
+    // Reciprocal-rank fusion gives the full lexical index and the optional
+    // vector projection equal influence, including during a partial backfill.
+    final ranks = <String, double>{};
+    var rank = 0;
+    for (final id in semantic.keys) {
+      ranks[id] = 1 / (60 + ++rank);
+    }
+    rank = 0;
+    for (final match in scored) {
+      final id = match.entry.id;
+      ranks[id] = (ranks[id] ?? 0) + 1 / (60 + ++rank);
+    }
+    final ranked = ranks.keys.toList()
+      ..sort((a, b) {
+        final byRank = ranks[b]!.compareTo(ranks[a]!);
+        if (byRank != 0) return byRank;
+        if (semantic.containsKey(a) != semantic.containsKey(b)) {
+          return semantic.containsKey(a) ? 1 : -1;
+        }
+        return a.compareTo(b);
+      });
+    final results = [
+      for (final id in ranked.take(limit))
+        byId[id]!.toSummary(score: semantic[id]),
+    ];
     return {
-      'query': query,
-      'searchMode': 'keyword_fallback',
+      'query': rawQuery,
+      'searchMode': semantic.isEmpty
+          ? 'keyword_fallback'
+          : scored.any((match) => !semantic.containsKey(match.entry.id))
+          ? 'hybrid'
+          : 'semantic',
       'total': results.length,
       'results': results,
     };
@@ -546,17 +887,41 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     final scope = (requestedScope != null && requestedScope.isNotEmpty)
         ? requestedScope
         : (sessionId.isNotEmpty ? 'conversation:$sessionId' : 'global');
-    final provenance = (args['provenance'] as String?) ?? 'agent_inference';
+    if (!(await _scopes(agentId, [sessionId])).contains(scope)) {
+      return {
+        'status': 'scope_denied',
+        'error': 'Memory entry is outside allowed scopes',
+      };
+    }
+    // The model may describe a source but cannot attest a user statement.
+    // Verified user facts are created from transcript evidence by learning.
+    final reported = args['provenance'] as String?;
 
     final entry = MemoryEntry.create(
       scope: scope,
       content: content,
-      provenance: provenance,
+      provenance: 'agent_inference',
+      metadata: {if (reported != null) 'reportedProvenance': reported},
       sourceId: sessionId.isNotEmpty ? sessionId : agentId,
     );
 
-    await _store.store(entry);
-    await _semanticIndex?.upsert(entry);
+    final stored = await _store.transaction(() async {
+      final hash = MemoryEntry.normalizedHash(content);
+      if ((await _store.listByScopes({
+        scope,
+      })).any((row) => row.suppresses(hash))) {
+        return false;
+      }
+      await _store.store(entry);
+      return true;
+    });
+    if (!stored) {
+      return {
+        'status': 'suppressed',
+        'error': 'A prior memory revision suppresses this content',
+      };
+    }
+    await _projectMutation(entry.id);
 
     return {
       'status': 'stored',
@@ -574,37 +939,16 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
   ) async {
     final id = args['id'] as String;
     final content = (args['content'] as String).trim();
-    final provenance = args['provenance'] as String?;
-
-    final existing = await _store.getById(id);
-    if (existing == null) {
-      return {'id': id, 'updated': false, 'error': 'Memory entry not found'};
-    }
-    if (!_allowedScopes(sessionId, agentId).contains(existing.scope)) {
-      return {
-        'id': id,
-        'updated': false,
-        'error': 'Memory entry is outside allowed scopes',
-      };
-    }
-
-    final updated = await _store.update(
+    final result = await _reviseEntry(
       id: id,
-      content: content,
-      provenance: provenance,
+      scopes: await _scopes(agentId, [sessionId]),
+      actor: 'agent',
+      text: content,
+      provenance: 'agent_inference',
+      expectedRevision: args['revision'] as int?,
+      state: MemoryEntryState.active,
     );
-    if (updated == null) {
-      return {'id': id, 'updated': false, 'error': 'Memory entry not found'};
-    }
-    await _semanticIndex?.upsert(updated);
-    return {
-      'status': 'updated',
-      'updated': true,
-      'id': updated.id,
-      'contentHash': updated.contentHash,
-      'scope': updated.scope,
-      'provenance': updated.provenance,
-    };
+    return {...result, 'updated': result['status'] == 'updated'};
   }
 
   Future<Map<String, dynamic>> _deleteEntry(
@@ -612,20 +956,108 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     String sessionId,
     String? agentId,
   ) async {
-    final id = args['id'] as String;
-    final existing = await _store.getById(id);
-    if (existing != null &&
-        !_allowedScopes(sessionId, agentId).contains(existing.scope)) {
+    final result = await _reviseEntry(
+      id: args['id'] as String,
+      scopes: await _scopes(agentId, [sessionId]),
+      actor: 'agent',
+      state: MemoryEntryState.deleted,
+      expectedRevision: args['revision'] as int?,
+    );
+    return {...result, 'deleted': result['status'] == 'deleted'};
+  }
+
+  /// Inspector callers obtain [sessionIds] from the local agent's stored conversation bindings.
+  Future<List<MemoryEntry>> inspect({
+    required String agentId,
+    required Iterable<String> sessionIds,
+  }) async => _store.listByScopes(await _scopes(agentId, sessionIds));
+
+  Future<MemoryIndexProgress> backfillAgentIndex({
+    required String agentId,
+    required Iterable<String> sessionIds,
+  }) async => _backfillScopes(await _scopes(agentId, sessionIds));
+
+  bool? isIndexed(MemoryEntry entry) {
+    final index = _semanticIndex;
+    return index is RecoverableMemorySemanticIndex && index.isReady
+        ? index.covers(entry)
+        : null;
+  }
+
+  Future<Map<String, dynamic>> reviseFromInspector({
+    required String agentId,
+    required Iterable<String> sessionIds,
+    required String id,
+    required int expectedRevision,
+    required MemoryEntryState state,
+    String? content,
+  }) async => _reviseEntry(
+    id: id,
+    scopes: await _scopes(agentId, sessionIds),
+    actor: 'user',
+    expectedRevision: expectedRevision,
+    state: state,
+    text: content,
+  );
+
+  Future<Map<String, dynamic>> _reviseEntry({
+    required String id,
+    required Set<String> scopes,
+    required String actor,
+    required MemoryEntryState state,
+    int? expectedRevision,
+    String? text,
+    String? provenance,
+  }) async {
+    final result = await _store.transaction<Map<String, dynamic>>(() async {
+      final old = await _store.getById(id);
+      if (old == null || old.state == MemoryEntryState.deleted) {
+        return {'id': id, 'error': 'Memory entry not found'};
+      }
+      if (!scopes.contains(old.scope) || (actor != 'user' && !old.isActive)) {
+        return {'id': id, 'error': 'Memory entry is outside allowed scopes'};
+      }
+      if (expectedRevision != null && old.revision != expectedRevision) {
+        return {
+          'id': id,
+          'status': 'conflict',
+          'error': 'Memory revision changed',
+        };
+      }
+      if (text != null && text.trim().isEmpty) {
+        return {'id': id, 'error': 'Memory content is empty'};
+      }
+      if (text != null && actor != 'user') {
+        final hash = MemoryEntry.normalizedHash(text);
+        if ((await _store.listByScopes({
+          old.scope,
+        })).any((row) => row.suppresses(hash))) {
+          return {
+            'id': id,
+            'status': 'suppressed',
+            'error': 'A prior memory revision suppresses this content',
+          };
+        }
+      }
+      final entry = old.revise(
+        text: text?.trim(),
+        newState: state,
+        newProvenance: actor == 'user' && text != null
+            ? 'user_fact'
+            : provenance,
+        actor: actor,
+      );
+      await _store.store(entry);
       return {
         'id': id,
-        'deleted': false,
-        'error': 'Memory entry is outside allowed scopes',
+        'status': state == MemoryEntryState.deleted ? 'deleted' : 'updated',
+        'scope': entry.scope,
+        'contentHash': entry.contentHash,
+        'provenance': entry.provenance,
+        'revision': entry.revision,
       };
-    }
-    final removed = await _store.delete(id);
-    if (removed) {
-      await _semanticIndex?.delete(id);
-    }
-    return {'id': id, 'deleted': removed};
+    });
+    if (!result.containsKey('error')) await _projectMutation(id);
+    return result;
   }
 }
