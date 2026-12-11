@@ -7,6 +7,7 @@ import 'package:app_agent/app_agent.dart';
 import 'package:app_database/app_database.dart';
 import 'package:app_secure_storage/app_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:path/path.dart' as p;
 
 class _Vault extends Fake implements VaultRepository {
@@ -25,6 +26,8 @@ class _Vault extends Fake implements VaultRepository {
 }
 
 class _Runner implements AgentRunner {
+  Completer<void>? hold;
+  final entered = Completer<void>();
   final calls = <String>[];
   @override
   Stream<ChatAgentEvent> runStream({
@@ -42,9 +45,11 @@ class _Runner implements AgentRunner {
     void Function()? onFirstToken,
   }) async* {
     expect(allowedTools, isEmpty);
-    expect(maxTurns, 1);
+    if (runId.startsWith('gateway:')) expect(maxTurns, 1);
     expect(modelConfig.allowFallbackToCloud, false);
     calls.add(userPrompt);
+    if (!entered.isCompleted) entered.complete();
+    await hold?.future;
     yield AgentRunCompletedEvent(
       runId: runId,
       sessionId: sessionId,
@@ -68,6 +73,7 @@ void main() {
   late RunCoordinator runs;
   late AgentGateway host;
   late AgentScheduler scheduler;
+  late GoalCoordinator goals;
   late RemoteGatewayClient client;
   late GatewayPair pair;
   late Uri uri;
@@ -99,7 +105,14 @@ void main() {
       ),
     );
     scheduler = AgentScheduler(db, runs, workspaces);
-    host = AgentGateway(workspaces, vault, runs: runs, scheduler: scheduler);
+    goals = GoalCoordinator(db, runs, workspaces);
+    host = AgentGateway(
+      workspaces,
+      vault,
+      runs: runs,
+      goals: goals,
+      scheduler: scheduler,
+    );
     expect(host.port, isNull);
     pair = await host.pair('agent', 'session', 'Phone');
     final port = await host.start();
@@ -111,6 +124,7 @@ void main() {
     await client.close();
     await host.close();
     await scheduler.close();
+    await goals.close();
     await runs.close();
     await db.close();
     await temp.delete(recursive: true);
@@ -195,6 +209,144 @@ void main() {
         root: project.path,
       );
       expect(await status('/v1/snapshot', auth: pair.token), 403);
+    },
+  );
+  test(
+    'unattended commands resume, queue and steer only the bound tool-free goal',
+    () async {
+      await goals.start();
+      final grant = (await workspaces.binding('agent', 'session'))!;
+      Future<void> seed(
+        String id, {
+        List<String>? tools = const [],
+        ModelConfig model = const ModelConfig(),
+        String? pin,
+        String session = 'session',
+      }) async {
+        await db
+            .into(db.agentGoalTable)
+            .insert(
+              AgentGoalTableCompanion.insert(
+                id: id,
+                agentId: 'agent',
+                sessionId: session,
+                workspaceId: Value(grant.workspaceId),
+                status: 'paused',
+                attempts: const Value(1),
+                contractJson: jsonEncode({
+                  'schemaVersion': 1,
+                  'outcome': 'Read',
+                  'verification': [
+                    {'kind': 'fileContains', 'path': 'note', 'text': 'ok'},
+                  ],
+                  'boundaries': {
+                    'hostId': 'local',
+                    'workspaceId': grant.workspaceId,
+                    'grantVersion': pin ?? grant.grantVersion,
+                    'allowedTools': tools,
+                    'allowedChildAgents': [],
+                    'approvalPolicy': 'ask',
+                  },
+                }),
+                budgetJson: jsonEncode({
+                  'maxSteps': 3,
+                  'maxTokens': 2000,
+                  'maxTools': 0,
+                  'maxRetries': 1,
+                  'maxAgents': 1,
+                  'maxDepth': 0,
+                  'elapsedMs': 60000,
+                }),
+                checksJson: '[]',
+                planJson: '[]',
+                modelConfigJson: jsonEncode(model.toWire()),
+              ),
+            );
+      }
+
+      await seed('reader');
+      await seed('open', tools: null);
+      await seed('writer', tools: ['write_file']);
+      await seed('oldGrant', pin: 'revoked');
+      await seed('cloud', model: const ModelConfig(allowFallbackToCloud: true));
+      await seed('other', session: 'other');
+      final state = await client.connect(uri.toString(), pair.token);
+      expect(
+        (state['tasks'] as List)
+            .where((t) => t['readOnlyControls'] == true)
+            .map((t) => t['id']),
+        ['reader'],
+      );
+      for (final id in ['open', 'writer', 'cloud', 'oldGrant', 'other']) {
+        await expectLater(
+          client.submit({
+            'id': 'bad-$id',
+            'kind': 'goalResume',
+            'target': id,
+            'revision': 0,
+          }),
+          throwsA(isA<GatewayProblem>()),
+        );
+      }
+      final queued = {
+        'id': 'queue',
+        'kind': 'goalQueue',
+        'target': 'reader',
+        'revision': 0,
+        'prompt': 'Review the existing summary',
+      };
+      final ack = await client.submit(queued);
+      expect(ack['status'], 'applied');
+      expect(await client.submit(queued), ack);
+      await expectLater(
+        client.submit({...queued, 'revision': 99}),
+        throwsA(isA<GatewayProblem>()),
+      );
+      await expectLater(
+        client.submit({...queued, 'id': 'new-file', 'path': 'different.txt'}),
+        throwsA(isA<GatewayProblem>()),
+      );
+      expect((await db.select(db.agentCommandTable).get()).length, 1);
+      runner.hold = Completer<void>();
+      try {
+        final goal = await goals.get('reader');
+        final resume = {
+          'id': 'resume',
+          'kind': 'goalResume',
+          'target': 'reader',
+          'revision': goal.revision,
+        };
+        await expectLater(
+          client.submit({...resume, 'revision': 99}),
+          throwsA(isA<GatewayProblem>()),
+        );
+        expect((await client.submit(resume))['status'], 'applied');
+        await runner.entered.future.timeout(const Duration(seconds: 5));
+        expect(runner.calls.single, contains('Review the existing summary'));
+        final running = await goals.get('reader');
+        expect(
+          (await client.submit({
+            'id': 'steer',
+            'kind': 'goalSteer',
+            'target': 'reader',
+            'revision': running.revision,
+            'prompt': 'Focus the summary',
+          }))['status'],
+          'applied',
+        );
+        final rows = await db.select(db.agentCommandTable).get();
+        expect(rows.map((r) => r.kind), ['queue', 'resume', 'steer']);
+        expect(rows.every((r) => r.caller == pair.id), true);
+        expect(await host.pending(pair.id).first, isEmpty);
+        await goals.command(
+          id: 'reader',
+          commandId: 'local-pause',
+          kind: 'pause',
+          caller: 'local-ui',
+        );
+      } finally {
+        runner.hold!.complete();
+      }
     },
   );
   test(

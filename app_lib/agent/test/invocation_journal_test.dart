@@ -31,6 +31,55 @@ void main() {
   tearDown(() => db.close());
 
   test(
+    'three consecutive matching failures record a denial before a fourth dispatch',
+    () async {
+      const name = 'memory_search';
+      const first = '{"query":"term","option":{"a":1,"b":2}}';
+      const reordered = '{"option":{"b":2,"a":1},"query":"term"}';
+      for (var n = 0; n < 3; n++) {
+        final id = '$n:call';
+        final args = n.isEven ? first : reordered;
+        expect(await journal.begin(runId, id, name, args), {'allowed': true});
+        await journal.finish(
+          runId,
+          id,
+          ToolInvocationReceipt(
+            runId: runId,
+            callId: 'call',
+            invocationId: id,
+            toolName: name,
+            arguments: args,
+            status: InvocationStatus.failed,
+            result: 'check failed',
+            isError: true,
+            timestamp: DateTime.now(),
+          ),
+        );
+      }
+      final denial = await journal.begin(runId, '3:call', name, reordered);
+      expect(denial.containsKey('allowed'), isFalse);
+      expect(denial['denied'], contains('Three consecutive'));
+      expect(denial['receipt']['errorType'], 'RepeatedToolFailure');
+      final saved = await (db.select(
+        db.agentInvocationTable,
+      )..where((i) => i.invocationId.equals('3:call'))).getSingle();
+      expect(saved.status, 'failed');
+      expect(jsonDecode(saved.receiptJson!), denial['receipt']);
+      final replay = await InvocationJournal(
+        db,
+      ).begin(runId, '3:call', name, reordered);
+      expect(replay['receipt'], denial['receipt']);
+      expect(
+        await journal.begin(runId, '4:call', name, '{"query":"changed"}'),
+        {'allowed': true},
+      );
+      expect(await journal.begin(runId, '5:call', name, first), {
+        'allowed': true,
+      });
+    },
+  );
+
+  test(
     'a fresh scheduled session loses access when the source grant changes',
     () async {
       await db

@@ -10,6 +10,37 @@ typedef WorkspaceToolCaller =
 const _string = {'type': 'string'};
 const _integer = {'type': 'integer'};
 
+const scheduleToolNames = {
+  'schedule_create',
+  'schedule_toggle',
+  'schedule_delete',
+};
+final scheduleToolDefinitions = [
+  _tool(
+    'schedule_create',
+    'Request local approval to schedule a read-only HEARTBEAT.md inspection for the current agent and workspace. Interval is 15–1440 minutes. Returns the schedule ID.',
+    {
+      'intervalMinutes': {'type': 'integer', 'minimum': 15, 'maximum': 1440},
+    },
+    ['intervalMinutes'],
+  ),
+  _tool(
+    'schedule_toggle',
+    'Request local approval to enable or pause a monitor created by this conversation.',
+    {
+      'id': _string,
+      'enabled': {'type': 'boolean'},
+    },
+    ['id', 'enabled'],
+  ),
+  _tool(
+    'schedule_delete',
+    'Request local approval to archive a monitor created by this conversation, preserving its history.',
+    {'id': _string},
+    ['id'],
+  ),
+];
+
 final readArtifactTool = _tool(
   'read_artifact',
   'Read original artifact bytes from this session. Offsets count bytes. Set base64 for exact binary or UTF-8 boundary handling. Maximum 1024 bytes per call.',

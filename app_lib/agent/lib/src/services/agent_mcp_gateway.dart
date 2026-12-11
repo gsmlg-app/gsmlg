@@ -45,8 +45,9 @@ class AgentMcpGateway {
         final value = jsonDecode(encoded) as Map<String, dynamic>;
         if (value['enabled'] == false ||
             value['id'] is! String ||
-            (value['tools'] as List? ?? []).isEmpty)
+            (value['tools'] as List? ?? []).isEmpty) {
           continue;
+        }
         servers.add({
           ...value,
           'source': 'profile:${value['id']}',
@@ -79,8 +80,9 @@ class AgentMcpGateway {
     final environment = Map<String, String>.from(server['env'] as Map? ?? {});
     Future<String> secret(String ref) async {
       final value = await secrets.read(ref);
-      if (value == null || value.isEmpty)
+      if (value == null || value.isEmpty) {
         throw StateError('MCP credential unavailable');
+      }
       return value;
     }
 
@@ -97,8 +99,9 @@ class AgentMcpGateway {
           headers['x-api-key'] = value;
         case 'customHeader':
           final key = server['authHeaderName'] as String?;
-          if (key == null || key.isEmpty)
+          if (key == null || key.isEmpty) {
             throw StateError('Missing MCP header name');
+          }
           headers[key] = value;
         default:
           headers['Authorization'] = 'Bearer $value';
@@ -118,8 +121,9 @@ class AgentMcpGateway {
         ),
       );
     }
-    if (server['type'] != 'stdio')
+    if (server['type'] != 'stdio') {
       throw StateError('Unsupported MCP transport');
+    }
     return McpConnectionTarget(
       scope: scope,
       configurationRevision: revision,
@@ -144,8 +148,9 @@ class AgentMcpGateway {
       final source = server['source'] as String;
       final prefix = 'mcp_${_identifier(server['namespace'] as String)}_';
       if (allowedTools != null &&
-          !allowedTools.any((name) => name.startsWith(prefix)))
+          !allowedTools.any((name) => name.startsWith(prefix))) {
         continue;
+      }
       try {
         final target = await _resolve(scope, server);
         final tools = await pool.list(target, cancelToken: cancelToken);
@@ -157,8 +162,9 @@ class AgentMcpGateway {
           final name = tool['name'] as String;
           if (selected != null && !selected.contains(name)) continue;
           final chatName = '$prefix${_identifier(name)}';
-          if (allowedTools != null && !allowedTools.contains(chatName))
+          if (allowedTools != null && !allowedTools.contains(chatName)) {
             continue;
+          }
           if (chatName.length > 64 || ambiguous.contains(chatName)) continue;
           if (catalog._routes.containsKey(chatName)) {
             ambiguous.add(chatName);
@@ -175,8 +181,9 @@ class AgentMcpGateway {
           });
         }
       } catch (_) {
-        if (cancelToken?.isCancelled == true)
+        if (cancelToken?.isCancelled == true) {
           throw StateError('MCP discovery cancelled');
+        }
         // Avoid surfacing endpoint-controlled error payloads or credentials.
         catalog.unavailable.add(source);
       }
@@ -199,8 +206,9 @@ class AgentMcpGateway {
     if (matches.length != 1) throw StateError('MCP configuration changed');
     final server = matches.single;
     final target = await _resolve(scope, server);
-    if (target.key != route.key)
+    if (target.key != route.key) {
       throw StateError('MCP configuration or credentials changed');
+    }
     await authorize();
     if (cancelToken.isCancelled) throw StateError('MCP request cancelled');
     final response = await pool.call(

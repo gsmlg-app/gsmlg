@@ -5,6 +5,8 @@ import 'package:app_agent/app_agent.dart';
 import 'package:app_database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:isolate_orchestrator/isolate_orchestrator.dart';
+import 'support/desktop_agent_fixtures.dart';
 
 void main() {
   late AppDatabase db;
@@ -326,6 +328,102 @@ void main() {
       expect(await AgentPluginRepository(db).installed('a'), isEmpty);
       expect((await workspaces.context('a', 's'))['skills'], hasLength(1));
       expect(await plugins.installed('b'), isEmpty);
+    },
+  );
+  test(
+    'explicit and description selections load a pinned skill and advertise only permitted tools to the provider',
+    () async {
+      final project = await Directory(p.join(temp.path, 'notes')).create();
+      final skill = await Directory(
+        p.join(project.path, '.agents', 'skills', 'inspect-notes'),
+      ).create(recursive: true);
+      await File(p.join(skill.path, 'SKILL.md')).writeAsString(
+        '---\nname: inspect-notes\ndescription: Inspect weekly release notes\nallowed-tools: [read_file, list_files]\n---\nCheck the release heading against the calendar.',
+      );
+      await workspaces.bind(agentId: 'a', sessionId: 's', root: project.path);
+      final hub = IsolateHub();
+      await hub.start();
+      final llm = FixtureLlmServer()..mode = 'verified';
+      await llm.start();
+      final server = AgentServicesServer(
+        secrets: FixtureSecrets(),
+        data: FixtureToolData(),
+        localLlm: FixtureNoLocal(),
+        workspaces: workspaces,
+      );
+      final host = AgentHost(
+        logIngest: null,
+        hub: hub,
+        services: server,
+        secrets: FixtureSecrets(),
+        loadDefinition: (id) async => AgentDefinition(
+          id: id,
+          name: id,
+          config: const ModelConfig(),
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        ),
+      );
+      addTearDown(() async {
+        await host.dispose();
+        await hub.stop();
+        await server.close();
+        await llm.close();
+      });
+      final parent = {'read_skill', 'read_file', 'write_file'};
+      for (final (n, input) in [
+        r'$inspect-notes please',
+        'Please inspect weekly release notes',
+      ].indexed) {
+        final stream = host.runStream(
+          runId: 'verify-skill-$n',
+          sessionId: 's',
+          agentId: 'a',
+          modelConfig: ModelConfig(
+            inferenceMode: ChatInferenceMode.remote,
+            remoteBaseUrl: llm.baseUrl,
+            remoteModel: 'fake-model',
+            remoteAccountId: 7,
+          ),
+          historyMessages: const [],
+          userPrompt: input,
+          allowedTools: parent,
+        );
+        final events = await stream.map((e) {
+          if (e is ModelTurnCompletedEvent) e.acknowledge();
+          if (e is ToolCallCompletedEvent) e.acknowledge();
+          return e;
+        }).toList();
+        expect(events.last, isA<AgentRunCompletedEvent>());
+        final request = llm.requests.last;
+        expect(
+          request['messages'].toString(),
+          contains('Check the release heading against the calendar.'),
+        );
+        expect([
+          for (final tool in request['tools'] as List) tool['function']['name'],
+        ], unorderedEquals(['read_skill', 'read_file']));
+      }
+      final restricted = AgentServicesClient(
+        server.bindRun(
+          'restricted',
+          'a',
+          's',
+          allowedTools: parent,
+          userPrompt: r'$inspect-notes',
+        ),
+      );
+      addTearDown(restricted.close);
+      // The host also enforces the selected schema if an isolate skips discovery.
+      await expectLater(
+        restricted.beginInvocation('1:attempt', 'write_file', '{}'),
+        throwsA(anything),
+      );
+      final snapshot = await restricted.workspaceContext();
+      expect(
+        snapshot['skillTools'],
+        unorderedEquals(['read_skill', 'read_file']),
+      );
     },
   );
 }

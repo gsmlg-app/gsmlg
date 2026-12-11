@@ -57,8 +57,8 @@ class ScopedSkillCatalog {
         'body': body,
         'references': references,
         'resourceNames': references.keys.toList(),
-        if (managedId != null) 'managedId': managedId,
-        if (path != null) 'path': path,
+        'managedId': ?managedId,
+        'path': ?path,
       });
     }
 
@@ -75,8 +75,9 @@ class ScopedSkillCatalog {
       Set<String> skip = const {},
     }) async {
       if (await FileSystemEntity.type(root.path, followLinks: false) !=
-          FileSystemEntityType.directory)
+          FileSystemEntityType.directory) {
         return;
+      }
       final canonical = await root.resolveSymbolicLinks();
       if (!p.equals(canonical, root.path)) return;
       var visited = 0;
@@ -86,15 +87,16 @@ class ScopedSkillCatalog {
         final file = File(p.join(dir.path, 'SKILL.md'));
         if (await FileSystemEntity.type(file.path, followLinks: false) !=
                 FileSystemEntityType.file ||
-            !p.isWithin(canonical, await file.resolveSymbolicLinks()))
+            !p.isWithin(canonical, await file.resolveSymbolicLinks())) {
           continue;
+        }
         final handle = await file.open();
         try {
           final bytes = await handle.read(maxBytes + 1);
           if (bytes.length > maxBytes) continue;
           final body = utf8.decode(bytes);
           final skill = AgentLearningService.parseSkill(body);
-          if (skill != null)
+          if (skill != null) {
             add(
               source,
               skill.name,
@@ -104,6 +106,7 @@ class ScopedSkillCatalog {
               path: file.path,
               references: await captureSkillReferences(file.parent),
             );
+          }
         } on FormatException {
           continue;
         } finally {
@@ -116,8 +119,9 @@ class ScopedSkillCatalog {
       final path = p.join(workspace.root, '.agents', 'skills');
       if (await Directory(path).exists()) {
         final real = await workspace.resolve(path);
-        if (p.equals(path, real))
+        if (p.equals(path, real)) {
           await scan(Directory(real), 'workspace:$workspaceId', 3);
+        }
       }
     }
     for (final row in managed) {
@@ -125,7 +129,7 @@ class ScopedSkillCatalog {
       if (data['enabled'] != true) continue;
       final body = data['body'] as String,
           skill = AgentLearningService.parseSkill(body);
-      if (skill != null)
+      if (skill != null) {
         add(
           'agent:$agentId',
           skill.name,
@@ -134,6 +138,7 @@ class ScopedSkillCatalog {
           2,
           managedId: row.id,
         );
+      }
     }
     await scan(
       Directory(p.join(home.path, 'skills')),
@@ -164,6 +169,62 @@ class ScopedSkillCatalog {
           : priority;
     });
     return rows;
+  }
+
+  /// Select an explicit source-qualified ID or visible alias before considering
+  /// a description match. Ambiguous descriptions remain in the normal catalog.
+  static Map? select(List rows, String input) {
+    final skills = rows.cast<Map>();
+    final text = String.fromCharCodes(input.runes.take(4096)).trim();
+    final token = RegExp(r'(?:^|\s)\$([^\s,;]+)').firstMatch(text)?.group(1);
+    if (token != null) {
+      return skills
+          .where((s) => s['id'] == token || s['name'] == token)
+          .firstOrNull;
+    }
+    Set<String> words(String value) => RegExp(r'[\p{L}\p{N}]+', unicode: true)
+        .allMatches(value.toLowerCase())
+        .map((m) => m.group(0)!)
+        .where((w) => w.length >= 3)
+        .toSet();
+    final query = words(text);
+    final matches = <Map>[];
+    final names = <String>{};
+    for (final skill in skills) {
+      if (!names.add(skill['name'] as String)) continue;
+      final terms = words(skill['description'] as String);
+      if (terms.length >= 3 && query.containsAll(terms) ||
+          terms.isNotEmpty &&
+              (skill['description'] as String).length >= 6 &&
+              (skill['description'] as String).toLowerCase() ==
+                  text.toLowerCase()) {
+        matches.add(skill);
+      }
+    }
+    return matches.length == 1 ? matches.single : null;
+  }
+
+  static Set<String> toolsFor(Map selected, Set<String>? parent) {
+    final lines = (selected['body'] as String).split('\n');
+    final header = lines.skip(1).takeWhile((line) => line.trim() != '---');
+    final declaration = header
+        .where((l) => RegExp(r'^(?:allowed-tools|tools):').hasMatch(l))
+        .firstOrNull;
+    final tools = {
+      'read_skill',
+      'list_skills',
+      'read_artifact',
+      if (declaration == null) ...[
+        'read_file',
+        'list_files',
+        'search_files',
+      ] else
+        ...declaration
+            .substring(declaration.indexOf(':') + 1)
+            .split(RegExp(r"""[\s,\[\]"']+"""))
+            .where((name) => RegExp(r'^[a-zA-Z0-9_]{1,128}$').hasMatch(name)),
+    };
+    return parent == null ? tools : tools.intersection(parent);
   }
 
   static List<Map<String, dynamic>> descriptions(List rows) => [

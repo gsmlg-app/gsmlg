@@ -12,7 +12,8 @@ class AgentRunTable extends Table {
   TextColumn get requestHash => text()();
   TextColumn get requestJson => text()();
   TextColumn get status => text()();
-  BoolColumn get stopRequested => boolean().withDefault(const Constant(false))();
+  BoolColumn get stopRequested =>
+      boolean().withDefault(const Constant(false))();
   IntColumn get ownerEpoch => integer().withDefault(const Constant(0))();
   IntColumn get revision => integer().withDefault(const Constant(0))();
 }
@@ -59,7 +60,9 @@ class AgentApprovalTable extends Table {
   Set<Column> get primaryKey => {id};
 
   @override
-  List<Set<Column>> get uniqueKeys => [{runId, invocationId}];
+  List<Set<Column>> get uniqueKeys => [
+        {runId, invocationId}
+      ];
 }
 
 class AgentGoalTable extends Table {
@@ -110,5 +113,7 @@ class AgentChildTable extends Table {
   Set<Column> get primaryKey => {id};
 
   @override
-  List<Set<Column>> get uniqueKeys => [{parentRunId, spawnId}];
+  List<Set<Column>> get uniqueKeys => [
+        {parentRunId, spawnId}
+      ];
 }

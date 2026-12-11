@@ -236,8 +236,9 @@ class DartMcpToolClient {
           var count = 0;
           final limited = stream.map((chunk) {
             count += chunk.length;
-            if (count > maxBytes)
+            if (count > maxBytes) {
               throw const FormatException('MCP response exceeds size limit');
+            }
             return chunk;
           });
           if (response.headers
@@ -257,20 +258,25 @@ class DartMcpToolClient {
               data.clear();
               if (frame == '[DONE]') break;
               final item = jsonDecode(frame) as Map;
-              if (method == 'initialize' && item['id'] == id)
+              if (method == 'initialize' && item['id'] == id) {
                 protocol =
                     (item['result'] as Map?)?['protocolVersion'] as String?;
+              }
               receive(frame);
-              if (id != null && item['id'] == id && !item.containsKey('method'))
+              if (id != null &&
+                  item['id'] == id &&
+                  !item.containsKey('method')) {
                 break;
+              }
             }
           } else {
             final text = await utf8.decoder.bind(limited).join();
             if (text.trim().isEmpty) return;
             final item = jsonDecode(text) as Map;
-            if (method == 'initialize' && item['id'] == id)
+            if (method == 'initialize' && item['id'] == id) {
               protocol =
                   (item['result'] as Map?)?['protocolVersion'] as String?;
+            }
             receive(text);
           }
         } on DioException catch (error, stack) {

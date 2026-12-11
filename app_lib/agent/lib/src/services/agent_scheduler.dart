@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:app_database/app_database.dart';
 import 'package:cron/cron.dart';
+import 'package:crypto/crypto.dart';
+import 'package:app_logging/app_logging.dart';
 import 'package:drift/drift.dart';
 import 'package:timezone/data/latest.dart' as zones;
 import 'package:timezone/timezone.dart' as tz;
@@ -10,7 +12,6 @@ import 'package:timezone/timezone.dart' as tz;
 import '../agent/run_coordinator.dart';
 import 'invocation_journal.dart';
 import 'workspace_tools.dart' show scheduleToolNames;
-import 'package:crypto/crypto.dart';
 import '../models/message.dart';
 import '../models/inference.dart';
 import '../repositories/agent_repository.dart';
@@ -86,11 +87,16 @@ class AgentScheduler {
 
   void start() {
     if (_clock != null || _closed) return;
-    _clock = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) => unawaited(tick()),
+    _clock = Timer.periodic(const Duration(seconds: 15), (_) => _wake());
+    _wake();
+  }
+
+  void _wake() {
+    unawaited(
+      tick().catchError((Object error, StackTrace trace) {
+        AppLogger().e('Scheduled maintenance failed', error, trace);
+      }),
     );
-    unawaited(tick());
   }
 
   Future<void> configure({
@@ -126,68 +132,70 @@ class AgentScheduler {
         (reuseSession && boundSession == null)) {
       throw ArgumentError('Invalid scheduled task configuration');
     }
-    final configuredAgent = await AgentRepository(db).get(agentId);
-    if (localModelOnly &&
-        configuredAgent?.config.inferenceMode != ChatInferenceMode.local) {
-      throw StateError('Scheduled task requires an on-device model');
-    }
-    if (configuredAgent == null) {
-      throw StateError('Agent unavailable');
-    }
-    final workspace = boundSession == null
-        ? null
-        : await workspaces.current(agentId, boundSession);
-    final binding = boundSession == null
-        ? null
-        : await (db.select(db.agentWorkspaceBindingTable)..where(
-                (b) =>
-                    b.agentId.equals(agentId) &
-                    b.sessionId.equals(boundSession),
-              ))
-              .getSingleOrNull();
-    final conversation = boundSession == null
-        ? null
-        : await (db.select(
-            db.chatConversationTable,
-          )..where((row) => row.id.equals(boundSession))).getSingleOrNull();
-    if (boundSession != null &&
-        (conversation != null && conversation.agentId != agentId ||
-            conversation == null && (binding == null || reuseSession))) {
-      throw StateError('Schedule requires a session belonging to this agent');
-    }
-    if (heartbeat && workspace == null) {
-      throw StateError('Heartbeat requires a granted workspace');
-    }
-    await db
-        .into(db.agentScheduleTable)
-        .insert(
-          AgentScheduleTableCompanion.insert(
-            id: id,
-            agentId: agentId,
-            workspaceId: Value(workspace?.id),
-            nextAt: Value(first.toUtc()),
-            configJson: jsonEncode({
-              'schemaVersion': 1,
-              'prompt': prompt,
-              'zone': zone,
-              'cron': cron,
-              'intervalSeconds': interval?.inSeconds,
-              'session': boundSession,
-              'reuse': reuseSession,
-              'requiresConversation': conversation != null,
-              'grant': binding?.grantVersion,
-              'heartbeat': heartbeat,
-              'localModelOnly': localModelOnly,
-              'catchUp': catchUp,
-              'overlap': overlap,
-              'maxRetries': maxRetries,
-              'startHour': startHour,
-              'endHour': endHour,
-              'timeoutSeconds': timeout.inSeconds,
-              'channel': deliveryChannel,
-            }),
-          ),
-        );
+    await db.transaction(() async {
+      final configuredAgent = await AgentRepository(db).get(agentId);
+      if (localModelOnly &&
+          configuredAgent?.config.inferenceMode != ChatInferenceMode.local) {
+        throw StateError('Scheduled task requires an on-device model');
+      }
+      if (configuredAgent == null) {
+        throw StateError('Agent unavailable');
+      }
+      final workspace = boundSession == null
+          ? null
+          : await workspaces.current(agentId, boundSession);
+      final binding = boundSession == null
+          ? null
+          : await (db.select(db.agentWorkspaceBindingTable)..where(
+                  (b) =>
+                      b.agentId.equals(agentId) &
+                      b.sessionId.equals(boundSession),
+                ))
+                .getSingleOrNull();
+      final conversation = boundSession == null
+          ? null
+          : await (db.select(
+              db.chatConversationTable,
+            )..where((row) => row.id.equals(boundSession))).getSingleOrNull();
+      if (boundSession != null &&
+          (conversation != null && conversation.agentId != agentId ||
+              conversation == null && (binding == null || reuseSession))) {
+        throw StateError('Schedule requires a session belonging to this agent');
+      }
+      if (heartbeat && workspace == null) {
+        throw StateError('Heartbeat requires a granted workspace');
+      }
+      await db
+          .into(db.agentScheduleTable)
+          .insert(
+            AgentScheduleTableCompanion.insert(
+              id: id,
+              agentId: agentId,
+              workspaceId: Value(workspace?.id),
+              nextAt: Value(first.toUtc()),
+              configJson: jsonEncode({
+                'schemaVersion': 1,
+                'prompt': prompt,
+                'zone': zone,
+                'cron': cron,
+                'intervalSeconds': interval?.inSeconds,
+                'session': boundSession,
+                'reuse': reuseSession,
+                'requiresConversation': conversation != null,
+                'grant': binding?.grantVersion,
+                'heartbeat': heartbeat,
+                'localModelOnly': localModelOnly,
+                'catchUp': catchUp,
+                'overlap': overlap,
+                'maxRetries': maxRetries,
+                'startHour': startHour,
+                'endHour': endHour,
+                'timeoutSeconds': timeout.inSeconds,
+                'channel': deliveryChannel,
+              }),
+            ),
+          );
+    });
   }
 
   Future<Map<String, dynamic>> applyApprovedTool(
@@ -200,8 +208,9 @@ class AgentScheduler {
     required String tool,
     required Map<String, dynamic> args,
   }) => db.transaction(() async {
-    if (!scheduleToolNames.contains(tool))
+    if (!scheduleToolNames.contains(tool)) {
       throw ArgumentError('Unknown scheduling operation');
+    }
     await journal.checkOwner(runId, epoch);
     await journal.requireInvocationDispatch(runId, invocationId, tool, args);
     final run = await (db.select(
@@ -213,8 +222,9 @@ class AgentScheduler {
         run.agentId != agentId ||
         grant == null ||
         agent == null ||
-        !(agent.allowedTools?.contains(tool) ?? true))
+        !(agent.allowedTools?.contains(tool) ?? true)) {
       throw StateError('Schedule permission unavailable');
+    }
     final authorization =
         await (db.update(db.agentApprovalTable)..where(
               (a) =>
@@ -225,22 +235,25 @@ class AgentScheduler {
                   a.consumedAt.isNotNull(),
             ))
             .write(const AgentApprovalTableCompanion(status: Value('applied')));
-    if (authorization != 1)
+    if (authorization != 1) {
       throw StateError('A matching local approval is required');
+    }
     if (tool == 'schedule_create') {
       final interval = args['intervalMinutes'];
       if (args.length != 1 ||
           interval is! int ||
           interval < 15 ||
-          interval > 1440)
+          interval > 1440) {
         throw ArgumentError('Invalid monitoring interval');
+      }
       final existing =
           await (db.select(db.agentScheduleTable)
                 ..where((s) => s.agentId.equals(agentId) & s.nextAt.isNotNull())
                 ..limit(8))
               .get();
-      if (existing.length >= 8)
+      if (existing.length >= 8) {
         throw StateError('Agent monitoring schedule limit reached');
+      }
       final id =
           'tool-schedule-${sha256.convert(utf8.encode(jsonEncode([runId, invocationId])))}';
       final cadence = Duration(minutes: interval);
@@ -259,8 +272,9 @@ class AgentScheduler {
     final id = args['id'];
     if (id is! String ||
         !id.startsWith('tool-schedule-') ||
-        args.length != (tool == 'schedule_toggle' ? 2 : 1))
+        args.length != (tool == 'schedule_toggle' ? 2 : 1)) {
       throw ArgumentError('Invalid schedule target');
+    }
     final row =
         await (db.select(db.agentScheduleTable)..where(
               (s) =>
@@ -277,8 +291,9 @@ class AgentScheduler {
     final config = row == null ? null : jsonDecode(row.configJson) as Map;
     if (source == null ||
         config?['session'] != sessionId ||
-        config?['grant'] != source.grantVersion)
+        config?['grant'] != source.grantVersion) {
       throw StateError('Schedule outside current workspace and session');
+    }
     if (tool == 'schedule_delete') {
       await archive(id);
       return {'id': id, 'archived': true};
@@ -578,7 +593,7 @@ class AgentScheduler {
               ))
               .getSingleOrNull();
     if (agent == null) issue = 'Agent was removed';
-    if (c['requiresConversation'] == true) {
+    if (c['requiresConversation'] == true || c['reuse'] == true) {
       final conversation =
           await (db.select(db.chatConversationTable)..where(
                 (s) =>
@@ -586,8 +601,9 @@ class AgentScheduler {
                     s.agentId.equals(schedule.agentId),
               ))
               .getSingleOrNull();
-      if (conversation == null)
+      if (conversation == null) {
         issue = 'Scheduled conversation is no longer available';
+      }
     }
     if (c['localModelOnly'] == true &&
         agent?.config.inferenceMode != ChatInferenceMode.local) {
@@ -596,6 +612,19 @@ class AgentScheduler {
     if (workspace?.id != schedule.workspaceId ||
         grant?.grantVersion != c['grant']) {
       issue = 'Workspace grant changed';
+    }
+    if (retry && grant != null && c['reuse'] != true) {
+      final copied =
+          await (db.select(db.agentWorkspaceBindingTable)..where(
+                (b) =>
+                    b.sessionId.equals(session) &
+                    b.agentId.equals(schedule.agentId),
+              ))
+              .getSingleOrNull();
+      if (copied?.workspaceId != grant.workspaceId ||
+          copied?.grantVersion != grant.grantVersion) {
+        issue = 'Scheduled workspace grant changed';
+      }
     }
     var prompt = c['prompt'] as String;
     if (issue == null && c['heartbeat'] == true) {

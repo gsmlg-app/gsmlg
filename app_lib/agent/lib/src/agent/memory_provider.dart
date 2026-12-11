@@ -281,8 +281,9 @@ class DriftMemoryStore implements MemoryStore {
     required String query,
     required int limit,
   }) async {
-    if (query.trim().isEmpty || query.length > 512)
+    if (query.trim().isEmpty || query.length > 512) {
       throw ArgumentError('Expected 1–512 search characters');
+    }
     final rows = await _db
         .customSelect(
           '''
@@ -626,8 +627,9 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     switch (toolName) {
       case 'session_search':
         final store = _store;
-        if (store is! DriftMemoryStore || effectiveAgentId == null)
+        if (store is! DriftMemoryStore || effectiveAgentId == null) {
           return {'error': 'Persistent scoped transcripts unavailable'};
+        }
         return {
           'results': await store.searchHistory(
             agentId: effectiveAgentId,
@@ -652,8 +654,9 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
   final _ephemeralAccess = <String, MemoryScopeAccess>{};
   Future<MemoryScopeAccess> scopeAccess(String agentId) async {
     final store = _store;
-    if (store is! DriftMemoryStore)
+    if (store is! DriftMemoryStore) {
       return _ephemeralAccess[agentId] ?? const MemoryScopeAccess();
+    }
     final db = store._db;
     final row =
         await (db.select(db.agentKnowledgeTable)..where(
@@ -662,8 +665,9 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
             .getSingleOrNull();
     if (row == null) return const MemoryScopeAccess();
     final value = jsonDecode(row.payloadJson) as Map;
-    if (value['schemaVersion'] != 1)
+    if (value['schemaVersion'] != 1) {
       throw const FormatException('Unknown memory policy version');
+    }
     return MemoryScopeAccess(
       read: (value['read'] as List).cast<String>().toSet(),
       write: (value['write'] as List).cast<String>().toSet(),
@@ -676,8 +680,9 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
     required bool write,
     required bool allow,
   }) async {
-    if (!MemoryScopeAccess.kinds.contains(kind) || agentId.isEmpty)
+    if (!MemoryScopeAccess.kinds.contains(kind) || agentId.isEmpty) {
       throw ArgumentError('Invalid memory policy');
+    }
     await _store.transaction(() async {
       final previous = await scopeAccess(agentId);
       final read = previous.read.toSet(), writes = previous.write.toSet();
@@ -997,7 +1002,7 @@ class ScopedMemoryProvider implements AgentMemoryGateway {
       content: content,
       provenance: 'agent_inference',
       metadata: {
-        if (reported != null) 'reportedProvenance': reported,
+        'reportedProvenance': ?reported,
         if (args['_sourceInvocation'] != null)
           'sourceInvocationId': args['_sourceInvocation'],
       },

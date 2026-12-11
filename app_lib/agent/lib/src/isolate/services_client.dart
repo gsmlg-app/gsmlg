@@ -340,7 +340,12 @@ class AgentServicesClient
 
   @override
   Future<String?> read(String key) async =>
-      await _call(opSecretsRead, {'key': key}) as String?;
+      await _call(opSecretsRead, {
+            'key': key,
+            if (LogContext.current?.toolCallId case final id?)
+              'invocationId': '${LogContext.current?.turn ?? 0}:$id',
+          })
+          as String?;
 
   @override
   Future<List<DnsZoneTableData>> listDnsZones() async =>
@@ -446,8 +451,9 @@ class AgentServicesClient
 
   @override
   Future<void> saveAgentState(String sessionId, String stateJson) async {
-    if (!_stateRevisions.containsKey(sessionId))
+    if (!_stateRevisions.containsKey(sessionId)) {
       await loadAgentState(sessionId);
+    }
     await _call(opSessionSaveState, {
       'sessionId': sessionId,
       'stateJson': stateJson,
@@ -458,8 +464,9 @@ class AgentServicesClient
 
   @override
   Future<void> deleteAgentState(String sessionId) async {
-    if (!_stateRevisions.containsKey(sessionId))
+    if (!_stateRevisions.containsKey(sessionId)) {
       await loadAgentState(sessionId);
+    }
     await _call(opSessionDeleteState, {
       'sessionId': sessionId,
       'expectedRevision': _stateRevisions[sessionId],

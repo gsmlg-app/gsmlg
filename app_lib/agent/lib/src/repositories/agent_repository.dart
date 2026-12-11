@@ -61,10 +61,18 @@ class AgentRepository {
               )
               ..limit(1))
             .getSingleOrNull();
-    if (active != null)
+    if (active != null) {
       throw StateError('Stop active agent work before deleting this agent');
-    final jobs = await (_db.select(_db.agentShellJobTable)
-      ..where((j) => j.agentId.equals(id) & j.status.isIn(['starting','running','stopping']))..limit(1)).getSingleOrNull();
+    }
+    final jobs =
+        await (_db.select(_db.agentShellJobTable)
+              ..where(
+                (j) =>
+                    j.agentId.equals(id) &
+                    j.status.isIn(['starting', 'running', 'stopping']),
+              )
+              ..limit(1))
+            .getSingleOrNull();
     if (jobs != null) {
       throw StateError('Stop active processes before deleting this agent');
     }
@@ -85,6 +93,9 @@ class AgentRepository {
               g.status.isNotIn(['completed', 'cancelled']),
         ))
         .write(const AgentGoalTableCompanion(status: Value('cancelled')));
+    await (_db.delete(
+      _db.agentWorkspaceBindingTable,
+    )..where((b) => b.agentId.equals(id))).go();
     await (_db.delete(
       _db.agentDefinitionTable,
     )..where((t) => t.id.equals(id))).go();

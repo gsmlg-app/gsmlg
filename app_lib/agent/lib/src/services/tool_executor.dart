@@ -316,28 +316,33 @@ class ToolExecutor {
     final schedule = scheduleCaller;
     if (schedule != null && scheduleToolNames.contains(name)) {
       final log = LogContext.current;
-      if (log?.toolCallId == null) throw StateError('Missing schedule invocation id');
+      if (log?.toolCallId == null) {
+        throw StateError('Missing schedule invocation id');
+      }
       return schedule(name, args, '${log!.turn ?? 0}:${log.toolCallId}');
     }
     final read = artifactReader;
     if (name == readArtifactTool.name && read != null) {
       final log = LogContext.current;
-      if (log?.toolCallId == null)
+      if (log?.toolCallId == null) {
         throw StateError('Missing artifact invocation id');
+      }
       return read(name, args, '${log!.turn ?? 0}:${log.toolCallId}');
     }
     final mcp = hostMcpCaller;
     if (mcp != null && hostMcpTools.any((tool) => tool.name == name)) {
       final log = LogContext.current;
-      if (log?.toolCallId == null)
+      if (log?.toolCallId == null) {
         throw StateError('Missing MCP invocation id');
+      }
       return mcp(name, args, '${log!.turn ?? 0}:${log.toolCallId}');
     }
     final workspace = workspaceToolCaller;
     if (workspace != null && workspaceToolNames.contains(name)) {
       final invocationId = LogContext.current?.toolCallId;
-      if (invocationId == null)
+      if (invocationId == null) {
         throw StateError('Missing workspace invocation id');
+      }
       return workspace(
         name,
         args,
@@ -1024,6 +1029,42 @@ class ToolExecutor {
       );
     }
     return zones.single;
+  }
+
+  /// Resolves just the account already selected by a journalled first-party
+  /// cloud tool. This authorization check never opens a provider connection.
+  Future<bool> usesServiceAccount(
+    String tool,
+    Map<String, dynamic> args,
+    int accountId,
+  ) async {
+    switch (tool) {
+      case 'domain_list_records':
+      case 'domain_create_record':
+      case 'domain_update_record':
+      case 'domain_delete_record':
+        return (await _findZone(args)).serviceAccountId == accountId;
+      case 'vultr_control_server':
+        if (_intArg(args['account_id']) != accountId) return false;
+        return (await _requireData().serviceAccountsByProvider(
+          ServiceProvider.vultr,
+          id: accountId,
+        )).isNotEmpty;
+      case 'vultr_list_servers':
+        final target = _intArg(args['account_id']);
+        if (target != null && target != accountId) return false;
+        return (await _requireData().serviceAccountsByProvider(
+          ServiceProvider.vultr,
+          id: accountId,
+        )).isNotEmpty;
+      case 'web_search':
+        final accounts = await _requireData().serviceAccountsByProvider(
+          ServiceProvider.ollama,
+        );
+        return accounts.firstOrNull?.id == accountId;
+      default:
+        return false;
+    }
   }
 
   Future<String> _serviceAccountSecret(int accountId) async {

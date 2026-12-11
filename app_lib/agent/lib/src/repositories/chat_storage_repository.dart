@@ -149,15 +149,17 @@ class ChatStorageRepository implements AgentSessionStore {
           ],
         )
         .getSingleOrNull();
-    if (busy != null)
+    if (busy != null) {
       throw StateError('Stop active work before modifying this conversation');
+    }
     final jobs = _db.select(_db.agentShellJobTable)
       ..where((j) => j.status.isIn(['starting', 'running', 'stopping']));
     if (session != null) jobs.where((j) => j.sessionId.equals(session));
-    if (await (jobs..limit(1)).getSingleOrNull() != null)
+    if (await (jobs..limit(1)).getSingleOrNull() != null) {
       throw StateError(
         'Stop active processes before modifying this conversation',
       );
+    }
   }
 
   Future<void> deleteConversation(String id) => _deleteSessions(id);

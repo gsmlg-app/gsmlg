@@ -176,8 +176,9 @@ class SkillRegistry {
   Future<String> readSkillContent(String name, {String? resource}) async {
     final skill = _entry(name);
     if (resource != null) {
-      if (!skill.resources.contains(resource) || readReference == null)
+      if (!skill.resources.contains(resource) || readReference == null) {
         throw StateError('Unknown skill reference');
+      }
       return readReference!(skill.id, skill.version, resource);
     }
     final read = _readPinned;

@@ -299,6 +299,38 @@ class InvocationJournal {
             ..where((r) => r.runId.equals(runId) & r.invocationId.equals(id)))
           .getSingleOrNull();
 
+  static String _canonicalArguments(String raw) => jsonEncode(
+    jsonDecode(
+      raw.isEmpty ? '{}' : raw,
+      reviver: (_, value) => value is Map<String, dynamic>
+          ? {for (final key in value.keys.toList()..sort()) key: value[key]}
+          : value,
+    ),
+  );
+
+  Future<bool> _failedThreeTimes(AgentInvocationTableData current) async {
+    final prior = await db
+        .customSelect(
+          'SELECT tool_name,arguments,status FROM agent_invocation_table '
+          'WHERE run_id=? AND rowid < (SELECT rowid FROM agent_invocation_table WHERE run_id=? AND invocation_id=?) '
+          'ORDER BY rowid DESC LIMIT 3',
+          variables: [
+            Variable.withString(current.runId),
+            Variable.withString(current.runId),
+            Variable.withString(current.invocationId),
+          ],
+        )
+        .get();
+    if (prior.length != 3) return false;
+    final arguments = _canonicalArguments(current.arguments);
+    return prior.every(
+      (r) =>
+          r.read<String>('status') == 'failed' &&
+          r.read<String>('tool_name') == current.toolName &&
+          _canonicalArguments(r.read<String>('arguments')) == arguments,
+    );
+  }
+
   Future<void> prepare(
     String runId,
     String id,
@@ -381,6 +413,31 @@ class InvocationJournal {
         );
   });
 
+  Future<({String tool, Map<String, dynamic> arguments})>
+  executingCredentialTarget(
+    String runId,
+    String invocationId,
+    int epoch,
+  ) async {
+    await checkOwner(runId, epoch);
+    final run = await _owner(runId);
+    final row = await _row(runId, invocationId);
+    if (row == null || row.status != 'executing' || row.ownerEpoch != epoch) {
+      throw StateError('No executing tool authorization');
+    }
+    final agent = await (db.select(
+      db.agentDefinitionTable,
+    )..where((a) => a.id.equals(run.agentId))).getSingleOrNull();
+    if (agent?.allowedTools case final String allowed) {
+      if (!(jsonDecode(allowed) as List).contains(row.toolName)) {
+        throw StateError('Tool permission was revoked');
+      }
+    }
+    final args = Map<String, dynamic>.from(jsonDecode(row.arguments) as Map);
+    await requireInvocationDispatch(runId, invocationId, row.toolName, args);
+    return (tool: row.toolName, arguments: args);
+  }
+
   Future<void> requireInvocationDispatch(
     String runId,
     String id,
@@ -433,6 +490,28 @@ class InvocationJournal {
             !(jsonDecode(liveCapabilities) as List).contains(tool)) {
           return <String, dynamic>{'denied': 'Tool permission was revoked'};
         }
+        if (await _failedThreeTimes(row)) {
+          const reason =
+              'Three consecutive calls with these arguments failed. Change the inputs or approach before retrying.';
+          final receipt = ToolInvocationReceipt(
+            runId: runId,
+            invocationId: id,
+            callId: id.substring(id.indexOf(':') + 1),
+            toolName: tool,
+            arguments: row.arguments,
+            status: InvocationStatus.failed,
+            isError: true,
+            backend: 'policy',
+            errorType: 'RepeatedToolFailure',
+            result: reason,
+            timestamp: DateTime.now(),
+          );
+          await finish(runId, id, receipt, dispatchEpoch: expectedEpoch);
+          return <String, dynamic>{
+            'denied': reason,
+            'receipt': receipt.toJson(),
+          };
+        }
         if (run.goalId case final goalId?) {
           final goal = await (db.select(
             db.agentGoalTable,
@@ -469,10 +548,10 @@ class InvocationJournal {
         final needsApproval =
             scheduleToolNames.contains(tool) ||
             policy != RunApprovalPolicy.fullAccess &&
-            !_workspaceTools.contains(tool) &&
-            !_localTools.contains(tool) &&
-            !(policy == RunApprovalPolicy.autoScoped &&
-                _readOnlyNetwork.contains(tool));
+                !_workspaceTools.contains(tool) &&
+                !_localTools.contains(tool) &&
+                !(policy == RunApprovalPolicy.autoScoped &&
+                    _readOnlyNetwork.contains(tool));
         if (needsApproval) {
           if (policy == RunApprovalPolicy.headless) {
             return <String, dynamic>{

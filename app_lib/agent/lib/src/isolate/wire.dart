@@ -40,8 +40,8 @@ Map<String, Object?> agentEventToWire(ChatAgentEvent e, {String? ackId}) {
       'type': 'turnStarted',
       'turnIndex': e.turnIndex,
       'model': e.model,
-      if(e.replacesMessageId!=null) 'replacesMessageId':e.replacesMessageId,
-      if(e.attemptReason!=null) 'attemptReason':e.attemptReason,
+      if (e.replacesMessageId != null) 'replacesMessageId': e.replacesMessageId,
+      if (e.attemptReason != null) 'attemptReason': e.attemptReason,
       if (e.messageId != null) 'messageId': e.messageId,
     },
     final ModelChunkReceivedEvent e => {
@@ -154,8 +154,8 @@ ChatAgentEvent agentEventFromWire(
       sessionId: sessionId,
       turnIndex: m['turnIndex'] as int,
       model: m['model'] as String,
-      replacesMessageId:m['replacesMessageId'] as String?,
-      attemptReason:m['attemptReason'] as String?,
+      replacesMessageId: m['replacesMessageId'] as String?,
+      attemptReason: m['attemptReason'] as String?,
       messageId: m['messageId'] as String?,
     ),
     'chunk' => ModelChunkReceivedEvent(

@@ -70,6 +70,8 @@ export 'src/services/workspace_service.dart';
 export 'src/services/agent_shell_jobs.dart';
 
 export 'src/services/agent_scheduler.dart';
+export 'src/services/workspace_tools.dart'
+    show scheduleToolDefinitions, workspaceToolDefinitions, readArtifactTool;
 
 export 'src/services/agent_gateway.dart';
 export 'src/services/remote_gateway_client.dart';

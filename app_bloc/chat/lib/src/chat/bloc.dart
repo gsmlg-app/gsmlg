@@ -633,27 +633,34 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     try {
       final runner = _agentRunner;
       if (runner is RunCoordinator) {
-        stream = runner.runStream(agentId: task.agentId ?? unownedAgentId,
-          runId: task.runId, sessionId:task.id, generationId:task.runId,
-          modelConfig:config, historyMessages:history, userPrompt:userMsg,
-          cancelToken:cancelToken, allowedTools:task.allowedTools,
-          approvalPolicy:task.approvalPolicy,
-          onFirstToken: () => task.timeToFirstToken ??= task.stopwatch.elapsed);
+        stream = runner.runStream(
+            agentId: task.agentId ?? unownedAgentId,
+            runId: task.runId,
+            sessionId: task.id,
+            generationId: task.runId,
+            modelConfig: config,
+            historyMessages: history,
+            userPrompt: userMsg,
+            cancelToken: cancelToken,
+            allowedTools: task.allowedTools,
+            approvalPolicy: task.approvalPolicy,
+            onFirstToken: () =>
+                task.timeToFirstToken ??= task.stopwatch.elapsed);
       } else {
         stream = runner.runStream(
-        agentId: task.agentId ?? unownedAgentId,
-        runId: task.runId,
-        sessionId: task.id,
-        generationId: task.runId,
-        modelConfig: config,
-        historyMessages: history,
-        userPrompt: userMsg,
-        cancelToken: cancelToken,
-        allowedTools: task.allowedTools,
-        onFirstToken: () {
-          task.timeToFirstToken ??= task.stopwatch.elapsed;
-        },
-      );
+          agentId: task.agentId ?? unownedAgentId,
+          runId: task.runId,
+          sessionId: task.id,
+          generationId: task.runId,
+          modelConfig: config,
+          historyMessages: history,
+          userPrompt: userMsg,
+          cancelToken: cancelToken,
+          allowedTools: task.allowedTools,
+          onFirstToken: () {
+            task.timeToFirstToken ??= task.stopwatch.elapsed;
+          },
+        );
       }
     } catch (error) {
       // No in-process fallback: the run fails visibly.
@@ -694,13 +701,18 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     }
 
     switch (event.event) {
-      case ModelTurnStartedEvent(:final turnIndex, :final messageId, :final replacesMessageId):
-        if(replacesMessageId != null) {
-          task.conversation=task.conversation.copyWith(messages:[
-            for(final message in task.conversation.messages) if(message.id!=replacesMessageId) message
+      case ModelTurnStartedEvent(
+          :final turnIndex,
+          :final messageId,
+          :final replacesMessageId
+        ):
+        if (replacesMessageId != null) {
+          task.conversation = task.conversation.copyWith(messages: [
+            for (final message in task.conversation.messages)
+              if (message.id != replacesMessageId) message
           ]);
           task.turnMessageIds.remove(replacesMessageId);
-          task.messageId=null;
+          task.messageId = null;
         }
         if (messageId != null && messageId.isNotEmpty) {
           _activateTurnBubble(task, turnIndex: turnIndex, messageId: messageId);

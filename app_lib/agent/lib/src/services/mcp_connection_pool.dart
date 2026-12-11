@@ -57,8 +57,9 @@ class McpConnectionPool {
   ) async {
     if (_closed) throw StateError('MCP pool closed');
     final entry = _entries.putIfAbsent(target.key, () {
-      if (_entries.length >= 64)
+      if (_entries.length >= 64) {
         throw StateError('MCP connection limit reached');
+      }
       final entry = _McpEntry();
       void retire() {
         if (identical(_entries[target.key], entry)) {
@@ -147,7 +148,7 @@ class McpConnectionPool {
       final result = await connection.request(
         (token) => connection.server.listTools(
           mcp.ListToolsRequest.fromMap({
-            if (cursor != null) 'cursor': cursor,
+            'cursor': ?cursor,
             '_meta': {'progressToken': token},
           }),
         ),
@@ -249,8 +250,9 @@ class _McpConnection {
     Duration timeout,
     CancelToken? cancelToken,
   ) async {
-    if (cancelToken?.isCancelled == true)
+    if (cancelToken?.isCancelled == true) {
       throw StateError('MCP request cancelled');
+    }
     final token = ++_token;
     final pending = _McpPending();
     _pending[token] = pending;

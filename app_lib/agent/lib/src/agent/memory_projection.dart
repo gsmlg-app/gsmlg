@@ -34,8 +34,9 @@ class MemoryProjection {
       final manual = start < 0
           ? current
           : current.replaceRange(start, end + _end.length, '');
-      if (utf8.encode(manual).length > 16384)
+      if (utf8.encode(manual).length > 16384) {
         throw StateError('Agent memory notes exceed 16 KiB');
+      }
       final entries = await DriftMemoryStore(
         database,
       ).listByScopes({'agent:$agentId'});

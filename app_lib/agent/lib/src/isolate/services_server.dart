@@ -21,6 +21,7 @@ import '../agent/scoped_skill_catalog.dart';
 import '../services/local_llm_gateway.dart';
 import '../services/secret_reader.dart';
 import '../services/tool_data_source.dart';
+import '../services/tool_executor.dart';
 import 'services_protocol.dart';
 
 /// Main-isolate side of the services bridge: serves [SecretReader],
@@ -57,6 +58,7 @@ class AgentServicesServer {
   final _workspaceContexts = <String, Future<Map<String, dynamic>>>{};
   final SecretReader _secrets;
   final ToolDataSource _data;
+  late final _credentialTargets = ToolExecutor(data: _data);
   final LocalLlmGateway _localLlm;
   final AgentMemoryGateway? _memory;
   final AgentShellGateway? _shell;
@@ -79,6 +81,8 @@ class AgentServicesServer {
     String sessionId, {
     Set<String>? allowedTools,
     List<String> Function()? mcpProfiles,
+    String userPrompt = '',
+    Set<int> modelAccounts = const {},
     int? ownerEpoch,
   }) {
     if (_closed || _runPorts.containsKey(runId)) {
@@ -86,27 +90,27 @@ class AgentServicesServer {
     }
     final port = ReceivePort('agent-services-$runId');
     _runPorts[runId] = port;
-    _mcpBindings[runId] = _RunMcpBinding(mcpProfiles, allowedTools);
+    _mcpBindings[runId] = _RunMcpBinding(
+      mcpProfiles,
+      allowedTools,
+      userPrompt,
+      Set.unmodifiable(modelAccounts),
+    );
     port.listen((raw) async {
       if (raw is! Map || !identical(_runPorts[runId], port)) return;
       final envelope = raw.cast<String, Object?>();
       final args = Map<String, Object?>.from(envelope['args'] as Map? ?? {});
       final op = envelope['op'];
       final message = args['message'];
+      final binding = _mcpBindings[runId]!;
       final scopedTool =
           op == opMcpCall ||
           op == opChildOperation ||
           op == opScheduleOperation ||
           op == opMemoryExecute ||
           op == opShellExecute ||
-          op == 'workspace.execute';
-      if (scopedTool &&
-              allowedTools != null &&
-              !allowedTools.contains(args['toolName']) ||
-          op == opReadArtifact &&
-              allowedTools != null &&
-              !allowedTools.contains('read_artifact') ||
-          args['sessionId'] != null && args['sessionId'] != sessionId ||
+          op == opWorkspaceExecute;
+      if (args['sessionId'] != null && args['sessionId'] != sessionId ||
           args['agentId'] != null && args['agentId'] != agentId ||
           op == opSessionSaveMessage &&
               (message is! Map || message['conversationId'] != sessionId) ||
@@ -128,8 +132,36 @@ class AgentServicesServer {
             op != opFinishInvocation) {
           await journal?.checkOwner(runId, ownerEpoch);
         }
-        if (!identical(_runPorts[runId], port))
+        if (!identical(_runPorts[runId], port)) {
           throw StateError('Run binding has ended');
+        }
+        final journalStart =
+            op == opBeginInvocation || op == opPrepareInvocation;
+        if (binding.userPrompt.isNotEmpty &&
+            (scopedTool ||
+                journalStart ||
+                op == opReadSkill ||
+                op == opReadArtifact ||
+                op == opMcpDiscover)) {
+          await _captureContext(runId, agentId, sessionId, binding);
+        }
+        final limits = binding.allowedTools;
+        final name = op == opReadSkill
+            ? 'read_skill'
+            : op == opReadArtifact
+            ? 'read_artifact'
+            : args['toolName'];
+        if (limits != null &&
+            (scopedTool ||
+                op == opReadSkill ||
+                op == opReadArtifact ||
+                journalStart && binding.skillId != null) &&
+            !limits.contains(name)) {
+          throw StateError('Operation outside run scope');
+        }
+        if (!identical(_runPorts[runId], port)) {
+          throw StateError('Run binding has ended');
+        }
         args.addAll({
           'runId': runId,
           'ownerEpoch': ownerEpoch,
@@ -335,8 +367,9 @@ class AgentServicesServer {
         final tool = a['toolName'] as String;
         final args = Map<String, dynamic>.from(a['arguments'] as Map);
         final invocationId = a['invocationId'] as String;
-        if (catalog == null || journal == null)
+        if (catalog == null || journal == null) {
           throw StateError('MCP requires an authorized invocation');
+        }
         result = await _mcp.call(
           catalog,
           scope,
@@ -352,8 +385,9 @@ class AgentServicesServer {
               args,
             );
             await checkGrant();
-            if (!binding.dispatched.add(invocationId))
+            if (!binding.dispatched.add(invocationId)) {
               throw StateError('MCP invocation was dispatched');
+            }
           },
         );
       }
@@ -429,11 +463,13 @@ class AgentServicesServer {
           final agent = a['agentId'] as String;
           final session = a['sessionId'] as String;
           final grant = await repository!.binding(agent, session);
-          if (grant?.grantVersion != context!['grantVersion'])
+          if (grant?.grantVersion != context!['grantVersion']) {
             throw StateError('Workspace grant changed');
+          }
           final workspace = await repository.current(agent, session);
-          if (workspace == null || workspace.id != workspaceId)
+          if (workspace == null || workspace.id != workspaceId) {
             throw StateError('Workspace unavailable');
+          }
           final service = await repository.openWorkspace(workspace);
           args['workingDirectory'] = await service.resolve(
             args['workingDirectory'] as String? ?? '.',
@@ -521,6 +557,30 @@ class AgentServicesServer {
     }
   }
 
+  Future<Map<String, dynamic>> _captureContext(
+    String runId,
+    String agent,
+    String session,
+    _RunMcpBinding binding,
+  ) => _workspaceContexts.putIfAbsent(runId, () async {
+    final snapshot =
+        await workspaces?.context(agent, session) ?? <String, dynamic>{};
+    final skill = (binding.allowedTools?.contains('read_skill') ?? true)
+        ? ScopedSkillCatalog.select(
+            snapshot['skills'] as List? ?? [],
+            binding.userPrompt,
+          )
+        : null;
+    if (skill != null) {
+      binding.skillId = skill['id'] as String;
+      binding.allowedTools = ScopedSkillCatalog.toolsFor(
+        skill,
+        binding.allowedTools,
+      );
+    }
+    return snapshot;
+  });
+
   Future<Object?> _dispatch(String? op, Map<String, Object?> a) async {
     switch (op) {
       case opSteerForTurn:
@@ -531,7 +591,7 @@ class AgentServicesServer {
                 a['ownerEpoch'] as int,
               );
       case opReserveGeneration:
-        if (journal != null)
+        if (journal != null) {
           await journal!.reserveGeneration(
             a['runId'] as String,
             a['ownerEpoch'] as int,
@@ -539,11 +599,13 @@ class AgentServicesServer {
             a['account'] as String,
             a['tokens'] as int,
           );
+        }
         return null;
       case opChildOperation:
         final supervisor = children;
-        if (supervisor == null)
+        if (supervisor == null) {
           throw StateError('Child supervisor is unavailable');
+        }
         await journal?.requireInvocationDispatch(
           a['runId'] as String,
           a['invocationId'] as String,
@@ -587,8 +649,9 @@ class AgentServicesServer {
       case opScheduleOperation:
         final schedules = scheduler;
         final auth = journal;
-        if (schedules == null || auth == null)
+        if (schedules == null || auth == null) {
           throw StateError('Scheduler unavailable');
+        }
         return schedules.applyApprovedTool(
           auth,
           runId: a['runId'] as String,
@@ -643,17 +706,19 @@ class AgentServicesServer {
         );
       case opWorkspaceContext:
         final runId = a['runId'] as String;
-        final snapshot = await _workspaceContexts.putIfAbsent(
+        final binding = _mcpBindings[runId]!;
+        final snapshot = await _captureContext(
           runId,
-          () =>
-              workspaces?.context(
-                a['agentId'] as String,
-                a['sessionId'] as String,
-              ) ??
-              Future.value(<String, dynamic>{}),
+          a['agentId'] as String,
+          a['sessionId'] as String,
+          binding,
         );
         return {
           ...snapshot,
+          if (binding.skillId != null) ...{
+            'selectedSkill': binding.skillId,
+            'skillTools': binding.allowedTools!.toList(),
+          },
           'artifactStore': workspaces != null,
           'scheduleTools':
               scheduler != null &&
@@ -668,16 +733,18 @@ class AgentServicesServer {
         final port = _runPorts[runId];
         final captured = await _workspaceContexts[runId];
         final repository = workspaces;
-        if (repository == null || port == null || captured == null)
+        if (repository == null || port == null || captured == null) {
           throw StateError('Skill requires an active run');
+        }
         final rows = (captured['skills'] as List? ?? []).cast<Map>();
         final skill = rows
             .where(
               (s) => s['id'] == a['skillId'] && s['version'] == a['version'],
             )
             .firstOrNull;
-        if (skill == null)
+        if (skill == null) {
           throw StateError('Skill is outside this run catalog');
+        }
         await repository.checkSkillGrant(
           a['agentId'] as String,
           a['sessionId'] as String,
@@ -690,8 +757,9 @@ class AgentServicesServer {
         final resource = a['resource'];
         if (resource != null) {
           final value = (skill['references'] as Map?)?[resource];
-          if (value is! String)
+          if (value is! String) {
             throw StateError('Reference is outside this run catalog');
+          }
           return value;
         }
         return skill['body'];
@@ -705,8 +773,9 @@ class AgentServicesServer {
             context == null ||
             context['workspaceId'] == null ||
             context['workspaceId'] != a['workspaceId'] ||
-            context['revision'] != a['revision'])
+            context['revision'] != a['revision']) {
           throw StateError('Workspace unavailable to this run');
+        }
         await journal?.requireInvocationDispatch(
           runId,
           a['invocationId'] as String,
@@ -725,12 +794,53 @@ class AgentServicesServer {
           arguments: Map<String, dynamic>.from(a['arguments'] as Map),
           checkOwner: () async {
             await journal?.checkOwner(runId, a['ownerEpoch'] as int?);
-            if (!identical(_runPorts[runId], port))
+            if (!identical(_runPorts[runId], port)) {
               throw StateError('Run is no longer active');
+            }
           },
         );
       case opSecretsRead:
-        return _secrets.read(a['key'] as String);
+        final key = a['key'] as String;
+        final runId = a['runId'] as String?;
+        if (runId == null) {
+          return _secrets.read(key);
+        } // Legacy unbound in-process adapter.
+        final binding = _mcpBindings[runId];
+        final match = RegExp(
+          r'^service_account_([1-9][0-9]*)$',
+        ).firstMatch(key);
+        final account = match == null ? null : int.tryParse(match.group(1)!);
+        if (binding == null || account == null) {
+          throw StateError('Credential outside run scope');
+        }
+        if (!binding.modelAccounts.contains(account)) {
+          final auth = journal;
+          final invocation = a['invocationId'] as String?;
+          final epoch = a['ownerEpoch'] as int?;
+          if (auth == null || invocation == null || epoch == null) {
+            throw StateError('Credential outside run scope');
+          }
+          return auth.db.transaction(() async {
+            final target = await auth.executingCredentialTarget(
+              runId,
+              invocation,
+              epoch,
+            );
+            if (!(binding.allowedTools?.contains(target.tool) ?? true) ||
+                !await _credentialTargets.usesServiceAccount(
+                  target.tool,
+                  target.arguments,
+                  account,
+                )) {
+              throw StateError('Credential outside tool target');
+            }
+            if (!identical(binding, _mcpBindings[runId])) {
+              throw StateError('Run binding has ended');
+            }
+            return _secrets.read(key);
+          });
+        }
+        return _secrets.read(key);
       case opListDnsZones:
         return [for (final z in await _data.listDnsZones()) z.toJson()];
       case opFindDnsZones:
@@ -892,9 +1002,17 @@ class _ActiveLocalStream {
 }
 
 class _RunMcpBinding {
-  _RunMcpBinding(this.profiles, this.allowedTools);
+  _RunMcpBinding(
+    this.profiles,
+    this.allowedTools,
+    this.userPrompt,
+    this.modelAccounts,
+  );
+  final Set<int> modelAccounts;
+  final String userPrompt;
+  String? skillId;
   final List<String> Function()? profiles;
-  final Set<String>? allowedTools;
+  Set<String>? allowedTools;
   Future<AgentMcpCatalog>? catalog;
   final dispatched = <String>{};
 }

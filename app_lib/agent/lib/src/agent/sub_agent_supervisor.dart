@@ -268,8 +268,9 @@ class AgentSupervisor {
     String? invocationId,
   }) async {
     if (hostTool case final host?) {
-      if (invocationId == null)
+      if (invocationId == null) {
         throw StateError('Child operation requires an invocation identity');
+      }
       return host(toolName, invocationId, arguments);
     }
     switch (toolName) {

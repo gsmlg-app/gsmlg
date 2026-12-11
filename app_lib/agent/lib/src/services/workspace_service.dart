@@ -144,8 +144,9 @@ class WorkspaceService {
     String requiredText,
   ) async {
     final file = File(await resolve(path));
-    if ((await file.stat()).type != FileSystemEntityType.file)
+    if ((await file.stat()).type != FileSystemEntityType.file) {
       throw FileSystemException('Expected a regular file', path);
+    }
     var matches = false;
     var suffix = '';
     // Latin-1 maps each byte to one code unit for bounded byte matching.

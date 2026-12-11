@@ -115,8 +115,9 @@ class RemoteGatewayClient {
   /// Vault contains only a digest and random request id, never another copy of
   /// the task text. A confirmed repeat button press starts a fresh intent.
   Future<Map<String, dynamic>> submitIntent(Map<String, dynamic> fields) {
-    if (fields.containsKey('id'))
+    if (fields.containsKey('id')) {
       throw ArgumentError('Request id is assigned by the client');
+    }
     final fingerprint = sha256
         .convert(
           utf8.encode(

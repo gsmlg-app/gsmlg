@@ -45,8 +45,9 @@ class AgentPluginRepository {
 
   Map<String, dynamic> _payload(AgentKnowledgeTableData r) {
     final value = jsonDecode(r.payloadJson) as Map<String, dynamic>;
-    if (value['schemaVersion'] != 1)
+    if (value['schemaVersion'] != 1) {
       throw FormatException('Unknown plugin record version');
+    }
     return value;
   }
 
@@ -58,8 +59,9 @@ class AgentPluginRepository {
     Future<void> Function(Map<String, dynamic> manifest)? review,
   }) async {
     final pkg = await parser.loadFromDirectory(directory);
-    if (pkg.skills.length > 64 || pkg.mcpServers.length > 32)
+    if (pkg.skills.length > 64 || pkg.mcpServers.length > 32) {
       throw FormatException('Too many plugin components');
+    }
     final skills = <String, Map<String, dynamic>>{};
     final skillRoot = p.join(pkg.pluginRoot, 'skills');
     for (final entry in pkg.skills) {
@@ -71,12 +73,14 @@ class AgentPluginRepository {
       final input = await file.open();
       try {
         final bytes = await input.read(16385);
-        if (bytes.length > 16384)
+        if (bytes.length > 16384) {
           throw FormatException('Plugin skill exceeds 16 KiB');
+        }
         final body = utf8.decode(bytes);
         final info = AgentLearningService.parseSkill(body);
-        if (info == null || skills.containsKey(info.name))
+        if (info == null || skills.containsKey(info.name)) {
           throw FormatException('Invalid or duplicate SKILL.md');
+        }
         skills[info.name] = {
           'name': info.name,
           'description': info.description,
@@ -89,8 +93,9 @@ class AgentPluginRepository {
       }
     }
     final name = pkg.manifest.name;
-    if (expectedName != null && expectedName != name)
+    if (expectedName != null && expectedName != name) {
       throw StateError('Selected plugin is not the installed plugin');
+    }
     final manifest = {
       'schemaVersion': 1,
       'name': name,
@@ -184,8 +189,9 @@ class AgentPluginRepository {
 
   Future<void> requireActive(String agentId, String pinnedSource) async {
     final delimiter = pinnedSource.lastIndexOf('@');
-    if (!pinnedSource.startsWith('plugin:') || delimiter <= 7)
+    if (!pinnedSource.startsWith('plugin:') || delimiter <= 7) {
       throw StateError('Invalid plugin source');
+    }
     final row = await _get(
       agentId,
       'plugin:${pinnedSource.substring(7, delimiter)}',

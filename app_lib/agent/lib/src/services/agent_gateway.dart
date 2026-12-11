@@ -346,7 +346,9 @@ class AgentGateway {
           path[1] == 'requests') {
         final body = await _body(request);
         final result = await _record(grant, body);
-        response.statusCode = HttpStatus.accepted;
+        response.statusCode = result['status'] == 'pending'
+            ? HttpStatus.accepted
+            : HttpStatus.ok;
         _json(response, result);
       } else {
         throw const GatewayProblem(404, 'Unknown endpoint');
@@ -492,6 +494,7 @@ class AgentGateway {
                   ..limit(100))
                 .get();
         final events = await _events(grant);
+        final runById = {for (final run in runs) run.runId: run};
         return {
           'version': 1,
           'subject': b.subject,
@@ -500,7 +503,16 @@ class AgentGateway {
           'workspaces': [b.workspaceId],
           'tasks': [
             for (final t in tasks)
-              {'id': t.id, 'status': t.status, 'revision': t.revision},
+              {
+                'id': t.id,
+                'status': t.status,
+                'revision': t.revision,
+                'readOnlyControls':
+                    _delegatedGoal(grant, t) &&
+                    (t.activeRunId == null ||
+                        _delegatedRun(runById[t.activeRunId], t)),
+                'steerable': t.activeRunId != null,
+              },
           ],
           'runs': [
             for (final r in runs)
@@ -583,6 +595,152 @@ class AgentGateway {
     }
   }
 
+  static const _existingGoalControls = {
+    'goalResume': 'resume',
+    'goalQueue': 'queue',
+    'goalSteer': 'steer',
+  };
+
+  Map? _storedProfile(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? decoded : null;
+    } on FormatException {
+      // Legacy or unreadable profiles can still be inspected on the host.
+      return null;
+    }
+  }
+
+  bool _localModel(Object? profile) =>
+      profile is Map &&
+      profile['inferenceMode'] == 'local' &&
+      profile['allowFallbackToCloud'] == false &&
+      (profile['fallbackTargets'] == null ||
+          profile['fallbackTargets'] is List &&
+              (profile['fallbackTargets'] as List).isEmpty);
+
+  bool _delegatedRun(AgentRunTableData? row, AgentGoalTableData goal) {
+    if (row == null ||
+        row.goalId != goal.id ||
+        row.sessionId != goal.sessionId ||
+        row.agentId != goal.agentId) {
+      return false;
+    }
+    final request = _storedProfile(row.requestJson);
+    if (request == null) return false;
+    final children = request['allowedChildAgents'];
+    return request['goalId'] == goal.id &&
+        request['agentId'] == goal.agentId &&
+        request['sessionId'] == goal.sessionId &&
+        request['parentRunId'] == null &&
+        request['instanceId'] == null &&
+        request['skillId'] == null &&
+        (children == null || children is List && children.isEmpty) &&
+        request['allowedTools'] is List &&
+        (request['allowedTools'] as List).isEmpty &&
+        _localModel(request['modelConfig']);
+  }
+
+  bool _delegatedGoal(_Grant grant, AgentGoalTableData goal) {
+    if (goal.agentId != grant.binding.agentId ||
+        goal.sessionId != grant.binding.sessionId ||
+        goal.workspaceId != grant.binding.workspaceId ||
+        ['completed', 'cancelled'].contains(goal.status)) {
+      return false;
+    }
+    final bounds = _storedProfile(goal.contractJson)?['boundaries'];
+    return bounds is Map &&
+        bounds['workspaceId'] == goal.workspaceId &&
+        bounds['grantVersion'] == grant.version &&
+        bounds['hostId'] == AgentWorkspaceRepository.localHost &&
+        bounds['allowedTools'] is List &&
+        (bounds['allowedTools'] as List).isEmpty &&
+        bounds['allowedChildAgents'] is List &&
+        (bounds['allowedChildAgents'] as List).isEmpty &&
+        _localModel(_storedProfile(goal.modelConfigJson));
+  }
+
+  Future<Map<String, dynamic>> _existingGoalRequest(
+    _Grant grant,
+    Map<String, dynamic> data,
+    String id,
+    String payload,
+    String hash,
+    String kind,
+  ) async {
+    final coordinator = goals;
+    final target = data['target'];
+    final revision = data['revision'];
+    final fields = {
+      'id',
+      'kind',
+      'target',
+      'revision',
+      if (kind != 'resume') 'prompt',
+    };
+    if (coordinator == null ||
+        target is! String ||
+        revision is! int ||
+        revision < 0 ||
+        data.keys.any((key) => !fields.contains(key)) ||
+        kind != 'resume' && (data['prompt'] as String? ?? '').trim().isEmpty) {
+      throw const GatewayProblem(400, 'Invalid goal command');
+    }
+
+    // Validate the grant and write the receipt inside the same transaction as
+    // the durable goal command. Wake the goal only after that transaction ends.
+    await coordinator.command(
+      id: target,
+      commandId: 'device-goal:$id',
+      caller: grant.binding.id,
+      kind: kind,
+      expectedRevision: revision,
+      message: data['prompt'] as String? ?? '',
+      authorize: (goal) async {
+        final current = await _grant(grant.binding.id);
+        if (!_delegatedGoal(current, goal) ||
+            kind == 'steer' && goal.activeRunId == null) {
+          throw const GatewayProblem(403, 'Goal requires local control');
+        }
+        if (goal.activeRunId case final active?) {
+          final row =
+              await (db.select(db.agentRunTable)..where(
+                    (r) =>
+                        r.runId.equals(active) &
+                        r.goalId.equals(goal.id) &
+                        r.agentId.equals(goal.agentId) &
+                        r.sessionId.equals(goal.sessionId),
+                  ))
+                  .getSingleOrNull();
+          if (!_delegatedRun(row, goal)) {
+            throw const GatewayProblem(
+              403,
+              'Active run requires local control',
+            );
+          }
+        }
+        await db
+            .into(db.agentGatewayRequestTable)
+            .insert(
+              AgentGatewayRequestTableCompanion.insert(
+                id: id,
+                bindingId: grant.binding.id,
+                requestHash: hash,
+                payloadJson: payload,
+                status: 'applied',
+              ),
+            );
+      },
+    );
+    final receipt = await (db.select(
+      db.agentGatewayRequestTable,
+    )..where((r) => r.id.equals(id))).getSingleOrNull();
+    if (receipt?.requestHash != hash) {
+      throw const GatewayProblem(409, 'Request identifier already used');
+    }
+    return {'id': id, 'status': 'applied'};
+  }
+
   Future<Map<String, dynamic>> _record(
     _Grant grant,
     Map<String, dynamic> data,
@@ -591,7 +749,8 @@ class AgentGateway {
     final kind = data['kind'];
     if (requestId is! String ||
         !_idPattern.hasMatch(requestId) ||
-        !const {
+        !{
+          ..._existingGoalControls.keys,
           'scheduleCreate',
           'scheduleEnable',
           'scheduleDisable',
@@ -646,6 +805,9 @@ class AgentGateway {
         if (data.containsKey(key)) key: data[key],
     });
     final hash = sha256.convert(utf8.encode(payload)).toString();
+    if (_existingGoalControls[kind] case final control?) {
+      return _existingGoalRequest(grant, data, id, payload, hash, control);
+    }
     return db.transaction(() async {
       final old = await (db.select(
         db.agentGatewayRequestTable,

@@ -80,8 +80,9 @@ class AgentChannels {
         agentId.length > 512 ||
         sessionId.isEmpty ||
         secret.trim().isEmpty ||
-        secret.length > 2048)
+        secret.length > 2048) {
       throw ArgumentError('Invalid channel binding');
+    }
     if (transport == 'telegram') {
       if (!RegExp(r'^[1-9]\d{0,19}$').hasMatch(sender ?? '') ||
           !RegExp(r'^-?[1-9]\d{0,19}$').hasMatch(chat ?? '') ||
@@ -92,10 +93,11 @@ class AgentChannels {
       }
     } else if (transport == 'webhook' && endpoint != null) {
       _checkEndpoint(endpoint);
-      if (secret.length < 16)
+      if (secret.length < 16) {
         throw const FormatException(
           'Use a signing secret of at least 16 characters',
         );
+      }
     } else {
       throw const FormatException('Unknown channel transport');
     }
@@ -104,8 +106,9 @@ class AgentChannels {
               db.chatConversationTable,
             )..where((c) => c.id.equals(sessionId) & c.agentId.equals(agentId)))
             .getSingleOrNull();
-    if (conversation == null)
+    if (conversation == null) {
       throw StateError('Conversation does not belong to agent');
+    }
     final grant =
         await (db.select(db.agentWorkspaceBindingTable)..where(
               (b) => b.agentId.equals(agentId) & b.sessionId.equals(sessionId),
@@ -133,8 +136,9 @@ class AgentChannels {
             final meta = jsonDecode(other.subject) as Map;
             if (meta['bot'] == config['bot'] &&
                 meta['sender'] == sender &&
-                meta['chat'] == chat)
+                meta['chat'] == chat) {
               throw StateError('Telegram sender and chat already bound');
+            }
           }
         }
         await db
@@ -160,8 +164,9 @@ class AgentChannels {
 
   Future<void> revoke(String agent, String id) async {
     final binding = await _binding(id);
-    if (binding == null || binding.agentId != agent)
+    if (binding == null || binding.agentId != agent) {
       throw StateError('Channel unavailable');
+    }
     await (db.update(db.agentChannelBindingTable)
           ..where((b) => b.id.equals(id)))
         .write(const AgentChannelBindingTableCompanion(enabled: Value(false)));
@@ -192,16 +197,18 @@ class AgentChannels {
 
   Future<String> _secret(AgentChannelBindingTableData b) async {
     final value = await vault.read(key: b.credentialRef);
-    if (value == null || value.isEmpty)
+    if (value == null || value.isEmpty) {
       throw StateError('Channel credential unavailable');
+    }
     return value;
   }
 
   static Future<List<int>> _bounded(Stream<List<int>> input, int max) async {
     final out = <int>[];
     await for (final chunk in input) {
-      if (out.length + chunk.length > max)
+      if (out.length + chunk.length > max) {
         throw const FormatException('Channel payload too large');
+      }
       out.addAll(chunk);
     }
     return out;
@@ -224,8 +231,9 @@ class AgentChannels {
         reply.timeout(const Duration(seconds: 10)),
         1024 * 1024,
       );
-      if (reply.statusCode < 200 || reply.statusCode >= 300)
+      if (reply.statusCode < 200 || reply.statusCode >= 300) {
         throw HttpException('HTTP ${reply.statusCode}');
+      }
       if (webhook) {
         if (reply.headers.contentType?.mimeType == 'application/json' &&
             data.isNotEmpty) {
@@ -358,8 +366,9 @@ class AgentChannels {
     }
     final review = command['op'] == 'list_workspace';
     if (review) {
-      if (b.workspaceId == null)
+      if (b.workspaceId == null) {
         throw StateError('A bound workspace is required');
+      }
       final pending =
           await (db.select(db.agentChannelInboxTable)
                 ..where(
@@ -624,8 +633,9 @@ class AgentChannels {
             sessionId: b.sessionId,
             allow: allow,
           );
-          if (accepted)
+          if (accepted) {
             return {'text': 'Read check ${allow ? 'allowed' : 'denied'}.'};
+          }
         }
       }
     }
@@ -657,8 +667,9 @@ class AgentChannels {
         binding == null ||
         binding.agentId != agentId ||
         binding.sessionId != sessionId ||
-        jsonDecode(row.commandJson)['op'] != 'list_workspace')
+        jsonDecode(row.commandJson)['op'] != 'list_workspace') {
       throw StateError('Read request unavailable');
+    }
     await _requireActive(binding);
     final update = db.update(db.agentChannelInboxTable)
       ..where((i) => i.id.equals(id) & i.status.equals('awaitingReview'));
@@ -671,8 +682,9 @@ class AgentChannels {
       return;
     }
     final workspace = await workspaces.current(agentId, sessionId);
-    if (workspace == null || workspace.id != binding.workspaceId)
+    if (workspace == null || workspace.id != binding.workspaceId) {
       throw StateError('Workspace grant changed');
+    }
     final listing = await (await workspaces.openWorkspace(
       workspace,
     )).list('.', limit: 24);
@@ -709,8 +721,9 @@ class AgentChannels {
     )..where((i) => i.id.equals(row.id))).getSingle();
     if (live.resultJson != null) return;
     final command = jsonDecode(row.commandJson) as Map;
-    if (command['op'] == 'list_workspace')
+    if (command['op'] == 'list_workspace') {
       throw StateError('A reviewed result is required');
+    }
     final result = await _result(b, command, secret);
     await (db.update(
       db.agentChannelInboxTable,
@@ -878,10 +891,7 @@ class AgentChannels {
     _closed = true;
     _timer?.cancel();
     _http.close(force: true);
-    await Future.wait([
-      if (_polling != null) _polling!,
-      if (_draining != null) _draining!,
-    ]);
+    await Future.wait([?_polling, ?_draining]);
   }
 }
 

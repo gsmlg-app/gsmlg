@@ -444,13 +444,24 @@ class ToolExecutionGateway {
         // The host receipt can precede the transcript write at a crash.
         // Recreate that projection under the same stable message id.
         try {
-          await persistToolMessage?.call(
-            receipt: prior,
-            sessionId: sessionId,
-            callId: callId,
-            toolName: toolName,
-            arguments: rawArguments,
-          );
+          if (decision?['denied'] != null) {
+            await _recordReceipt(
+              prior,
+              runId,
+              sessionId,
+              callId,
+              toolName,
+              rawArguments,
+            );
+          } else {
+            await persistToolMessage?.call(
+              receipt: prior,
+              sessionId: sessionId,
+              callId: callId,
+              toolName: toolName,
+              arguments: rawArguments,
+            );
+          }
         } catch (error, stack) {
           throw _ToolPersistenceException(error, stack);
         }

@@ -505,6 +505,14 @@ class AgentWorkspaceRepository {
     Map<String, dynamic> context,
     Map skill,
   ) async {
+    final agent = await (database.select(
+      database.agentDefinitionTable,
+    )..where((a) => a.id.equals(agentId))).getSingleOrNull();
+    final allowed = agent?.allowedTools;
+    if (allowed != null &&
+        !(jsonDecode(allowed) as List).contains('read_skill')) {
+      throw StateError('Skill permission was revoked');
+    }
     if ((skill['source'] as String).startsWith('plugin:')) {
       await plugins.requireActive(agentId, skill['source'] as String);
     }

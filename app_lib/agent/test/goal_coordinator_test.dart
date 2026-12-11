@@ -84,6 +84,7 @@ void main() {
   Future<void> create(
     Future<String> Function(String, List<Message>) reply, {
     int steps = 4,
+    Duration? runTime,
   }) async {
     runner = _Runner(reply);
     runs = RunCoordinator(db, runner);
@@ -98,6 +99,7 @@ void main() {
       ],
       modelConfig: const ModelConfig(),
       maxSteps: steps,
+      runTime: runTime,
     );
   }
 
@@ -106,6 +108,82 @@ void main() {
       .map((rows) => rows.single)
       .firstWhere((g) => ['blocked', 'completed', 'paused'].contains(g.status))
       .timeout(const Duration(seconds: 15));
+
+  test(
+    'foreground chat and scheduler share one writer for the same conversation',
+    () async {
+      final started = Completer<void>();
+      final release = Completer<void>();
+      runner = _Runner((id, _) async {
+        if (id == 'chat') {
+          started.complete();
+          await release.future;
+        }
+        return 'HEARTBEAT_OK';
+      });
+      runs = RunCoordinator(db, runner);
+      goals = GoalCoordinator(db, runs, workspaces);
+      final now = DateTime.utc(2026, 12, 1);
+      final scheduler = AgentScheduler(db, runs, workspaces, now: () => now);
+      addTearDown(scheduler.close);
+      await AgentRepository(db).save(
+        AgentDefinition(
+          id: 'agent',
+          name: 'Shared session',
+          config: const ModelConfig(),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await db
+          .into(db.chatConversationTable)
+          .insert(
+            ChatConversationTableCompanion.insert(
+              id: 'session',
+              title: 'Shared',
+              agentId: const Value('agent'),
+            ),
+          );
+      await scheduler.configure(
+        id: 'scheduled',
+        agentId: 'agent',
+        prompt: 'Inspect project',
+        zone: 'UTC',
+        first: now,
+        boundSession: 'session',
+        reuseSession: true,
+      );
+      final foreground = runs
+          .runStream(
+            runId: 'chat',
+            agentId: 'agent',
+            sessionId: 'session',
+            modelConfig: const ModelConfig(),
+            userPrompt: 'Foreground message',
+            historyMessages: const [],
+          )
+          .last;
+      try {
+        await started.future;
+        await scheduler.tick();
+        final rows = await db.select(db.agentRunTable).get();
+        expect(rows.map((r) => r.sessionId).toSet(), {'session'});
+        expect(rows.map((r) => r.status), ['active', 'queued']);
+        expect(runner.seen, hasLength(1));
+      } finally {
+        release.complete();
+      }
+      await foreground;
+      final occurrence = await db.select(db.agentOccurrenceTable).getSingle();
+      await runs.observe(occurrence.runId).last;
+      final messages = await db.select(db.chatMessageTable).get();
+      expect(messages.map((m) => m.content), [
+        'Foreground message',
+        'Inspect project',
+      ]);
+      expect(runner.seen, hasLength(2));
+    },
+  );
 
   test(
     'failed gate returns evidence to next run despite a completion claim',
@@ -178,7 +256,7 @@ void main() {
   }
   test('goal runs independent steps while a plan step waits', () async {
     await create((id, history) async {
-      if (id.endsWith(':1'))
+      if (id.endsWith(':1')) {
         return jsonEncode({
           'status': 'waiting',
           'waitFor': [
@@ -198,6 +276,7 @@ void main() {
             },
           ],
         });
+      }
       await result.writeAsString('pass');
       return jsonEncode({
         'status': 'complete',
@@ -297,10 +376,14 @@ void main() {
     },
   );
   test('user extends the paused budget once before resuming', () async {
-    await create((id, _) async {
-      if (id.endsWith(':2')) await result.writeAsString('pass');
-      return complete;
-    }, steps: 1);
+    await create(
+      (id, _) async {
+        if (id.endsWith(':2')) await result.writeAsString('pass');
+        return complete;
+      },
+      steps: 1,
+      runTime: const Duration(minutes: 2),
+    );
     expect((await settled()).status, 'paused');
     for (var i = 0; i < 2; i++) {
       await goals.extendBudget(
@@ -308,9 +391,12 @@ void main() {
         commandId: 'extend-once',
         steps: 1,
         tools: 1,
+        elapsed: const Duration(minutes: 3),
       );
     }
-    expect(jsonDecode((await goals.get('goal')).budgetJson)['maxSteps'], 2);
+    final budget = jsonDecode((await goals.get('goal')).budgetJson);
+    expect(budget['maxSteps'], 2);
+    expect(budget['runTimeMs'], const Duration(minutes: 5).inMilliseconds);
     await goals.command(
       id: 'goal',
       commandId: 'resume-1',

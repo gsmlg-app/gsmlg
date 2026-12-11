@@ -101,16 +101,21 @@ class GoalCoordinator {
       if (old != null) {
         if (old.goalId != id ||
             old.kind != 'extendBudget' ||
-            old.payloadJson != payload)
+            old.payloadJson != payload) {
           throw StateError('Conflicting budget command');
+        }
         return;
       }
-      if (goal.status != 'paused')
+      if (goal.status != 'paused') {
         throw StateError('Pause the goal before changing its budget');
+      }
       final budget = jsonDecode(goal.budgetJson) as Map;
       budget['maxSteps'] += steps;
       budget['maxTools'] += tools;
       budget['elapsedMs'] += elapsed.inMilliseconds;
+      if (budget['runTimeMs'] != null) {
+        budget['runTimeMs'] += elapsed.inMilliseconds;
+      }
       if (budget['maxTokens'] != null) budget['maxTokens'] += tokens;
       await db
           .into(db.agentCommandTable)
@@ -134,8 +139,9 @@ class GoalCoordinator {
   }
 
   void _validateChecks(List<Map<String, dynamic>> verification) {
-    if (verification.isEmpty)
+    if (verification.isEmpty) {
       throw ArgumentError('At least one verification is required');
+    }
     for (final gate in verification) {
       switch (gate['kind']) {
         case 'fileContains':
@@ -284,7 +290,7 @@ class GoalCoordinator {
     final budget = jsonEncode({
       'maxSteps': maxSteps,
       'maxContextSteps': maxContextSteps,
-      if (maxTokens != null) 'maxTokens': maxTokens,
+      'maxTokens': ?maxTokens,
       'maxTools': maxTools,
       'maxRetries': maxRetries,
       'maxAgents': maxAgents,
@@ -308,8 +314,9 @@ class GoalCoordinator {
           db.agentCommandTable,
         )..where((c) => c.commandId.equals('create:$id'))).getSingleOrNull();
         if (original != null) {
-          if (original.kind != 'create' || original.payloadJson != identity)
+          if (original.kind != 'create' || original.payloadJson != identity) {
             throw StateError('Conflicting goal identity');
+          }
           return;
         }
         if (old.contractJson != contract ||
@@ -379,6 +386,7 @@ class GoalCoordinator {
     required String kind,
     required String caller,
     int? expectedRevision,
+    Future<void> Function(AgentGoalTableData goal)? authorize,
     String message = '',
   }) async {
     final payload = jsonEncode({'message': message});
@@ -404,6 +412,7 @@ class GoalCoordinator {
         );
       }
 
+      await authorize?.call(goal);
       var state = goal.status;
       var decision = 'applied';
       if (['completed', 'cancelled'].contains(state)) {
@@ -782,8 +791,9 @@ class GoalCoordinator {
         : 0;
     if (goal.status == 'paused' || goal.status == 'cancelled') {
       status = goal.status;
-      if (goal.waitJson != null)
+      if (goal.waitJson != null) {
         reason = jsonDecode(goal.waitJson!)['reason'] as String?;
+      }
     } else if (terminal is AgentRunCancelledEvent) {
       status = 'paused';
       reason = terminal.reason;
@@ -972,10 +982,11 @@ class GoalCoordinator {
           DateTime.now().millisecondsSinceEpoch + milliseconds;
     }
     final since = budget.remove('activeSince') as int?;
-    if (since != null)
+    if (since != null) {
       budget['spentMs'] =
           (budget['spentMs'] as int? ?? 0) +
           math.max(0, DateTime.now().millisecondsSinceEpoch - since);
+    }
     final changed =
         await (db.update(db.agentGoalTable)..where(
               (g) =>
@@ -1014,8 +1025,9 @@ class GoalCoordinator {
       final result = <String, dynamic>{'gate': gate, 'passed': false};
       try {
         final grant = await workspaces.binding(goal.agentId, goal.sessionId);
-        if (grant?.grantVersion != contract['boundaries']['grantVersion'])
+        if (grant?.grantVersion != contract['boundaries']['grantVersion']) {
           throw StateError('Workspace grant changed');
+        }
         if (gate['kind'] == 'fileContains') {
           final ws = await workspaces.current(goal.agentId, goal.sessionId);
           if (ws == null || ws.id != goal.workspaceId) {

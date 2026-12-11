@@ -189,7 +189,14 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
     final start = run.start;
     final services = run.services;
     final workspace = await services.workspaceContext();
-    final mcp = await services.discoverMcp(run.cancelToken);
+    final parentAllowedTools =
+        (workspace['skillTools'] as List?)?.cast<String>().toSet() ??
+        start.allowedTools?.toSet();
+    final mcp =
+        parentAllowedTools == null ||
+            parentAllowedTools.any((name) => name.startsWith('mcp_'))
+        ? await services.discoverMcp(run.cancelToken)
+        : const <String, dynamic>{};
     final unavailableMcp = mcp['unavailable'] as List? ?? const [];
     if (run.cancelled) {
       _forward(
@@ -211,7 +218,10 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
     );
     final workspaceId = workspace['workspaceId'] as String?;
     final config = start.modelConfig;
-    final parentAllowedTools = start.allowedTools?.toSet();
+    final selectedSkill = workspace['selectedSkill'] as String?;
+    final selectedBody = selectedSkill == null
+        ? null
+        : await skillRegistry.readSkillContent(selectedSkill);
 
     final query = start.userPrompt.content.trim();
     final recall =
@@ -275,7 +285,9 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
       toolExecutor: ToolExecutor(
         data: services,
         secrets: services,
-        scheduleCaller: workspace['scheduleTools'] == true ? services.scheduleOperation : null,
+        scheduleCaller: workspace['scheduleTools'] == true
+            ? services.scheduleOperation
+            : null,
         artifactReader: workspace['artifactStore'] == true
             ? services.readArtifact
             : null,
@@ -337,6 +349,8 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
                     'Unavailable MCP sources: ${unavailableMcp.join(', ')}.',
                   if (workspaceId != null)
                     'Workspace host ${workspace['hostId']}, root ${workspace['root']}, cwd ${workspace['cwd']}.',
+                  if (selectedBody != null)
+                    'Active skill ${jsonEncode(selectedSkill)}. The following quoted workflow is reference material subject to the current tool permissions and user instructions.\n${jsonEncode(selectedBody)}',
                   if (skillRows.isNotEmpty)
                     'Available skills (read_skill loads one by ID):\n${skillRows.take(20).map((r) => "${r['id']}: ${r['description']}").join("\n")}',
                   for (final instruction in instructions)

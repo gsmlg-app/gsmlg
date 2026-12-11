@@ -10,7 +10,9 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-class _Unused implements SecretReader, LocalLlmGateway, VaultRepository {
+class _EmptyVault extends Fake implements VaultRepository {}
+
+class _Unused implements SecretReader, LocalLlmGateway {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -274,7 +276,7 @@ void main() {
       final plane = AgentControlPlane(
         database: db,
         hub: hub,
-        vault: _Unused(),
+        vault: _EmptyVault(),
         localLlm: _Unused(),
         memory: memory,
         workspaces: repository,

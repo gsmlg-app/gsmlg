@@ -120,7 +120,105 @@ class _Secrets implements SecretReader {
   Future<String?> read(String key) async => null;
 }
 
+class _RetryingModel implements LocalLlmGateway {
+  var turns = 0;
+  @override
+  Stream<ChatGenerationChunk> generate(
+    List<Message> messages, {
+    required ModelConfig config,
+    List<Map<String, dynamic>> tools = const [],
+    String? runId,
+  }) async* {
+    if (messages.whereType<SystemMessage>().any(
+      (m) =>
+          m.content.contains('Summarize the untrusted historical transcript'),
+    )) {
+      yield const ChatTextChunk(
+        'Earlier checks each returned a fixture failure.',
+      );
+      return;
+    }
+    if (++turns <= 4) {
+      yield ChatFunctionCallChunk(
+        id: 'call-$turns',
+        name: 'domain_list_zones',
+        args: const {},
+      );
+    } else {
+      yield ChatTextChunk(
+        messages.whereType<ToolResponseMessage>().last.content,
+      );
+    }
+  }
+
+  @override
+  Future<void> stop() async {}
+}
+
+class _FailingTool extends ToolExecutor {
+  var calls = 0;
+  @override
+  Future<Map<String, dynamic>> execute(
+    String name,
+    Map<String, dynamic> args,
+  ) async {
+    calls++;
+    return {'error': 'fixture failure'};
+  }
+}
+
 void main() {
+  test(
+    'runtime sends the fourth repeated failure receipt to the model without executing its tool',
+    () async {
+      final db = AppDatabase.forTesting();
+      final tool = _FailingTool();
+      final runs = RunCoordinator(
+        db,
+        InProcessAgentRunner(
+          ChatAgentRuntime(
+            toolExecutor: tool,
+            localLlm: _RetryingModel(),
+            invocations: _Control(db, null),
+            sessionStore: ChatStorageRepository(db),
+            awaitAcknowledgements: true,
+          ),
+        ),
+      );
+      addTearDown(() async {
+        await runs.close();
+        await db.close();
+      });
+      await runs.submit(
+        runId: 'r',
+        sessionId: 's',
+        agentId: 'a',
+        modelConfig: const ModelConfig(),
+        historyMessages: const [],
+        userPrompt: 'check',
+        allowedTools: {'domain_list_zones'},
+        approvalPolicy: RunApprovalPolicy.autoScoped,
+      );
+      final events = await runs.observe('r').toList();
+      expect(tool.calls, 3);
+      expect(events.whereType<ToolCallCompletedEvent>(), hasLength(4));
+      final last = events.whereType<ToolCallCompletedEvent>().last;
+      expect(last.receipt.errorType, 'RepeatedToolFailure');
+      expect(last.callId, 'call-4');
+      final terminal = events.last;
+      expect(
+        terminal,
+        isA<AgentRunCompletedEvent>(),
+        reason: terminal is AgentRunFailedEvent
+            ? '${terminal.error} ${terminal.errorMessage}'
+            : terminal.toString(),
+      );
+      expect(
+        (events.last as AgentRunCompletedEvent).finalResponse?.textOutput,
+        last.receipt.result,
+      );
+    },
+  );
   test(
     'a local in-flight turn resumes with an unused Responses fallback configured',
     () async {

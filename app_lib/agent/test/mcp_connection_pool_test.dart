@@ -10,6 +10,7 @@ import 'package:app_agent/app_agent.dart'
         LocalLlmGateway,
         InvocationJournal;
 import 'package:app_database/app_database.dart';
+import 'package:app_logging/app_logging.dart' show LogContext;
 import 'package:drift/drift.dart' show Value;
 import 'package:app_agent/src/services/agent_mcp_gateway.dart';
 import 'package:app_agent/src/services/dart_mcp_tool_client.dart';
@@ -29,6 +30,97 @@ class _UnusedLlm implements LocalLlmGateway {
 }
 
 void main() {
+  test(
+    'bound credentials are limited to configured inference accounts or the exact approved cloud tool target',
+    () async {
+      final db = AppDatabase.forTesting();
+      final journal = InvocationJournal(db);
+      final host = AgentServicesServer(
+        secrets: _Vault(),
+        data: DatabaseToolDataSource(db),
+        localLlm: _UnusedLlm(),
+        journal: journal,
+      );
+      final first = await db
+          .into(db.serviceAccountTable)
+          .insert(
+            ServiceAccountTableCompanion.insert(
+              provider: ServiceProvider.vultr,
+              name: 'first',
+            ),
+          );
+      final other = await db
+          .into(db.serviceAccountTable)
+          .insert(
+            ServiceAccountTableCompanion.insert(
+              provider: ServiceProvider.vultr,
+              name: 'other',
+            ),
+          );
+      const tool = 'vultr_list_servers';
+      await db
+          .into(db.agentRunTable)
+          .insert(
+            AgentRunTableCompanion.insert(
+              runId: 'credentials',
+              sessionId: 's',
+              agentId: 'a',
+              requestHash: 'fixture',
+              requestJson: jsonEncode({
+                'approvalPolicy': 'ask',
+                'allowedTools': [tool],
+              }),
+              status: 'active',
+              ownerEpoch: const Value(2),
+            ),
+          );
+      final client = AgentServicesClient(
+        host.bindRun(
+          'credentials',
+          'a',
+          's',
+          allowedTools: {tool},
+          modelAccounts: {77},
+          ownerEpoch: 2,
+        ),
+      );
+      addTearDown(() async {
+        client.close();
+        await host.close();
+        await db.close();
+      });
+      expect(await client.read('service_account_77'), 'first');
+      await expectLater(
+        client.read('agent_channel_fixture'),
+        throwsA(anything),
+      );
+      await expectLater(
+        client.read('service_account_$first'),
+        throwsA(anything),
+      );
+      Future<String?> scoped(String key) => LogContext.runZoned(
+        const LogContext(turn: 1, toolCallId: 'list'),
+        () => client.read(key),
+      );
+      final auth = client.beginInvocation(
+        '1:list',
+        tool,
+        jsonEncode({'account_id': first}),
+      );
+      final approval =
+          (await journal.pending('s').firstWhere((p) => p.isNotEmpty)).single;
+      await expectLater(scoped('service_account_$first'), throwsA(anything));
+      await journal.resolve(approval.id, sessionId: 's', allow: true);
+      expect((await auth)['allowed'], true);
+      expect(await scoped('service_account_$first'), 'first');
+      await expectLater(scoped('service_account_$other'), throwsA(anything));
+      await expectLater(scoped('agent_channel_fixture'), throwsA(anything));
+      await (db.update(
+        db.agentInvocationTable,
+      )).write(const AgentInvocationTableCompanion(status: Value('succeeded')));
+      await expectLater(scoped('service_account_$first'), throwsA(anything));
+    },
+  );
   test(
     'bound Worker calls require an exact approved journal invocation even when the remote tool declares readOnlyHint',
     () async {

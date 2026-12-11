@@ -251,6 +251,16 @@ class AgentHost implements AgentRunner {
           run.sessionId,
           ownerEpoch: epoch,
           mcpProfiles: _mcpProfiles,
+          userPrompt: userPrompt,
+          modelAccounts: {
+            for (final target in [modelConfig, ...modelConfig.fallbackTargets])
+              if (target.inferenceMode == ChatInferenceMode.remote &&
+                  (modelConfig.inferenceMode == ChatInferenceMode.remote ||
+                      modelConfig.allowFallbackToCloud) &&
+                  target.remoteAccountId != null &&
+                  !target.remoteUsesDummyToken)
+                target.remoteAccountId!,
+          },
           allowedTools: allowedTools,
         ),
       );

@@ -21,7 +21,9 @@ class AgentOccurrenceTable extends Table {
   @override
   Set<Column> get primaryKey => {id};
   @override
-  List<Set<Column>> get uniqueKeys => [{scheduleId, scheduledAt}];
+  List<Set<Column>> get uniqueKeys => [
+        {scheduleId, scheduledAt}
+      ];
 }
 
 class AgentDeliveryTable extends Table {
@@ -37,7 +39,9 @@ class AgentDeliveryTable extends Table {
   @override
   Set<Column> get primaryKey => {id};
   @override
-  List<Set<Column>> get uniqueKeys => [{occurrenceId, channelId}];
+  List<Set<Column>> get uniqueKeys => [
+        {occurrenceId, channelId}
+      ];
 }
 
 class AgentChannelBindingTable extends Table {
@@ -56,7 +60,8 @@ class AgentChannelBindingTable extends Table {
 
 class AgentChannelInboxTable extends Table {
   TextColumn get id => text()();
-  TextColumn get channelId => text().references(AgentChannelBindingTable, #id)();
+  TextColumn get channelId =>
+      text().references(AgentChannelBindingTable, #id)();
   TextColumn get contentHash => text()();
   TextColumn get commandJson => text()();
   TextColumn get resultJson => text().nullable()();

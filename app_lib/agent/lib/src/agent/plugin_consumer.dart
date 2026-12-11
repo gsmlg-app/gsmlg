@@ -168,8 +168,9 @@ class PluginConsumer {
       final handle = await file.open();
       try {
         final bytes = await handle.read(65537);
-        if (bytes.length > 65536)
+        if (bytes.length > 65536) {
           throw FormatException('Plugin configuration exceeds 64 KiB');
+        }
         return jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
       } finally {
         await handle.close();
@@ -205,8 +206,9 @@ class PluginConsumer {
         if (!RegExp(
               r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$',
             ).hasMatch(serverName) ||
-            !['stdio', 'http'].contains(type))
+            !['stdio', 'http'].contains(type)) {
           throw FormatException('Invalid MCP transport or server name');
+        }
         final headerRefs = Map<String, String>.from(
           serverData['headerRefs'] as Map? ?? {},
         );
@@ -236,8 +238,9 @@ class PluginConsumer {
         final rawEnv =
             (serverData['env'] as Map?)?.cast<String, dynamic>() ?? {};
 
-        if (type == 'stdio' && rawCommand.trim().isEmpty)
+        if (type == 'stdio' && rawCommand.trim().isEmpty) {
           throw FormatException('Missing stdio command');
+        }
         if (rawEnv.keys.any(
           (k) => RegExp(
             r'(^|_)(KEY|TOKEN|PASSWORD|SECRET|CREDENTIALS?)($|_)',
@@ -251,8 +254,9 @@ class PluginConsumer {
         if ([
           ...headerRefs.values,
           ...envRefs.values,
-        ].any((v) => v.trim().isEmpty))
+        ].any((v) => v.trim().isEmpty)) {
           throw FormatException('Empty credential reference');
+        }
         final expandedCommand = _expandPluginRoot(rawCommand, canonicalRoot);
         final expandedArgs = rawArgs
             .map((a) => _expandPluginRoot(a, canonicalRoot))
