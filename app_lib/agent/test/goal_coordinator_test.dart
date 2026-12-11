@@ -85,6 +85,7 @@ void main() {
     Future<String> Function(String, List<Message>) reply, {
     int steps = 4,
     Duration? runTime,
+    List<Map<String, dynamic>>? verification,
   }) async {
     runner = _Runner(reply);
     runs = RunCoordinator(db, runner);
@@ -94,9 +95,11 @@ void main() {
       agentId: 'agent',
       sessionId: 'session',
       outcome: 'repair result',
-      verification: [
-        {'kind': 'fileContains', 'path': 'result.txt', 'text': 'pass'},
-      ],
+      verification:
+          verification ??
+          [
+            {'kind': 'fileContains', 'path': 'result.txt', 'text': 'pass'},
+          ],
       modelConfig: const ModelConfig(),
       maxSteps: steps,
       runTime: runTime,
@@ -185,6 +188,44 @@ void main() {
     },
   );
 
+  test(
+    'artifact gate rechecks stored bytes and accepts the repaired delivery',
+    () async {
+      final workspace = (await workspaces.current('agent', 'session'))!;
+      await create(
+        (id, history) async {
+          final saved = await workspaces.archiveContextPart(
+            agentId: 'agent',
+            sessionId: 'session',
+            workspaceId: workspace.id,
+            runId: id,
+            sourceId: 'result',
+            name: 'proof.txt',
+            mediaType: 'text/plain',
+            bytes: utf8.encode('verified'),
+          );
+          if (id.endsWith(':1')) {
+            final dir = await workspaces.storeDirectory();
+            await File(
+              '${dir.path}/artifacts/${saved["id"]}',
+            ).writeAsString('modified');
+          } else {
+            expect(history.single.content, contains('"passed":false'));
+          }
+          return complete;
+        },
+        verification: [
+          {'kind': 'artifact', 'name': 'proof.txt'},
+        ],
+      );
+      final done = await settled();
+      expect(done.status, 'completed', reason: done.waitJson);
+      expect(done.attempts, 2);
+      final check = jsonDecode(done.checksJson).single;
+      expect(check['observedHash'], check['artifact']['content_hash']);
+      expect((await db.select(db.agentArtifactTable).get()).length, 2);
+    },
+  );
   test(
     'failed gate returns evidence to next run despite a completion claim',
     () async {

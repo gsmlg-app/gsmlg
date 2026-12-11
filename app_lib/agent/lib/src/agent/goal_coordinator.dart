@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:app_database/app_database.dart';
 import 'package:drift/drift.dart';
+import 'package:crypto/crypto.dart';
 
 import '../models/message.dart';
 import '../models/model_config.dart';
@@ -1038,20 +1039,32 @@ class GoalCoordinator {
           )).verifyText(gate['path'] as String, gate['text'] as String);
           result.addAll(file);
         } else if (gate['kind'] == 'artifact') {
-          final artifacts = await db
+          final artifact = await db
               .customSelect(
-                'SELECT a.id,a.content_hash FROM agent_artifact_table a JOIN agent_run_table r USING(run_id) '
-                'WHERE r.goal_id=? AND a.name=? AND a.agent_id=? AND a.session_id=? LIMIT 1',
+                'SELECT a.id,a.content_hash,a.session_id FROM agent_artifact_table a '
+                'JOIN agent_run_table r ON a.run_id=r.run_id AND a.session_id=r.session_id '
+                'WHERE r.goal_id=? AND a.name=? AND a.agent_id=? AND a.workspace_id=? '
+                'ORDER BY a.created_at DESC,a.rowid DESC LIMIT 1',
                 variables: [
                   Variable.withString(goal.id),
                   Variable.withString(gate['name']),
                   Variable.withString(goal.agentId),
-                  Variable.withString(goal.sessionId),
+                  Variable.withString(goal.workspaceId ?? ''),
                 ],
               )
               .getSingleOrNull();
-          result['passed'] = artifacts != null;
-          if (artifacts != null) result['artifact'] = artifacts.data;
+          if (artifact != null) {
+            final bytes = await workspaces.artifacts.open(
+              id: artifact.read<String>('id'),
+              sessionId: artifact.read<String>('session_id'),
+              workspaceId: goal.workspaceId ?? '',
+              agentId: goal.agentId,
+            );
+            final digest = (await sha256.bind(bytes).single).toString();
+            result['artifact'] = artifact.data;
+            result['observedHash'] = digest;
+            result['passed'] = digest == artifact.read<String>('content_hash');
+          }
         } else {
           final jobs =
               await (db.select(db.agentShellJobTable)

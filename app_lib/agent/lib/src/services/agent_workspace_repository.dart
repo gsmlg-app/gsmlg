@@ -52,6 +52,7 @@ class AgentWorkspaceRepository {
                     a.agentId.equals(agentId) &
                     a.sessionId.equals(sessionId) &
                     a.workspaceId.equals(workspaceId) &
+                    a.runId.equals(runId) &
                     a.invocationId.equals(sourceId) &
                     a.contentHash.equals(digest) &
                     a.mediaType.equals(mediaType),
