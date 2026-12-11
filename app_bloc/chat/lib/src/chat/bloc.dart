@@ -16,7 +16,7 @@ import 'stream_error_message.dart';
 part 'event.dart';
 part 'state.dart';
 
-/// Coordinates independent sessions and the single local inference slot.
+/// Presents chat sessions and the local inference queue.
 class ChatBloc extends Bloc<ChatEvent, ChatState> {
   ChatBloc({
     required GemmaRepository gemmaRepository,
@@ -65,7 +65,10 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     on<_ChatStreamComplete>(_onStreamComplete);
     on<_ChatStreamError>(_onStreamError);
     on<_ChatFunctionCall>(_onFunctionCall);
-    on<_ChatStartLocal>(_onStartLocal);
+    on<_ChatLocalInference>(_onLocalInference);
+    _inferenceActivity = _modelAccess.activities.listen((activity) {
+      if (!_closing) add(_ChatLocalInference(activity));
+    });
     on<_ChatAgentEventWrapper>(_onChatAgentEvent);
   }
   final ConversationTitleGenerator? _titleGenerator;
@@ -93,12 +96,10 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   final LocalModelAccess _modelAccess;
   final _uuid = const Uuid();
   final _tasks = <String, _GenerationTask>{};
-  final _localQueue = <_GenerationTask>[];
+  late final StreamSubscription<LocalInferenceActivity> _inferenceActivity;
   final _mutating = <String>{};
   final _deferredDeletes = <String>{};
   final _deleted = <String>{};
-  String? _localRunId;
-  int _sequence = 0;
   int _navigationVersion = 0;
   bool _closing = false;
 
@@ -349,7 +350,6 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     final task = _GenerationTask(
         id: id,
         runId: _uuid.v4(),
-        order: _sequence++,
         thinkingEnabled: session.thinkingEnabled ?? false,
         systemPrompt: session.config == null
             ? conversation.systemPrompt
@@ -440,6 +440,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     final task = _reserve(conversation, emit,
         config: event.config, agentId: event.agentId);
     if (task == null) return;
+    task.approvalPolicy = event.approvalPolicy;
     final submittedDraft = state.drafts[task.id] ?? state.drafts[''];
     try {
       await _applyOwner(task);
@@ -478,7 +479,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           if (!_isCurrent(task)) return;
           await _storageRepository.saveMessage(systemMsg);
         }
-        if (_isCurrent(task)) {
+        if (_isCurrent(task) && _agentRunner is! RunCoordinator) {
           await _storageRepository.saveMessage(user);
         }
       });
@@ -520,7 +521,6 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
             streamingMessageId: assistant.id),
         emit,
         updateHistory: true);
-    task.prepared = true;
   }
 
   void _applySystemPrompt(_GenerationTask task) {
@@ -572,109 +572,36 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
               status: ChatStatus.error, errorMessage: error, clearRun: true),
           emit);
     }
-    _drainLocalQueue(emit);
   }
 
   void _schedule(_GenerationTask task, Emitter<ChatState> emit) {
     if (!_isCurrent(task)) return;
-    if (task.config!.inferenceMode == ChatInferenceMode.remote) {
-      _beginResponseMetrics(task);
+    _beginResponseMetrics(task);
+    if (task.config!.inferenceMode == ChatInferenceMode.local) {
+      task.config =
+          task.config!.copyWith(localThinkingEnabled: task.thinkingEnabled);
+      _startStreaming(task);
+    } else {
       _startStreaming(task);
       _markRunning(task, emit);
-      _drainLocalQueue(emit);
-    } else {
-      _localQueue.add(task);
-      _localQueue.sort((a, b) => a.order.compareTo(b.order));
-      _refreshQueue(emit);
-      _drainLocalQueue(emit);
     }
   }
 
-  void _refreshQueue(Emitter<ChatState> emit) {
-    final sessions = {...state.sessions};
-    // The promoted head may still be waiting for a model-management lease.
-    final waitingHead = _tasks.values.any((task) =>
-        task.runId == _localRunId &&
-        _isCurrent(task) &&
-        !task.stopwatch.isRunning);
-    final offset = waitingHead ? 1 : 0;
-    for (var i = 0; i < _localQueue.length; i++) {
-      final task = _localQueue[i];
-      final session = sessions[task.id];
-      if (session != null) {
-        sessions[task.id] = session.copyWith(
+  void _onLocalInference(_ChatLocalInference event, Emitter<ChatState> emit) {
+    final activity = event.activity;
+    final task =
+        _tasks.values.where((t) => t.runId == activity.runId).firstOrNull;
+    if (task == null || !_isCurrent(task) || task.finishing) return;
+    if (activity.queuePosition == 0) {
+      _markRunning(task, emit);
+    } else {
+      _putSession(
+          state.sessions[task.id]!.copyWith(
             status: ChatStatus.queued,
             currentActivity: 'Waiting for local model',
-            queuePosition: i + 1 + offset);
-      }
-    }
-    _publish(emit, sessions: sessions);
-  }
-
-  void _drainLocalQueue(Emitter<ChatState> emit) {
-    if (_closing || _localRunId != null || _localQueue.isEmpty) return;
-    _localQueue.removeWhere((task) => !_isCurrent(task));
-    if (_localQueue.isEmpty) return;
-    final next = _localQueue.first;
-    if (_tasks.values.any((task) =>
-        task.order < next.order &&
-        !task.prepared &&
-        (task.config == null ||
-            task.config!.inferenceMode == ChatInferenceMode.local))) {
-      return;
-    }
-    _localQueue.removeAt(0);
-    _localRunId = next.runId;
-    _refreshQueue(emit);
-    add(_ChatStartLocal(next.id, next.runId));
-  }
-
-  Future<void> _onStartLocal(
-      _ChatStartLocal event, Emitter<ChatState> emit) async {
-    final task = _taskFor(event);
-    if (task == null) return;
-    task.localPreparation = Completer<void>();
-    try {
-      task.localLease = await _modelAccess.acquire();
-      if (!_isCurrent(task)) return;
-      var config = task.config!.withSupportedBackendForCurrentPlatform();
-      final modelId = config.localModelId;
-      if (modelId != null) {
-        final info = GemmaModelInfo.findById(modelId);
-        if (info == null) throw StateError('Unknown local model: $modelId');
-        final blockReason = info.localInferenceBlockReason;
-        if (blockReason != null) throw StateError(blockReason);
-        final kvCacheSize = info.maxKvCacheSize;
-        if (kvCacheSize != null && config.maxTokens > kvCacheSize) {
-          config = config.copyWith(maxTokens: kvCacheSize);
-        }
-        if (info.requiresCpuBackendOnDesktop) {
-          config = config.copyWith(backend: GemmaBackend.cpu);
-        }
-        task.config = config;
-        await _gemmaRepository.activateModel(info);
-        if (!_isCurrent(task)) return;
-        await _gemmaRepository.loadModel(config,
-            supportImage: info.effectiveSupportsMultimodal,
-            supportAudio: info.effectiveSupportsAudio,
-            isThinking: task.thinkingEnabled && info.effectiveSupportsThinking,
-            supportsFunctionCalls: info.effectiveSupportsFunctionCalls);
-      }
-      task.config = config;
-      if (!_isCurrent(task)) return;
-      if (!_gemmaRepository.isReady) throw StateError('Model is not loaded');
-      _beginResponseMetrics(task);
-      _startStreaming(task);
-      _markRunning(task, emit);
-    } catch (error) {
-      task.localPreparation!.complete();
-      if (_isCurrent(task)) {
-        await _finish(task, emit, ChatStatus.error, error: error.toString());
-      }
-    } finally {
-      if (!task.localPreparation!.isCompleted) {
-        task.localPreparation!.complete();
-      }
+            queuePosition: activity.queuePosition,
+          ),
+          emit);
     }
   }
 
@@ -687,9 +614,6 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
             currentActivity: 'Waiting for response',
             conversation: task.conversation),
         emit);
-    if (task.config!.inferenceMode == ChatInferenceMode.local) {
-      _refreshQueue(emit);
-    }
   }
 
   void _startStreaming(_GenerationTask task) {
@@ -707,7 +631,16 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
     final Stream<ChatAgentEvent> stream;
     try {
-      stream = _agentRunner.runStream(
+      final runner = _agentRunner;
+      if (runner is RunCoordinator) {
+        stream = runner.runStream(agentId: task.agentId ?? unownedAgentId,
+          runId: task.runId, sessionId:task.id, generationId:task.runId,
+          modelConfig:config, historyMessages:history, userPrompt:userMsg,
+          cancelToken:cancelToken, allowedTools:task.allowedTools,
+          approvalPolicy:task.approvalPolicy,
+          onFirstToken: () => task.timeToFirstToken ??= task.stopwatch.elapsed);
+      } else {
+        stream = runner.runStream(
         agentId: task.agentId ?? unownedAgentId,
         runId: task.runId,
         sessionId: task.id,
@@ -721,6 +654,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           task.timeToFirstToken ??= task.stopwatch.elapsed;
         },
       );
+      }
     } catch (error) {
       // No in-process fallback: the run fails visibly.
       add(_ChatStreamError(task.id, task.runId, leg, error.toString()));
@@ -760,7 +694,14 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     }
 
     switch (event.event) {
-      case ModelTurnStartedEvent(:final turnIndex, :final messageId):
+      case ModelTurnStartedEvent(:final turnIndex, :final messageId, :final replacesMessageId):
+        if(replacesMessageId != null) {
+          task.conversation=task.conversation.copyWith(messages:[
+            for(final message in task.conversation.messages) if(message.id!=replacesMessageId) message
+          ]);
+          task.turnMessageIds.remove(replacesMessageId);
+          task.messageId=null;
+        }
         if (messageId != null && messageId.isNotEmpty) {
           _activateTurnBubble(task, turnIndex: turnIndex, messageId: messageId);
         }
@@ -1231,19 +1172,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     }
     await task.pendingWrites;
     if (!_isCurrent(task)) return;
-    await task.localPreparation?.future;
     await task.subscription?.cancel();
-    // A local run that ended abnormally (error, rejected/missing ack, lost
-    // isolate) may still be generating; stop it before the next run gets
-    // the slot, as _cancel does.
-    if (task.localLease != null &&
-        (status != ChatStatus.ready || error != null)) {
-      try {
-        await _gemmaRepository.stopGeneration();
-      } catch (_) {/* The slot is released regardless. */}
-    }
     if (!_isCurrent(task)) return;
-    task.localLease?.release();
     _tasks.remove(task.id);
     _syncKeepAlive();
     task.cancelled = true;
@@ -1267,8 +1197,6 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           emit,
           updateHistory: true);
     }
-    if (_localRunId == task.runId) _localRunId = null;
-    _drainLocalQueue(emit);
     if (status == ChatStatus.ready && error == null) {
       _titleCandidates.add(task.id);
       _drainTitles();
@@ -1286,17 +1214,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     if (!task.stopRequested) {
       await _agentRunner.stop(task.runId);
     }
-    _localQueue.remove(task);
-    if (task.config?.inferenceMode == ChatInferenceMode.remote) {
-      await _remoteRepository.stopGeneration(generationId: task.runId);
-    } else if (task.localLease != null) {
-      await _gemmaRepository.stopGeneration();
-    }
     await task.subscription?.cancel();
-    await task.localPreparation?.future;
     await task.pendingWrites;
-    task.localLease?.release();
-    if (_localRunId == task.runId) _localRunId = null;
     return task;
   }
 
@@ -1316,11 +1235,6 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         final stopDone = existing.stopCompleted ??= Completer<void>();
         existing.cancelToken?.cancel('Generation cancelled');
         await _agentRunner.stop(existing.runId);
-        if (existing.config?.inferenceMode == ChatInferenceMode.remote) {
-          await _remoteRepository.stopGeneration(generationId: existing.runId);
-        } else if (existing.localLease != null) {
-          await _gemmaRepository.stopGeneration();
-        }
         try {
           await stopDone.future.timeout(const Duration(milliseconds: 500));
         } on TimeoutException {
@@ -1362,8 +1276,6 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       }
     } finally {
       _completeMutation(id);
-      _refreshQueue(emit);
-      _drainLocalQueue(emit);
     }
   }
 
@@ -1402,8 +1314,6 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           emit);
     } finally {
       _completeMutation(id);
-      _refreshQueue(emit);
-      _drainLocalQueue(emit);
     }
   }
 
@@ -1441,8 +1351,6 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       }
     } finally {
       _completeMutation(id);
-      _refreshQueue(emit);
-      _drainLocalQueue(emit);
     }
   }
 
@@ -1946,12 +1854,19 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   @override
   Future<void> close() async {
     _closing = true;
+    await _inferenceActivity.cancel();
     ++_titleEpoch;
     _lifecycleListener?.dispose();
     _titleCandidates.clear();
     await _titleGenerator?.dispose();
     for (final task in _tasks.values.toList()) {
-      await _cancel(task.id);
+      if (_agentRunner is RunCoordinator) {
+        task.timer?.cancel();
+        await task.subscription?.cancel();
+        _tasks.remove(task.id);
+      } else {
+        await _cancel(task.id);
+      }
     }
     _syncKeepAlive();
     await _remoteRepository.dispose();
@@ -1963,7 +1878,6 @@ class _GenerationTask {
   _GenerationTask(
       {required this.id,
       required this.runId,
-      required this.order,
       required this.conversation,
       required this.config,
       required this.tools,
@@ -1974,14 +1888,12 @@ class _GenerationTask {
   final String? agentId;
   Set<String>? allowedTools;
   final String runId;
-  final int order;
+  RunApprovalPolicy approvalPolicy = RunApprovalPolicy.ask;
   bool thinkingEnabled;
   String? systemPrompt;
   final removedSystemIds = <String>{};
   final toolActivities = <ChatToolActivity>[];
   final subAgents = <ChatSubAgentActivity>[];
-  Completer<void>? localPreparation;
-  LocalModelLease? localLease;
   Conversation conversation;
   ModelConfig? config;
   final List<Map<String, dynamic>> tools;
@@ -1999,7 +1911,6 @@ class _GenerationTask {
   int leg = 0;
   bool cancelled = false;
   bool finishing = false;
-  bool prepared = false;
   bool executingTool = false;
   Future<void> pendingWrites = Future<void>.value();
 }

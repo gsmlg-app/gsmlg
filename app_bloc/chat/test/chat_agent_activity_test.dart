@@ -25,6 +25,7 @@ class _ScriptedAgentRunner implements AgentRunner {
     required String runId,
     required String sessionId,
     String? generationId,
+    String? instanceId,
     required ModelConfig modelConfig,
     required List<Message> historyMessages,
     required String userPrompt,

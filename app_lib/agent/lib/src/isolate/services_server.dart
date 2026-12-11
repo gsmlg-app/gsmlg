@@ -1,14 +1,23 @@
 import 'dart:async';
+import 'dart:convert';
+import '../services/agent_mcp_gateway.dart';
+import '../services/agent_scheduler.dart';
 import 'dart:isolate';
 
 import 'package:app_database/app_database.dart' show ServiceProvider;
 import 'package:dio/dio.dart' show CancelToken;
 
+import '../agent/agent_invocation.dart';
+import '../agent/child_run_service.dart';
+import '../services/invocation_journal.dart';
 import '../agent/memory_provider.dart';
 import '../agent/shell_service.dart';
 import '../models/inference.dart';
 import '../models/wire_codecs.dart';
 import '../services/agent_session_store.dart';
+import '../services/agent_workspace_repository.dart';
+import '../services/agent_shell_jobs.dart';
+import '../agent/scoped_skill_catalog.dart';
 import '../services/local_llm_gateway.dart';
 import '../services/secret_reader.dart';
 import '../services/tool_data_source.dart';
@@ -26,6 +35,8 @@ class AgentServicesServer {
     AgentMemoryGateway? memory,
     AgentShellGateway? shell,
     AgentSessionStore? sessionStore,
+    this.workspaces,
+    this.journal,
   }) : _secrets = secrets,
        _data = data,
        _localLlm = localLlm,
@@ -35,6 +46,15 @@ class AgentServicesServer {
     _port.listen(_onMessage);
   }
 
+  late final _mcp = AgentMcpGateway(_secrets);
+  final _mcpBindings = <String, _RunMcpBinding>{};
+  final _mcpRequests =
+      <(SendPort, int), ({String runId, CancelToken cancel})>{};
+  final InvocationJournal? journal;
+  ChildRunService? children;
+  AgentScheduler? scheduler;
+  final AgentWorkspaceRepository? workspaces;
+  final _workspaceContexts = <String, Future<Map<String, dynamic>>>{};
   final SecretReader _secrets;
   final ToolDataSource _data;
   final LocalLlmGateway _localLlm;
@@ -43,12 +63,103 @@ class AgentServicesServer {
   final AgentSessionStore? _sessionStore;
   final _port = ReceivePort('agent-services');
   final _clients = <SendPort>{};
+  final _runPorts = <String, ReceivePort>{};
   final _streams = <(SendPort, int), _ActiveLocalStream>{};
   final _shellCalls = <(SendPort, int), CancelToken>{};
-  Future<void> _localPermitTail = Future<void>.value();
   bool _closed = false;
 
   SendPort get port => _port.sendPort;
+
+  /// A port is an execution capability for one live attempt. Closing it on
+  /// terminal transition prevents a late worker from using the next owner's
+  /// identity, even when the new attempt targets the same session.
+  SendPort bindRun(
+    String runId,
+    String agentId,
+    String sessionId, {
+    Set<String>? allowedTools,
+    List<String> Function()? mcpProfiles,
+    int? ownerEpoch,
+  }) {
+    if (_closed || _runPorts.containsKey(runId)) {
+      throw StateError('Cannot bind services for run $runId');
+    }
+    final port = ReceivePort('agent-services-$runId');
+    _runPorts[runId] = port;
+    _mcpBindings[runId] = _RunMcpBinding(mcpProfiles, allowedTools);
+    port.listen((raw) async {
+      if (raw is! Map || !identical(_runPorts[runId], port)) return;
+      final envelope = raw.cast<String, Object?>();
+      final args = Map<String, Object?>.from(envelope['args'] as Map? ?? {});
+      final op = envelope['op'];
+      final message = args['message'];
+      final scopedTool =
+          op == opMcpCall ||
+          op == opChildOperation ||
+          op == opScheduleOperation ||
+          op == opMemoryExecute ||
+          op == opShellExecute ||
+          op == 'workspace.execute';
+      if (scopedTool &&
+              allowedTools != null &&
+              !allowedTools.contains(args['toolName']) ||
+          op == opReadArtifact &&
+              allowedTools != null &&
+              !allowedTools.contains('read_artifact') ||
+          args['sessionId'] != null && args['sessionId'] != sessionId ||
+          args['agentId'] != null && args['agentId'] != agentId ||
+          op == opSessionSaveMessage &&
+              (message is! Map || message['conversationId'] != sessionId) ||
+          op == opSessionDeleteMessage) {
+        final reply = envelope['reply'];
+        if (reply is SendPort) {
+          _send(reply, {
+            'id': envelope['id'],
+            'ok': false,
+            'error': errorToWire(StateError('Operation outside run scope')),
+          });
+        }
+        return;
+      }
+      try {
+        if (op != opCancel &&
+            op != opLocalLlmStop &&
+            op != opShellCleanupRun &&
+            op != opFinishInvocation) {
+          await journal?.checkOwner(runId, ownerEpoch);
+        }
+        if (!identical(_runPorts[runId], port))
+          throw StateError('Run binding has ended');
+        args.addAll({
+          'runId': runId,
+          'ownerEpoch': ownerEpoch,
+          'requestId': envelope['id'],
+          'sessionId': sessionId,
+          'agentId': agentId,
+        });
+        _onMessage({...envelope, 'args': args}, bound: true);
+      } catch (error) {
+        final reply = envelope['reply'];
+        if (reply is SendPort) {
+          _send(reply, {
+            'id': envelope['id'],
+            'ok': false,
+            'error': errorToWire(error),
+          });
+        }
+      }
+    });
+    return port.sendPort;
+  }
+
+  void releaseRun(String runId) {
+    _mcpBindings.remove(runId);
+    for (final request in _mcpRequests.values.where((r) => r.runId == runId)) {
+      request.cancel.cancel('Run released');
+    }
+    _workspaceContexts.remove(runId);
+    _runPorts.remove(runId)?.close();
+  }
 
   /// Stops serving: cancels active generations and shell calls and tells every
   /// client that has called in to fail its pending and future requests.
@@ -56,6 +167,16 @@ class AgentServicesServer {
     if (_closed) return;
     _closed = true;
     _port.close();
+    for (final port in _runPorts.values) {
+      port.close();
+    }
+    _runPorts.clear();
+    _mcpBindings.clear();
+    for (final request in _mcpRequests.values) {
+      request.cancel.cancel('Host closed');
+    }
+    await _mcp.pool.close();
+    _workspaceContexts.clear();
     final active = _streams.values.toList();
     _streams.clear();
     final shellTokens = _shellCalls.values.toList();
@@ -109,7 +230,7 @@ class AgentServicesServer {
     await Future.wait([for (final entry in toCancel) entry.cancel()]);
   }
 
-  void _onMessage(Object? raw) {
+  void _onMessage(Object? raw, {bool bound = false}) {
     if (raw is! Map) return;
     final m = raw.cast<String, Object?>();
     final reply = m['reply'];
@@ -117,9 +238,34 @@ class AgentServicesServer {
     if (reply is! SendPort || id is! int) return;
     _clients.add(reply);
     final op = m['op'] as String?;
+    if (!bound &&
+        (journal != null ||
+            op == opMcpCall ||
+            op == opMcpDiscover ||
+            op == opScheduleOperation ||
+            op == opArchiveContext ||
+            op == opReadArtifact ||
+            op == opReadSkill ||
+            op == opWorkspaceContext ||
+            op == opWorkspaceExecute ||
+            op == opChildOperation ||
+            op == opBeginInvocation ||
+            op == opPrepareInvocation ||
+            op == opFinishInvocation)) {
+      _send(reply, {
+        'id': id,
+        'ok': false,
+        'error': errorToWire(StateError('Workspace requires a bound run')),
+      });
+      return;
+    }
     final args = (m['args'] as Map?)?.cast<String, Object?>() ?? const {};
     switch (op) {
+      case opMcpDiscover:
+      case opMcpCall:
+        unawaited(_serveMcp(reply, id, op!, args));
       case opCancel:
+        _mcpRequests[(reply, id)]?.cancel.cancel('Request cancelled');
         unawaited(_streams.remove((reply, id))?.cancel());
         final token = _shellCalls.remove((reply, id));
         if (token != null && !token.isCancelled) {
@@ -128,32 +274,182 @@ class AgentServicesServer {
       case opLocalLlmGenerate:
         _generate(reply, id, args);
       case opShellExecute:
-        unawaited(_executeShell(reply, id, args));
+        unawaited(_executeShell(reply, id, args, bound: bound));
       default:
         _unary(reply, id, op, args);
+    }
+  }
+
+  Future<void> _serveMcp(
+    SendPort reply,
+    int id,
+    String op,
+    Map<String, Object?> a,
+  ) async {
+    final runId = a['runId'] as String;
+    final binding = _mcpBindings[runId];
+    final agent = a['agentId'] as String;
+    final session = a['sessionId'] as String;
+    final cancel = CancelToken();
+    _mcpRequests[(reply, id)] = (runId: runId, cancel: cancel);
+    try {
+      if (binding == null) throw StateError('MCP requires a live run');
+      final workspace = await _workspaceContexts[runId];
+      final repo = workspaces;
+      final scope = jsonEncode([
+        agent,
+        workspace?['hostId'],
+        workspace?['workspaceId'],
+      ]);
+      Future<void> checkGrant() async {
+        final current = await repo?.binding(agent, session);
+        await journal?.checkOwner(runId, a['ownerEpoch'] as int?);
+        if (!identical(_mcpBindings[runId], binding) ||
+            cancel.isCancelled ||
+            current?.workspaceId != workspace?['workspaceId'] ||
+            current?.grantVersion != workspace?['grantVersion']) {
+          throw StateError('MCP run or workspace grant changed');
+        }
+      }
+
+      final servers = AgentMcpGateway.configured(
+        binding.profiles?.call() ?? [],
+        await repo?.plugins.mcpServers(agent) ?? [],
+      );
+      await checkGrant();
+      final Object result;
+      if (op == opMcpDiscover) {
+        final catalog = await (binding.catalog ??= _mcp.discover(
+          scope,
+          servers,
+          allowedTools: binding.allowedTools,
+          cancelToken: cancel,
+        ));
+        await checkGrant();
+        result = {
+          'tools': catalog.definitions,
+          'unavailable': catalog.unavailable,
+        };
+      } else {
+        final catalog = await binding.catalog;
+        final tool = a['toolName'] as String;
+        final args = Map<String, dynamic>.from(a['arguments'] as Map);
+        final invocationId = a['invocationId'] as String;
+        if (catalog == null || journal == null)
+          throw StateError('MCP requires an authorized invocation');
+        result = await _mcp.call(
+          catalog,
+          scope,
+          servers,
+          tool,
+          args,
+          cancelToken: cancel,
+          authorize: () async {
+            await journal!.requireInvocationDispatch(
+              runId,
+              invocationId,
+              tool,
+              args,
+            );
+            await checkGrant();
+            if (!binding.dispatched.add(invocationId))
+              throw StateError('MCP invocation was dispatched');
+          },
+        );
+      }
+      _send(reply, {'id': id, 'ok': true, 'value': result});
+    } catch (error) {
+      _send(reply, {'id': id, 'ok': false, 'error': errorToWire(error)});
+    } finally {
+      _mcpRequests.remove((reply, id));
     }
   }
 
   Future<void> _executeShell(
     SendPort reply,
     int id,
-    Map<String, Object?> a,
-  ) async {
+    Map<String, Object?> a, {
+    required bool bound,
+  }) async {
     final key = (reply, id);
     final cancelToken = CancelToken();
     _shellCalls[key] = cancelToken;
     Map<String, Object?> message;
     try {
       final shell = _shell;
-      final value = shell == null
-          ? const {'error': 'Shell execution service is not configured'}
-          : await shell.executeShellTool(
-              toolName: a['toolName'] as String,
-              arguments: Map<String, dynamic>.from(a['arguments'] as Map),
-              runId: a['runId'] as String,
-              sessionId: a['sessionId'] as String,
-              cancelToken: cancelToken,
-            );
+      final name = a['toolName'] as String;
+      final args = Map<String, dynamic>.from(a['arguments'] as Map);
+      final runId = a['runId'] as String;
+      final context = bound ? await _workspaceContexts[runId] : null;
+      final repository = workspaces;
+      final workspaceId = context?['workspaceId'] as String?;
+      final port = _runPorts[runId];
+      void checkPort() {
+        if (port == null ||
+            !identical(_runPorts[runId], port) ||
+            cancelToken.isCancelled) {
+          throw StateError('Run is no longer active');
+        }
+      }
+
+      if (journal != null) {
+        await journal!.requireInvocationDispatch(
+          runId,
+          a['invocationId'] as String,
+          name,
+          args,
+        );
+        await journal!.checkOwner(runId, a['ownerEpoch'] as int?);
+      }
+      Map<String, dynamic> value;
+      if (AgentShellJobs.handles(name, args)) {
+        if (!bound ||
+            repository == null ||
+            workspaceId == null ||
+            shell == null) {
+          throw StateError(
+            'A bound desktop workspace is required for persistent jobs',
+          );
+        }
+        value = await repository.jobs.execute(
+          agentId: a['agentId'] as String,
+          sessionId: a['sessionId'] as String,
+          runId: runId,
+          invocationId: a['invocationId'] as String,
+          workspaceId: workspaceId,
+          grantVersion: context!['grantVersion'] as String,
+          name: name,
+          arguments: args,
+          checkPort: checkPort,
+        );
+      } else {
+        if (name == 'exec_command' &&
+            workspaceId != null &&
+            (args['host'] ?? 'local') == 'local') {
+          final agent = a['agentId'] as String;
+          final session = a['sessionId'] as String;
+          final grant = await repository!.binding(agent, session);
+          if (grant?.grantVersion != context!['grantVersion'])
+            throw StateError('Workspace grant changed');
+          final workspace = await repository.current(agent, session);
+          if (workspace == null || workspace.id != workspaceId)
+            throw StateError('Workspace unavailable');
+          final service = await repository.openWorkspace(workspace);
+          args['workingDirectory'] = await service.resolve(
+            args['workingDirectory'] as String? ?? '.',
+          );
+          checkPort();
+        }
+        value = shell == null
+            ? const {'error': 'Shell execution service is not configured'}
+            : await shell.executeShellTool(
+                toolName: name,
+                arguments: args,
+                runId: runId,
+                sessionId: a['sessionId'] as String,
+                cancelToken: cancelToken,
+              );
+      }
       message = {'id': id, 'ok': true, 'value': value};
     } catch (e) {
       message = {'id': id, 'ok': false, 'error': errorToWire(e)};
@@ -175,15 +471,264 @@ class AgentServicesServer {
   ) async {
     Map<String, Object?> message;
     try {
-      message = {'id': id, 'ok': true, 'value': await _dispatch(op, args)};
+      if (op == opLocalLlmStop) {
+        final ids =
+            (args['requestIds'] as List?)?.cast<int>() ??
+            [
+              for (final key in _streams.keys)
+                if (key.$1 == reply) key.$2,
+            ];
+        for (final requestId in ids) {
+          final entry = _streams.remove((reply, requestId));
+          if (entry != null) {
+            await entry.cancel();
+            _send(reply, {'id': requestId, 'done': true});
+          }
+        }
+        message = {'id': id, 'ok': true};
+      } else {
+        final store = journal;
+        final write =
+            op == opSessionSaveState ||
+            op == opSessionSaveMessage ||
+            op == opSessionDeleteState;
+        final result = store != null && write
+            ? await store.commitWorkerWrite(
+                args['runId'] as String,
+                args['ownerEpoch'] as int?,
+                () => _dispatch(op, args),
+              )
+            : await _dispatch(op, args);
+        message = {'id': id, 'ok': true, 'value': result};
+      }
     } catch (e) {
       message = {'id': id, 'ok': false, 'error': errorToWire(e)};
     }
     _send(reply, message);
   }
 
+  Future<void> _checkStateRevision(
+    AgentSessionStore store,
+    Map<String, Object?> request,
+  ) async {
+    if (journal == null && !request.containsKey('expectedRevision')) return;
+    final version = agentStateRevision(
+      await store.loadAgentState(request['sessionId'] as String),
+    );
+    if (!request.containsKey('expectedRevision') ||
+        version != request['expectedRevision']) {
+      throw StateError('Session state changed before worker commit');
+    }
+  }
+
   Future<Object?> _dispatch(String? op, Map<String, Object?> a) async {
     switch (op) {
+      case opSteerForTurn:
+        return journal == null
+            ? const <String>[]
+            : journal!.steerForTurn(
+                a['runId'] as String,
+                a['ownerEpoch'] as int,
+              );
+      case opReserveGeneration:
+        if (journal != null)
+          await journal!.reserveGeneration(
+            a['runId'] as String,
+            a['ownerEpoch'] as int,
+            a['requestId'] as int,
+            a['account'] as String,
+            a['tokens'] as int,
+          );
+        return null;
+      case opChildOperation:
+        final supervisor = children;
+        if (supervisor == null)
+          throw StateError('Child supervisor is unavailable');
+        await journal?.requireInvocationDispatch(
+          a['runId'] as String,
+          a['invocationId'] as String,
+          a['toolName'] as String,
+          Map<String, dynamic>.from(a['arguments'] as Map),
+        );
+        return supervisor.execute(
+          a['runId'] as String,
+          a['invocationId'] as String,
+          a['toolName'] as String,
+          Map<String, dynamic>.from(a['arguments'] as Map),
+        );
+      case opPrepareInvocation:
+        await journal?.prepare(
+          a['runId'] as String,
+          a['invocationId'] as String,
+          a['toolName'] as String,
+          a['arguments'] as String,
+          expectedEpoch: a['ownerEpoch'] as int?,
+        );
+        return null;
+      case opBeginInvocation:
+        if (journal == null) return {'allowed': true};
+        return journal!.begin(
+          a['runId'] as String,
+          a['invocationId'] as String,
+          a['toolName'] as String,
+          a['arguments'] as String,
+          expectedEpoch: a['ownerEpoch'] as int?,
+        );
+      case opFinishInvocation:
+        await journal?.finish(
+          a['runId'] as String,
+          a['invocationId'] as String,
+          ToolInvocationReceipt.fromJson(
+            Map<String, dynamic>.from(a['receipt'] as Map),
+          ),
+          dispatchEpoch: a['ownerEpoch'] as int?,
+        );
+        return null;
+      case opScheduleOperation:
+        final schedules = scheduler;
+        final auth = journal;
+        if (schedules == null || auth == null)
+          throw StateError('Scheduler unavailable');
+        return schedules.applyApprovedTool(
+          auth,
+          runId: a['runId'] as String,
+          invocationId: a['invocationId'] as String,
+          epoch: a['ownerEpoch'] as int,
+          agentId: a['agentId'] as String,
+          sessionId: a['sessionId'] as String,
+          tool: a['toolName'] as String,
+          args: Map<String, dynamic>.from(a['arguments'] as Map),
+        );
+      case opArchiveContext:
+      case opReadArtifact:
+        final runId = a['runId'] as String;
+        final agentId = a['agentId'] as String;
+        final sessionId = a['sessionId'] as String;
+        final port = _runPorts[runId];
+        final captured = await _workspaceContexts[runId];
+        final repo = workspaces;
+        if (repo == null || port == null || captured == null) {
+          throw StateError('Run has no artifact store');
+        }
+        final current = await repo.binding(agentId, sessionId);
+        if (current?.workspaceId != captured['workspaceId'] ||
+            current?.grantVersion != captured['grantVersion'] ||
+            !identical(port, _runPorts[runId])) {
+          throw StateError('Artifact grant changed');
+        }
+        if (op == opReadArtifact) {
+          final args = Map<String, dynamic>.from(a['arguments'] as Map);
+          await journal?.requireInvocationDispatch(
+            runId,
+            a['invocationId'] as String,
+            'read_artifact',
+            args,
+          );
+          return repo.artifacts.readSlice(
+            agentId: agentId,
+            sessionId: sessionId,
+            workspaceId: current?.workspaceId ?? '',
+            arguments: args,
+          );
+        }
+        return repo.archiveContextPart(
+          agentId: agentId,
+          sessionId: sessionId,
+          workspaceId: current?.workspaceId ?? '',
+          runId: runId,
+          sourceId: a['sourceId'] as String,
+          name: a['name'] as String,
+          mediaType: a['mediaType'] as String,
+          bytes: (a['bytes'] as List).cast<int>(),
+        );
+      case opWorkspaceContext:
+        final runId = a['runId'] as String;
+        final snapshot = await _workspaceContexts.putIfAbsent(
+          runId,
+          () =>
+              workspaces?.context(
+                a['agentId'] as String,
+                a['sessionId'] as String,
+              ) ??
+              Future.value(<String, dynamic>{}),
+        );
+        return {
+          ...snapshot,
+          'artifactStore': workspaces != null,
+          'scheduleTools':
+              scheduler != null &&
+              journal != null &&
+              snapshot['workspaceId'] != null,
+          'skills': ScopedSkillCatalog.descriptions(
+            snapshot['skills'] as List? ?? [],
+          ),
+        };
+      case opReadSkill:
+        final runId = a['runId'] as String;
+        final port = _runPorts[runId];
+        final captured = await _workspaceContexts[runId];
+        final repository = workspaces;
+        if (repository == null || port == null || captured == null)
+          throw StateError('Skill requires an active run');
+        final rows = (captured['skills'] as List? ?? []).cast<Map>();
+        final skill = rows
+            .where(
+              (s) => s['id'] == a['skillId'] && s['version'] == a['version'],
+            )
+            .firstOrNull;
+        if (skill == null)
+          throw StateError('Skill is outside this run catalog');
+        await repository.checkSkillGrant(
+          a['agentId'] as String,
+          a['sessionId'] as String,
+          captured,
+          skill,
+        );
+        if (!identical(_runPorts[runId], port)) {
+          throw StateError('Skill run has finished');
+        }
+        final resource = a['resource'];
+        if (resource != null) {
+          final value = (skill['references'] as Map?)?[resource];
+          if (value is! String)
+            throw StateError('Reference is outside this run catalog');
+          return value;
+        }
+        return skill['body'];
+      case opWorkspaceExecute:
+        final repository = workspaces;
+        final runId = a['runId'] as String;
+        final port = _runPorts[runId];
+        final context = await _workspaceContexts[runId];
+        if (repository == null ||
+            port == null ||
+            context == null ||
+            context['workspaceId'] == null ||
+            context['workspaceId'] != a['workspaceId'] ||
+            context['revision'] != a['revision'])
+          throw StateError('Workspace unavailable to this run');
+        await journal?.requireInvocationDispatch(
+          runId,
+          a['invocationId'] as String,
+          a['toolName'] as String,
+          Map<String, dynamic>.from(a['arguments'] as Map),
+        );
+        return repository.execute(
+          agentId: a['agentId'] as String,
+          sessionId: a['sessionId'] as String,
+          runId: runId,
+          invocationId: a['invocationId'] as String,
+          workspaceId: context['workspaceId'] as String,
+          grantVersion: context['grantVersion'] as String,
+          revision: context['revision'] as int,
+          name: a['toolName'] as String,
+          arguments: Map<String, dynamic>.from(a['arguments'] as Map),
+          checkOwner: () async {
+            await journal?.checkOwner(runId, a['ownerEpoch'] as int?);
+            if (!identical(_runPorts[runId], port))
+              throw StateError('Run is no longer active');
+          },
+        );
       case opSecretsRead:
         return _secrets.read(a['key'] as String);
       case opListDnsZones:
@@ -204,17 +749,29 @@ class AgentServicesServer {
           id: a['id'] as int?,
         );
         return [for (final s in accounts) s.toJson()];
-      case opLocalLlmStop:
-        await _localLlm.stop();
-        return null;
       case opMemoryExecute:
         final memory = _memory;
         if (memory == null) {
           return {'error': 'Persistent memory service is not configured'};
         }
+        final name = a['toolName'] as String;
+        final args = Map<String, dynamic>.from(a['arguments'] as Map);
+        if (journal != null &&
+            ['memory_store', 'memory_update', 'memory_delete'].contains(name)) {
+          final id = a['invocationId'] as String;
+          await journal!.requireInvocationDispatch(
+            a['runId'] as String,
+            id,
+            name,
+            args,
+          );
+          args['_sourceInvocation'] = jsonEncode([a['runId'], id]);
+        } else {
+          args.remove('_sourceInvocation');
+        }
         return memory.executeMemoryTool(
-          toolName: a['toolName'] as String,
-          arguments: Map<String, dynamic>.from(a['arguments'] as Map),
+          toolName: name,
+          arguments: args,
           sessionId: a['sessionId'] as String,
           agentId: a['agentId'] as String?,
         );
@@ -229,6 +786,7 @@ class AgentServicesServer {
       case opSessionSaveState:
         final store = _sessionStore;
         if (store != null) {
+          await _checkStateRevision(store, a);
           await store.saveAgentState(
             a['sessionId'] as String,
             a['stateJson'] as String,
@@ -238,15 +796,27 @@ class AgentServicesServer {
       case opSessionDeleteState:
         final store = _sessionStore;
         if (store != null) {
+          await _checkStateRevision(store, a);
           await store.deleteAgentState(a['sessionId'] as String);
         }
         return null;
       case opSessionSaveMessage:
         final store = _sessionStore;
         if (store != null) {
-          await store.saveMessage(
-            messageFromWire((a['message'] as Map).cast<String, Object?>()),
+          final message = messageFromWire(
+            (a['message'] as Map).cast<String, Object?>(),
           );
+          final db = journal?.db;
+          if (db != null) {
+            final previous = await (db.select(
+              db.chatMessageTable,
+            )..where((m) => m.id.equals(message.id))).getSingleOrNull();
+            if (previous != null &&
+                previous.conversationId != message.conversationId) {
+              throw StateError('Message identity belongs to another session');
+            }
+          }
+          await store.saveMessage(message);
         }
         return null;
       case opSessionDeleteMessage:
@@ -274,59 +844,35 @@ class AgentServicesServer {
     // the client's first-response timeout while waiting for the inference slot.
     _send(reply, {'id': id, 'started': true});
 
-    final previous = _localPermitTail;
-    final permitDone = Completer<void>();
-    _localPermitTail = permitDone.future;
-
-    void finishPermit() {
-      if (!permitDone.isCompleted) permitDone.complete();
+    try {
+      final stream = _localLlm.generate(
+        [
+          for (final m in a['messages'] as List)
+            messageFromWire((m as Map).cast()),
+        ],
+        config: modelConfigFromWire((a['config'] as Map).cast()),
+        tools: [
+          for (final t in a['tools'] as List)
+            Map<String, dynamic>.from(t as Map),
+        ],
+        runId: runId,
+      );
+      entry.subscription = stream.listen(
+        (chunk) => _send(reply, {'id': id, 'chunk': chunk.toWire()}),
+        onError: (Object e) {
+          _streams.remove(key);
+          _send(reply, {'id': id, 'error': errorToWire(e)});
+        },
+        onDone: () {
+          _streams.remove(key);
+          _send(reply, {'id': id, 'done': true});
+        },
+        cancelOnError: true,
+      );
+    } catch (e) {
+      _streams.remove(key);
+      _send(reply, {'id': id, 'error': errorToWire(e)});
     }
-
-    entry.onCancelHook = finishPermit;
-
-    unawaited(() async {
-      await previous;
-      if (_closed || entry.cancelled || !identical(_streams[key], entry)) {
-        finishPermit();
-        return;
-      }
-      try {
-        final stream = _localLlm.generate(
-          [
-            for (final m in a['messages'] as List)
-              messageFromWire((m as Map).cast()),
-          ],
-          config: modelConfigFromWire((a['config'] as Map).cast()),
-          tools: [
-            for (final t in a['tools'] as List)
-              Map<String, dynamic>.from(t as Map),
-          ],
-          runId: runId,
-        );
-        if (_closed || entry.cancelled || !identical(_streams[key], entry)) {
-          finishPermit();
-          return;
-        }
-        entry.subscription = stream.listen(
-          (chunk) => _send(reply, {'id': id, 'chunk': chunk.toWire()}),
-          onError: (Object e) {
-            _streams.remove(key);
-            finishPermit();
-            _send(reply, {'id': id, 'error': errorToWire(e)});
-          },
-          onDone: () {
-            _streams.remove(key);
-            finishPermit();
-            _send(reply, {'id': id, 'done': true});
-          },
-          cancelOnError: true,
-        );
-      } catch (e) {
-        _streams.remove(key);
-        finishPermit();
-        _send(reply, {'id': id, 'error': errorToWire(e)});
-      }
-    }());
   }
 }
 
@@ -335,16 +881,20 @@ class _ActiveLocalStream {
 
   final String? runId;
   StreamSubscription<ChatGenerationChunk>? subscription;
-  void Function()? onCancelHook;
-  bool cancelled = false;
 
   Future<void> cancel() async {
-    cancelled = true;
     final sub = subscription;
     subscription = null;
     if (sub != null) {
       await sub.cancel();
     }
-    onCancelHook?.call();
   }
+}
+
+class _RunMcpBinding {
+  _RunMcpBinding(this.profiles, this.allowedTools);
+  final List<String> Function()? profiles;
+  final Set<String>? allowedTools;
+  Future<AgentMcpCatalog>? catalog;
+  final dispatched = <String>{};
 }

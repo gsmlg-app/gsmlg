@@ -194,7 +194,10 @@ class ChatSessionState extends Equatable {
           startedAt: clearRun ? null : startedAt ?? this.startedAt,
           currentActivity:
               clearRun ? null : currentActivity ?? this.currentActivity,
-          queuePosition: clearRun ? null : queuePosition ?? this.queuePosition,
+          queuePosition:
+              clearRun || (status != null && status != ChatStatus.queued)
+                  ? null
+                  : queuePosition ?? this.queuePosition,
           toolActivities: clearActivities
               ? const []
               : (toolActivities != null

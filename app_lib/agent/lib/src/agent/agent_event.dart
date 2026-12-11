@@ -36,8 +36,12 @@ final class ModelTurnStartedEvent extends ChatAgentEvent {
     required this.turnIndex,
     required this.model,
     this.messageId,
+    this.replacesMessageId,
+    this.attemptReason,
   });
 
+  final String? replacesMessageId;
+  final String? attemptReason;
   final int turnIndex;
   final String model;
 
@@ -45,7 +49,14 @@ final class ModelTurnStartedEvent extends ChatAgentEvent {
   final String? messageId;
 
   @override
-  List<Object?> get props => [...super.props, turnIndex, model, messageId];
+  List<Object?> get props => [
+    ...super.props,
+    turnIndex,
+    model,
+    messageId,
+    replacesMessageId,
+    attemptReason,
+  ];
 }
 
 final class ModelChunkReceivedEvent extends ChatAgentEvent {

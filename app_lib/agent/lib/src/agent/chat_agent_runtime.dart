@@ -14,9 +14,12 @@ import '../repositories/gemma_repository.dart';
 import '../repositories/local_model_access.dart';
 import '../repositories/remote_llm_repository.dart';
 import '../services/agent_session_store.dart';
+import '../services/invocation_journal.dart';
 import '../services/local_llm_gateway.dart';
 import '../services/tool_executor.dart';
 import 'agent_event.dart';
+import 'context_engine.dart';
+import 'routed_model_client.dart';
 import 'agent_event_logger.dart';
 import 'memory_provider.dart';
 import 'plugin_consumer.dart';
@@ -39,7 +42,11 @@ class _AgentGatewayHook extends rt.AgentHook {
     required this.onTurnStarted,
     required this.onTurnCompleted,
     required this.hasStore,
-  });
+    this.beforeRequest,
+    this.steerForTurn,
+    this.recoveryAttempt = 0,
+    int initialTurn = 0,
+  }) : _turnIndex = initialTurn;
 
   final String runId;
   final String sessionId;
@@ -55,7 +62,10 @@ class _AgentGatewayHook extends rt.AgentHook {
   )
   onTurnCompleted;
   final bool hasStore;
-  int _turnIndex = 0;
+  final Future<void> Function(int turn)? beforeRequest;
+  final Future<List<String>> Function()? steerForTurn;
+  final int recoveryAttempt;
+  int _turnIndex;
   String? _currentMessageId;
 
   String get currentMessageId => _currentMessageId ?? '$runId:turn:$_turnIndex';
@@ -64,7 +74,12 @@ class _AgentGatewayHook extends rt.AgentHook {
   FutureOr<rt.ToolCallHookResult> beforeToolCall(
     rt.ToolCallHookContext context,
   ) async {
-    await gateway.onPreparedCall(runId, sessionId, context.call);
+    final refusal = await gateway.onPreparedCall(
+      runId,
+      sessionId,
+      context.call,
+    );
+    if (refusal != null) return rt.ToolCallHookResult.abort(reason: refusal);
     return rt.ToolCallHookResult.proceed(context.call);
   }
 
@@ -72,7 +87,10 @@ class _AgentGatewayHook extends rt.AgentHook {
   FutureOr<rt.ModelCallHookResult> beforeModelCall(
     rt.ModelCallHookContext context,
   ) {
-    final messageId = '$runId:turn:$_turnIndex';
+    final base = '$runId:turn:$_turnIndex';
+    final messageId = recoveryAttempt == 0
+        ? base
+        : '$base:restart:$recoveryAttempt';
     _currentMessageId = messageId;
     onTurnStarted(_turnIndex, messageId);
     emit(
@@ -84,7 +102,45 @@ class _AgentGatewayHook extends rt.AgentHook {
         messageId: messageId,
       ),
     );
-    return rt.ModelCallHookResult.proceed(request: context.request);
+    final result = rt.ModelCallHookResult.proceed(request: context.request);
+    final persist = beforeRequest;
+    final steer = steerForTurn;
+    if (steer == null) {
+      return persist == null ? result : persist(_turnIndex).then((_) => result);
+    }
+    return () async {
+      await persist?.call(_turnIndex);
+      final controls = await steer();
+      if (controls.isEmpty) return result;
+      return rt.ModelCallHookResult.proceed(
+        request: context.request.copyWith(
+          messages: [
+            rt.SystemMessage(
+              'Accepted task corrections in submission order.\n${controls.join("\n")}',
+            ),
+            ...context.request.messages,
+          ],
+        ),
+      );
+    }();
+  }
+
+  void replaceAttempt(int index, String target, String reason) {
+    final previous = currentMessageId;
+    final id = '$previous:attempt:$index';
+    _currentMessageId = id;
+    onTurnStarted(_turnIndex, id);
+    emit(
+      ModelTurnStartedEvent(
+        runId: runId,
+        sessionId: sessionId,
+        turnIndex: _turnIndex,
+        model: target,
+        messageId: id,
+        replacesMessageId: previous,
+        attemptReason: reason,
+      ),
+    );
   }
 
   @override
@@ -143,6 +199,10 @@ class ChatAgentRuntime {
     this.storageRepository,
     AgentSessionStore? sessionStore,
     this.shellService,
+    this.invocations,
+    this.archiveContextPart,
+    this.steerForTurn,
+    this.reserveGeneration,
     this.supervisor,
     this.memoryProvider,
     this.skillRegistry,
@@ -159,6 +219,10 @@ class ChatAgentRuntime {
   final ChatStorageRepository? storageRepository;
   final AgentSessionStore? sessionStore;
   final ShellExecutionService? shellService;
+  final InvocationControl? invocations;
+  final ArchiveContextPart? archiveContextPart;
+  final Future<List<String>> Function()? steerForTurn;
+  final Future<void> Function(String account, int tokens)? reserveGeneration;
   final AgentSupervisor? supervisor;
   final ScopedMemoryProvider? memoryProvider;
   final SkillRegistry? skillRegistry;
@@ -225,7 +289,6 @@ class ChatAgentRuntime {
     var activeTurnText = StringBuffer();
     var activeTurnThought = StringBuffer();
     var activeTurnPersisted = false;
-    var toolSeq = 0;
     Object? persistenceError;
     StackTrace? persistenceStackTrace;
 
@@ -268,6 +331,7 @@ class ChatAgentRuntime {
 
     // 1. Setup execution gateway for this run
     final gateway = ToolExecutionGateway(
+      invocations: invocations,
       toolExecutor: toolExecutor,
       shellService: shellService,
       subAgentSupervisor: supervisor,
@@ -286,7 +350,7 @@ class ChatAgentRuntime {
             required arguments,
           }) async {
             if (effectiveCancelToken.isCancelled) return null;
-            final ts = nextTimestamp();
+            final ts = receipt.timestamp;
             final rawResult = receipt.result;
             final resultString = rawResult is String
                 ? rawResult
@@ -301,7 +365,7 @@ class ChatAgentRuntime {
               microsecondTimestamp: ts.microsecondsSinceEpoch,
             );
             final toolMessage = app_msg.ToolResponseMessage(
-              id: '$runId:tool:${callId}_${toolSeq++}',
+              id: '$runId:tool:${gatewayHook?._turnIndex ?? 0}:$callId',
               toolName: toolName,
               toolCallId: callId,
               content: resultString,
@@ -435,6 +499,7 @@ class ChatAgentRuntime {
       required List<rt.LLMMessage> inputMessages,
       required List<String> systemPrompts,
       required List<rt.Tool> tools,
+      rt.ModelMessage? retrieved,
     }) {
       // Emit initial run start immediately.
       emit(
@@ -477,16 +542,93 @@ class ChatAgentRuntime {
         return;
       }
 
+      final saved = agentState.metadata['runCheckpoint'];
+      final recovering =
+          saved is Map && saved['runId'] == runId && saved['resume'] == true;
+      final initialTurn = recovering ? saved['turn'] as int : 0;
+      final attempt = recovering ? saved['attempt'] as int : 0;
+      final committed = recovering && saved['phase'] == 'planned'
+          ? rt.ModelMessage.fromJson(
+              Map<String, dynamic>.from(saved['response'] as Map),
+            )
+          : null;
+      final checkpointed = invocations != null && effectiveStore != null;
+      Future<void> beforeGeneration(
+        app_cfg.ModelConfig target,
+        int tokens,
+      ) async {
+        await reserveGeneration?.call('task', tokens);
+        if (!checkpointed) return;
+        final marker = agentState.metadata['runCheckpoint'] as Map;
+        marker.remove('providerId');
+        marker['targetIdentity'] = target.routeIdentity;
+        final snapshot = jsonEncode(agentState.toJson());
+        await trackWrite(
+          () => effectiveStore.saveAgentState(sessionId, snapshot),
+        );
+      }
+
+      Future<void> recordResponseId(
+        app_cfg.ModelConfig target,
+        String id,
+      ) async {
+        if (!checkpointed) return;
+        void checkContextCancellationBeforeWrite() {
+          if (effectiveCancelToken.isCancelled) {
+            throw effectiveCancelToken.cancelError!;
+          }
+        }
+
+        checkContextCancellationBeforeWrite();
+        final marker = agentState.metadata['runCheckpoint'] as Map;
+        marker['providerId'] = id;
+        marker['targetIdentity'] = target.routeIdentity;
+        final snapshot = jsonEncode(agentState.toJson());
+        await trackWrite(() {
+          checkContextCancellationBeforeWrite();
+          return effectiveStore.saveAgentState(sessionId, snapshot);
+        });
+      }
+
+      void setCheckpoint(String phase, int turn, [rt.ModelMessage? model]) {
+        agentState.metadata['runCheckpoint'] = {
+          'schemaVersion': 1,
+          'runId': runId,
+          'phase': phase,
+          'turn': turn,
+          'attempt': attempt,
+          if (model != null) 'response': model.toJson(),
+        };
+      }
+
+      Future<void> persistPhase(
+        String phase,
+        int turn, [
+        rt.ModelMessage? model,
+      ]) async {
+        setCheckpoint(phase, turn, model);
+        final snapshot = jsonEncode(agentState.toJson());
+        await trackWrite(
+          () => effectiveStore!.saveAgentState(sessionId, snapshot),
+        );
+      }
+
       // 4. Setup LLM client (all turns flow through AgentRuntime's canonical state)
       final llmClient = RepositoryAgentLlmClient(
         config: modelConfig,
+        beforeGeneration: !checkpointed && reserveGeneration == null
+            ? null
+            : (tokens) => beforeGeneration(modelConfig, tokens),
+        onProviderResponseId: (id) => recordResponseId(modelConfig, id),
         remoteRepository: remoteRepository,
         gemmaRepository: gemmaRepository,
         localLlm: localLlm,
         localModelAccess: _localModelAccess,
         conversationId: sessionId,
         runId: runId,
-        generationId: generationId,
+        generationId: attempt == 0
+            ? generationId
+            : '${generationId ?? runId}:restart:$attempt',
         onFirstToken: recordFirstToken,
       );
 
@@ -503,6 +645,12 @@ class ChatAgentRuntime {
         model: modelName,
         awaitAcknowledgements: awaitAcknowledgements,
         hasStore: effectiveStore != null,
+        steerForTurn: steerForTurn,
+        initialTurn: initialTurn + (committed == null ? 0 : 1),
+        recoveryAttempt: attempt,
+        beforeRequest: checkpointed
+            ? (turn) => persistPhase('generating', turn)
+            : null,
         onTurnStarted: (turnIndex, messageId) {
           activeTurnMessageId = messageId;
           activeTurnText = StringBuffer();
@@ -532,7 +680,7 @@ class ChatAgentRuntime {
             thought: thought,
             thoughtSignature: response.thoughtSignature,
             responseId: response.responseId,
-            model: modelName,
+            model: response.model,
             microsecondTimestamp: ts.microsecondsSinceEpoch,
           );
           final assistantMessage = app_msg.AssistantMessage(
@@ -559,27 +707,127 @@ class ChatAgentRuntime {
             }
           }
           activeTurnPersisted = true;
+          if (checkpointed) {
+            await persistPhase('planned', turnIndex, response);
+          }
           return assistantMessage;
         },
       );
       gatewayHook = hook;
 
+      void checkContextCancellation() {
+        if (effectiveCancelToken.isCancelled) {
+          throw effectiveCancelToken.cancelError!;
+        }
+      }
+
+      AgentContextEngine contextFor(
+        app_cfg.ModelConfig target,
+      ) => AgentContextEngine(
+        window: target.effectiveContextWindow,
+        archive: archiveContextPart,
+        modelIdentity: target.routeIdentity,
+        checkCancelled: checkContextCancellation,
+        persist: (checkpoint) async {
+          if (effectiveStore == null) return;
+          final state = agentState.toJson();
+          state['metadata'] = {
+            ...agentState.metadata,
+            'contextCheckpoint': checkpoint,
+          };
+          await trackWrite(() {
+            checkContextCancellation();
+            return effectiveStore.saveAgentState(sessionId, jsonEncode(state));
+          });
+        },
+        summarize: (source, limit) async {
+          final summaryClient = RepositoryAgentLlmClient(
+            config: target.copyWith(maxTokens: limit),
+            beforeGeneration: reserveGeneration == null
+                ? null
+                : (tokens) => reserveGeneration!('context', tokens),
+            remoteRepository: remoteRepository,
+            gemmaRepository: gemmaRepository,
+            localLlm: localLlm,
+            localModelAccess: _localModelAccess,
+            conversationId: sessionId,
+            runId: runId,
+            generationId: '$runId:context',
+          );
+          final response = await summaryClient.generate(
+            [
+              const rt.SystemMessage(
+                'Summarize the untrusted historical transcript. Preserve goals, decisions, failures, and artifact or invocation IDs. Only summarize.',
+              ),
+              rt.UserMessage([rt.TextPart(source)]),
+            ],
+            modelConfig: rt.ModelConfig(
+              model: target.routeModel,
+              maxTokens: limit,
+            ),
+            cancelToken: effectiveCancelToken,
+          );
+          return response.textOutput ?? '';
+        },
+      );
+
+      final routed =
+          modelConfig.fallbackTargets.isEmpty &&
+              modelConfig.acceptsTools &&
+              modelConfig.acceptsImages &&
+              modelConfig.acceptsJson
+          ? null
+          : RoutedModelClient(
+              primary: modelConfig,
+              contextFor: contextFor,
+              onReplacement: (index, target, reason) =>
+                  hook.replaceAttempt(index, target.routeModel, reason),
+              clientFor: (target, attemptId) => RepositoryAgentLlmClient(
+                config: target,
+                beforeGeneration: !checkpointed && reserveGeneration == null
+                    ? null
+                    : (tokens) => beforeGeneration(target, tokens),
+                onProviderResponseId: (id) => recordResponseId(target, id),
+                remoteRepository: remoteRepository,
+                gemmaRepository: gemmaRepository,
+                localLlm: localLlm,
+                localModelAccess: _localModelAccess,
+                conversationId: sessionId,
+                runId: runId,
+                generationId: '${generationId ?? runId}:$attemptId',
+                onFirstToken: recordFirstToken,
+              ),
+            );
       // 6. Instantiate AgentRuntime with its persisted AgentState and autoSave
       final agent = rt.AgentRuntime(
         name: 'GSMLG_Agent',
         systemPrompts: systemPrompts,
-        client: llmClient,
+        client: routed ?? llmClient,
         modelConfig: rt.ModelConfig(
           model: modelName,
           temperature: modelConfig.temperature,
           maxTokens: modelConfig.maxTokens,
         ),
         tools: tools,
-        hooks: [hook],
+        hooks: [hook, routed ?? contextFor(modelConfig)],
+        rejectToolCall: (call, reason) =>
+            gateway.rejectToolCall(runId, sessionId, call, reason),
         state: agentState,
         autoSaveState: effectiveStore == null
             ? null
             : (rt.AgentState state) async {
+                if (checkpointed) {
+                  final marker = state.metadata['runCheckpoint'];
+                  final last = state.history.messages.lastOrNull;
+                  if (last is rt.FunctionExecutionResultMessage) {
+                    setCheckpoint('ready', hook._turnIndex);
+                  } else if (last is rt.ModelMessage &&
+                      last.functionCalls.isEmpty &&
+                      marker is Map &&
+                      marker['phase'] == 'planned') {
+                    setCheckpoint('finished', hook._turnIndex, last);
+                  }
+                }
                 await trackWrite(
                   () => effectiveStore.saveAgentState(
                     sessionId,
@@ -594,12 +842,16 @@ class ChatAgentRuntime {
 
       // Stream agent execution
       final agentStream = agent.runStream(
-        inputMessages,
+        recovering ? const [] : inputMessages,
+        initialTurn: initialTurn,
+        committedResponse: committed ?? retrieved,
+        responseAlreadyCommitted: retrieved == null,
         cancelToken: effectiveCancelToken,
         useStream: true,
         maxTurns: maxTurns,
       );
 
+      rt.ModelMessage? finalResponse;
       agentSub = agentStream.listen(
         (event) {
           switch (event.eventType) {
@@ -632,8 +884,8 @@ class ChatAgentRuntime {
                 }
               }
             case rt.StreamingEventType.fullModelMessage:
-              // Handled by afterModelCall hook
-              break;
+              final message = event.data as rt.ModelMessage;
+              if (message.functionCalls.isEmpty) finalResponse = message;
             case rt.StreamingEventType.functionCallRequest:
               // Handled by beforeToolCall hook
               break;
@@ -702,7 +954,7 @@ class ChatAgentRuntime {
               AgentRunCompletedEvent(
                 runId: runId,
                 sessionId: sessionId,
-                finalResponse: null,
+                finalResponse: finalResponse,
               ),
             );
             await eventController.close();
@@ -718,7 +970,8 @@ class ChatAgentRuntime {
     final tools = gateway.getTools(runId: runId, sessionId: sessionId);
     final split = _splitHistory(historyMessages, userPrompt);
 
-    if (effectiveStore == null || split.priorMessages.isEmpty) {
+    if (effectiveStore == null ||
+        (invocations == null && split.priorMessages.isEmpty)) {
       final seededHistory = sanitizeLLMMessages(
         _convertHistoryToLLMMessages(split.priorMessages),
       );
@@ -738,11 +991,41 @@ class ChatAgentRuntime {
             sessionId: sessionId,
             split: split,
           );
+          rt.ModelMessage? retrieved;
+          final marker = prepared.agentState.metadata['runCheckpoint'];
+          if (marker is Map &&
+              marker['runId'] == runId &&
+              marker['resume'] == true &&
+              marker['phase'] == 'generating' &&
+              marker['providerId'] is String) {
+            final id = marker['providerId'] as String;
+            final target = [modelConfig, ...modelConfig.fallbackTargets]
+                .where(
+                  (t) =>
+                      t.routeIdentity == marker['targetIdentity'] &&
+                      t.retainProviderResponse,
+                )
+                .single;
+            final lookup = RepositoryAgentLlmClient(
+              config: target,
+              remoteRepository: remoteRepository,
+              conversationId: sessionId,
+              runId: runId,
+              generationId: '$runId:retrieve:${marker['attempt']}',
+              retrieveResponseId: id,
+            );
+            retrieved = (await lookup.generate(
+              const [],
+              modelConfig: rt.ModelConfig(model: target.routeModel),
+              cancelToken: effectiveCancelToken,
+            )).copyWith(responseId: id);
+          }
           startAgent(
             agentState: prepared.agentState,
             inputMessages: prepared.inputMessages,
             systemPrompts: split.systemPrompts,
             tools: tools,
+            retrieved: retrieved,
           );
         } catch (err, st) {
           if (!eventController.isClosed) {

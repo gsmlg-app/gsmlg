@@ -215,44 +215,31 @@ void main() {
         contains('isolate hub unavailable'));
   });
 
-  test('local runs keep the FIFO lease for the whole run', () async {
+  test('two local runs can wait for tools independently', () async {
     final f = _Fixture();
     addTearDown(f.close);
     await f.start('a');
-    await f.start('b', expected: ChatStatus.queued);
-    expect(f.runner.order, ['a']);
-    final run = f.runner.runs['a']!;
-    // A tool round-trip inside the run does not release the slot.
-    run.add(ModelChunkReceivedEvent(
-        runId: run.runId, sessionId: 'a', turnIndex: 0, textChunk: 'ok'));
-    await _flush();
-    expect(f.runner.order, ['a']);
-    final bStarted =
-        _wait(f.bloc, (s) => s.sessionFor('b')?.isStreaming ?? false);
-    run.add(AgentRunCompletedEvent(
-        runId: run.runId, sessionId: 'a', finalResponse: null));
-    await bStarted;
+    await f.start('b');
     expect(f.runner.order, ['a', 'b']);
+    expect(f.log, ['run:a', 'run:b']);
   });
 
-  test(
-      'a failed local run stops generation before the next run takes the lease',
-      () async {
+  test('a late local run failure cannot stop another generation', () async {
     final f = _Fixture();
     addTearDown(f.close);
     await f.start('a');
-    await f.start('b', expected: ChatStatus.queued);
+    await f.start('b');
     final run = f.runner.runs['a']!;
-    final bStarted =
-        _wait(f.bloc, (s) => s.sessionFor('b')?.isStreaming ?? false);
+    final failed =
+        _wait(f.bloc, (s) => s.sessionFor('a')?.status == ChatStatus.error);
     run.add(AgentRunFailedEvent(
         runId: run.runId,
         sessionId: 'a',
         error: const RemoteAgentError(
             type: agentIsolateLostErrorType,
             message: 'Agent isolate agent:_unowned lost: crashed')));
-    await bStarted;
-    expect(f.log, ['run:a', 'stop', 'run:b']);
+    await failed;
+    expect(f.log, ['run:a', 'run:b']);
   });
 
   test('a normally completed local run does not stop generation', () async {
@@ -286,6 +273,7 @@ class _Runner implements AgentRunner {
   final runs = <String, _Run>{};
   final order = <String>[];
   final stopped = <String>[];
+  final starts = StreamController<String>.broadcast();
   Object? throwOnStart;
 
   @override
@@ -294,6 +282,7 @@ class _Runner implements AgentRunner {
     required String runId,
     required String sessionId,
     String? generationId,
+    String? instanceId,
     required ModelConfig modelConfig,
     required List<Message> historyMessages,
     required String userPrompt,
@@ -306,6 +295,7 @@ class _Runner implements AgentRunner {
     if (error != null) throw error;
     final run = runs[sessionId] = _Run(agentId, runId, modelConfig);
     order.add(sessionId);
+    starts.add(sessionId);
     log.add('run:$sessionId');
     return run.controller.stream;
   }
@@ -314,6 +304,7 @@ class _Runner implements AgentRunner {
   Future<void> stop(String runId) async => stopped.add(runId);
 
   Future<void> close() async {
+    await starts.close();
     for (final run in runs.values) {
       await run.controller.close();
     }
@@ -345,10 +336,17 @@ class _Fixture {
     }
     await sendAndWait(
         ChatLoadConversation(id: id), (s) => s.conversation?.id == id);
-    await sendAndWait(
-        ChatSendMessage(
-            conversationId: id, content: 'hello $id', config: config),
-        (s) => s.sessionFor(id)?.status == expected);
+    final send = ChatSendMessage(
+        conversationId: id, content: 'hello $id', config: config);
+    if (expected == ChatStatus.streaming) {
+      // This runner records requests without performing local inference.
+      final started =
+          runner.starts.stream.firstWhere((session) => session == id);
+      bloc.add(send);
+      await started.timeout(const Duration(seconds: 5));
+    } else {
+      await sendAndWait(send, (s) => s.sessionFor(id)?.status == expected);
+    }
   }
 
   Future<void> sendAndWait(

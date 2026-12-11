@@ -97,6 +97,7 @@ class AgentHost implements AgentRunner {
     required String runId,
     required String sessionId,
     String? generationId,
+    String? instanceId,
     required ModelConfig modelConfig,
     required List<Message> historyMessages,
     required String userPrompt,
@@ -116,8 +117,10 @@ class AgentHost implements AgentRunner {
         ),
       );
     }
-    final slot = _workers.putIfAbsent(agentId, () => _WorkerSlot(agentId));
+    final key = instanceId == null ? agentId : 'instance:$instanceId';
+    final slot = _workers.putIfAbsent(key, () => _WorkerSlot(key, agentId));
     final run = _HostRun(
+      workerKey: key,
       agentId: agentId,
       runId: runId,
       sessionId: sessionId,
@@ -179,7 +182,7 @@ class AgentHost implements AgentRunner {
     for (final slot in _workers.values) {
       slot.idleTimer?.cancel();
       try {
-        await _hub.removeNode(workerName(slot.agentId));
+        await _hub.removeNode(workerName(slot.key));
       } catch (_) {
         // Not spawned, or the hub is already stopped.
       }
@@ -222,6 +225,8 @@ class AgentHost implements AgentRunner {
       run.isolateId = handle.id;
       port.listen((message) => _onWire(run, message));
 
+      final epoch = await _services.journal?.ownerEpoch(run.runId);
+      if (stopped()) return;
       final start = StartRun(
         agentId: run.agentId,
         runId: run.runId,
@@ -238,8 +243,16 @@ class AgentHost implements AgentRunner {
         apiKey: apiKey,
         allowedTools: allowedTools?.toList(),
         maxTurns: maxTurns,
-        mcpProfiles: _mcpProfiles?.call() ?? const [],
+        mcpProfiles: const [],
         eventsPort: port.sendPort,
+        servicesPort: _services.bindRun(
+          run.runId,
+          run.agentId,
+          run.sessionId,
+          ownerEpoch: epoch,
+          mcpProfiles: _mcpProfiles,
+          allowedTools: allowedTools,
+        ),
       );
       await _hub.call<Object?>(handle.id, {
         'op': agentOpStart,
@@ -271,7 +284,7 @@ class AgentHost implements AgentRunner {
   }
 
   Future<IsolateHandle> _spawnIfNeeded(_WorkerSlot slot) async {
-    final name = workerName(slot.agentId);
+    final name = workerName(slot.key);
     final node = _hub.lookupNode(name);
     if (node is IsolateNode &&
         (node.state == NodeState.starting ||
@@ -311,7 +324,6 @@ class AgentHost implements AgentRunner {
       config: {
         'agentId': slot.agentId,
         'definition': definition?.toWire(),
-        'servicesPort': _services.port,
         // The worker installs its own re-pointable Logger.root bridge, so no
         // orchestrator `loggerPort`.
         'logIngest': logIngest,
@@ -530,13 +542,14 @@ class AgentHost implements AgentRunner {
     run.done = true;
     run.stopTimer?.cancel();
     run.port?.close();
+    _services.releaseRun(run.runId);
     if (identical(_runs[run.runId], run)) _runs.remove(run.runId);
     unawaited(_services.cleanupShellRuns([run.runId]));
     if (!run.controller.isClosed) {
       if (!run.detached) run.controller.add(terminal);
       unawaited(run.controller.close());
     }
-    final slot = _workers[run.agentId];
+    final slot = _workers[run.workerKey];
     if (slot == null) return;
     slot.runs.remove(run.runId);
     if (slot.runs.isEmpty && !_disposed) {
@@ -550,7 +563,7 @@ class AgentHost implements AgentRunner {
       if (slot.runs.isNotEmpty || _disposed) return;
       slot.isolateId = null;
       try {
-        await _hub.removeNode(workerName(slot.agentId));
+        await _hub.removeNode(workerName(slot.key));
       } catch (_) {
         // Already gone.
       }
@@ -560,7 +573,8 @@ class AgentHost implements AgentRunner {
 }
 
 class _WorkerSlot {
-  _WorkerSlot(this.agentId);
+  _WorkerSlot(this.key, this.agentId);
+  final String key;
 
   final String agentId;
   final runs = <String>{};
@@ -572,7 +586,9 @@ class _WorkerSlot {
 }
 
 class _HostRun {
+  final String workerKey;
   _HostRun({
+    required this.workerKey,
     required this.agentId,
     required this.runId,
     required this.sessionId,

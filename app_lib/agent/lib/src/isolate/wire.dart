@@ -40,6 +40,8 @@ Map<String, Object?> agentEventToWire(ChatAgentEvent e, {String? ackId}) {
       'type': 'turnStarted',
       'turnIndex': e.turnIndex,
       'model': e.model,
+      if(e.replacesMessageId!=null) 'replacesMessageId':e.replacesMessageId,
+      if(e.attemptReason!=null) 'attemptReason':e.attemptReason,
       if (e.messageId != null) 'messageId': e.messageId,
     },
     final ModelChunkReceivedEvent e => {
@@ -152,6 +154,8 @@ ChatAgentEvent agentEventFromWire(
       sessionId: sessionId,
       turnIndex: m['turnIndex'] as int,
       model: m['model'] as String,
+      replacesMessageId:m['replacesMessageId'] as String?,
+      attemptReason:m['attemptReason'] as String?,
       messageId: m['messageId'] as String?,
     ),
     'chunk' => ModelChunkReceivedEvent(
@@ -271,6 +275,7 @@ class StartRun {
     required this.maxTurns,
     required this.mcpProfiles,
     required this.eventsPort,
+    this.servicesPort,
   });
 
   factory StartRun.fromWire(Map<String, Object?> m) => StartRun(
@@ -288,6 +293,7 @@ class StartRun {
     maxTurns: m['maxTurns'] as int,
     mcpProfiles: (m['mcpProfiles'] as List).cast<String>(),
     eventsPort: m['eventsPort'] as SendPort,
+    servicesPort: m['servicesPort'] as SendPort?,
   );
 
   final String? agentId;
@@ -306,6 +312,7 @@ class StartRun {
   final int maxTurns;
   final List<String> mcpProfiles;
   final SendPort eventsPort;
+  final SendPort? servicesPort;
 
   Map<String, Object?> toWire() => {
     if (agentId != null) 'agentId': agentId,
@@ -320,6 +327,7 @@ class StartRun {
     'maxTurns': maxTurns,
     'mcpProfiles': mcpProfiles,
     'eventsPort': eventsPort,
+    if (servicesPort != null) 'servicesPort': servicesPort,
   };
 }
 

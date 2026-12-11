@@ -3,7 +3,10 @@ import 'dart:isolate';
 
 import 'package:app_database/app_database.dart';
 import 'package:dio/dio.dart' show CancelToken;
+import 'package:app_logging/app_logging.dart' show LogContext;
 
+import '../agent/agent_invocation.dart';
+import '../services/invocation_journal.dart';
 import '../agent/memory_provider.dart';
 import '../agent/shell_service.dart';
 import '../models/inference.dart';
@@ -30,6 +33,7 @@ class AgentServicesClient
         SecretReader,
         ToolDataSource,
         LocalLlmGateway,
+        InvocationControl,
         AgentMemoryGateway,
         AgentShellGateway,
         AgentSessionStore {
@@ -43,6 +47,7 @@ class AgentServicesClient
   final SendPort _server;
   final Duration timeout;
   final _port = ReceivePort('agent-services-client');
+  final _stateRevisions = <String, String?>{};
   final _unary = <int, Completer<Object?>>{};
   final _streams = <int, StreamController<ChatGenerationChunk>>{};
 
@@ -55,7 +60,7 @@ class AgentServicesClient
   /// calls and releases the reply port.
   void close() {
     if (!_closed) {
-      for (final id in _streams.keys) {
+      for (final id in [..._unary.keys, ..._streams.keys]) {
         _sendCancel(id);
       }
     }
@@ -93,7 +98,7 @@ class AgentServicesClient
     if (m['closed'] == true) return _shutDown();
     final id = m['id'];
     if (id is! int) return;
-    if (m.containsKey('ok')) {
+    if (m.containsKey('ok') && _unary.containsKey(id)) {
       final c = _unary.remove(id);
       if (c == null) return;
       if (m['ok'] == true) {
@@ -180,8 +185,154 @@ class AgentServicesClient
     );
   }
 
+  Future<List<String>> steerForTurn() async =>
+      (await _call(opSteerForTurn, const {}) as List).cast<String>();
+
+  Future<void> reserveGeneration(String account, int tokens) async {
+    await _call(opReserveGeneration, {'account': account, 'tokens': tokens});
+  }
+
+  @override
+  Future<void> prepareInvocation(
+    String id,
+    String tool,
+    String arguments,
+  ) async {
+    await _call(opPrepareInvocation, {
+      'invocationId': id,
+      'toolName': tool,
+      'arguments': arguments,
+    });
+  }
+
+  @override
+  Future<Map<String, dynamic>> beginInvocation(
+    String id,
+    String tool,
+    String arguments,
+  ) async {
+    // The host owns the approval deadline. A client close still releases
+    // the local waiter independently of a human's decision.
+    return _json(
+      await _call(opBeginInvocation, {
+        'invocationId': id,
+        'toolName': tool,
+        'arguments': arguments,
+      }, const Duration(days: 1)),
+    );
+  }
+
+  @override
+  Future<void> finishInvocation(
+    String id,
+    ToolInvocationReceipt receipt,
+  ) async {
+    await _call(opFinishInvocation, {
+      'invocationId': id,
+      'receipt': receipt.toJson(),
+    });
+  }
+
   static Map<String, dynamic> _json(Object? v) =>
       Map<String, dynamic>.from(v as Map);
+
+  Future<Map<String, dynamic>> childOperation(
+    String name,
+    String id,
+    Map<String, dynamic> args,
+  ) async => _json(
+    await _call(opChildOperation, {
+      'toolName': name,
+      'invocationId': id,
+      'arguments': args,
+    }, const Duration(minutes: 6)),
+  );
+
+  Future<Map<String, dynamic>> discoverMcp(CancelToken cancel) async =>
+      _json(await _call(opMcpDiscover, {}, const Duration(minutes: 2), cancel));
+
+  Future<Map<String, dynamic>> callMcp(
+    String name,
+    Map<String, dynamic> args,
+    String invocationId,
+    CancelToken cancel,
+  ) async => _json(
+    await _call(
+      opMcpCall,
+      {'toolName': name, 'arguments': args, 'invocationId': invocationId},
+      const Duration(minutes: 2),
+      cancel,
+    ),
+  );
+
+  Future<String> readSkillResource(
+    String id,
+    String version,
+    String resource,
+  ) async =>
+      await _call(opReadSkill, {
+            'skillId': id,
+            'version': version,
+            'resource': resource,
+          })
+          as String;
+
+  Future<String> readSkill(String id, String version) async =>
+      await _call(opReadSkill, {'skillId': id, 'version': version}) as String;
+
+  Future<Map<String, dynamic>> archiveContext(
+    String sourceId,
+    String name,
+    String mediaType,
+    List<int> bytes,
+  ) async => _json(
+    await _call(opArchiveContext, {
+      'sourceId': sourceId,
+      'name': name,
+      'mediaType': mediaType,
+      'bytes': bytes,
+    }),
+  );
+  Future<Map<String, dynamic>> scheduleOperation(
+    String name,
+    Map<String, dynamic> arguments,
+    String invocationId,
+  ) async => _json(
+    await _call(opScheduleOperation, {
+      'toolName': name,
+      'arguments': arguments,
+      'invocationId': invocationId,
+    }),
+  );
+  Future<Map<String, dynamic>> readArtifact(
+    String name,
+    Map<String, dynamic> arguments,
+    String invocationId,
+  ) async => _json(
+    await _call(opReadArtifact, {
+      'arguments': arguments,
+      'invocationId': invocationId,
+    }),
+  );
+
+  Future<Map<String, dynamic>> workspaceContext() async =>
+      _json(await _call(opWorkspaceContext));
+
+  Future<Map<String, dynamic>> executeWorkspace(
+    String workspaceId,
+    int revision,
+    String name,
+    Map<String, dynamic> arguments,
+    String invocationId,
+  ) async => _json(
+    await _call(opWorkspaceExecute, {
+      'workspaceId': workspaceId,
+      'revision': revision,
+      'toolName': name,
+      'arguments': arguments,
+      'invocationId': invocationId,
+    }),
+  );
 
   static List<DnsZoneTableData> _zones(Object? v) => [
     for (final z in v as List) DnsZoneTableData.fromJson(_json(z)),
@@ -237,7 +388,10 @@ class AgentServicesClient
     required String sessionId,
     String? agentId,
   }) async {
+    final log = LogContext.current;
     final result = await _call(opMemoryExecute, {
+      if (log?.toolCallId != null)
+        'invocationId': '${log!.turn ?? 0}:${log.toolCallId}',
       'toolName': toolName,
       'arguments': arguments,
       'sessionId': sessionId,
@@ -264,6 +418,8 @@ class AgentServicesClient
     final result = await _call(
       opShellExecute,
       {
+        if (LogContext.current?.toolCallId case final id?)
+          'invocationId': '${LogContext.current?.turn ?? 0}:$id',
         'toolName': toolName,
         'arguments': arguments,
         'runId': runId,
@@ -281,20 +437,34 @@ class AgentServicesClient
   }
 
   @override
-  Future<String?> loadAgentState(String sessionId) async =>
-      await _call(opSessionLoadState, {'sessionId': sessionId}) as String?;
+  Future<String?> loadAgentState(String sessionId) async {
+    final state =
+        await _call(opSessionLoadState, {'sessionId': sessionId}) as String?;
+    _stateRevisions[sessionId] = agentStateRevision(state);
+    return state;
+  }
 
   @override
   Future<void> saveAgentState(String sessionId, String stateJson) async {
+    if (!_stateRevisions.containsKey(sessionId))
+      await loadAgentState(sessionId);
     await _call(opSessionSaveState, {
       'sessionId': sessionId,
       'stateJson': stateJson,
+      'expectedRevision': _stateRevisions[sessionId],
     });
+    _stateRevisions[sessionId] = agentStateRevision(stateJson);
   }
 
   @override
   Future<void> deleteAgentState(String sessionId) async {
-    await _call(opSessionDeleteState, {'sessionId': sessionId});
+    if (!_stateRevisions.containsKey(sessionId))
+      await loadAgentState(sessionId);
+    await _call(opSessionDeleteState, {
+      'sessionId': sessionId,
+      'expectedRevision': _stateRevisions[sessionId],
+    });
+    _stateRevisions[sessionId] = null;
   }
 
   @override
@@ -318,7 +488,7 @@ class AgentServicesClient
 
   @override
   Future<void> stop() async {
-    await _call(opLocalLlmStop);
+    await _call(opLocalLlmStop, {'requestIds': _streams.keys.toList()});
   }
 
   @override

@@ -34,6 +34,7 @@ class AgentRuntime {
     this.toolChoice,
     this.hooks = const [],
     this.autoSaveState,
+    this.rejectToolCall,
     this.maxTurns = 20,
   });
 
@@ -46,6 +47,11 @@ class AgentRuntime {
   final ToolChoice? toolChoice;
   final List<AgentHook> hooks;
   final FutureOr<void> Function(AgentState state)? autoSaveState;
+  final Future<FunctionExecutionResult> Function(
+    FunctionCall call,
+    String reason,
+  )?
+  rejectToolCall;
   final int maxTurns;
 
   TurnState _turnState = TurnState.idle;
@@ -58,6 +64,9 @@ class AgentRuntime {
     CancelToken? cancelToken,
     bool useStream = true,
     int? maxTurns,
+    int initialTurn = 0,
+    ModelMessage? committedResponse,
+    bool responseAlreadyCommitted = true,
   }) {
     late final StreamController<StreamingEvent> controller;
     StreamSubscription<StreamingMessage>? providerSub;
@@ -88,14 +97,14 @@ class AgentRuntime {
       AgentException? runError;
       state.isRunning = true;
       state.lastError = null;
-      state.currentLoopCount = 0;
+      state.currentLoopCount = initialTurn;
 
       if (inputMessages.isNotEmpty) {
         state.history.messages.addAll(inputMessages);
       }
 
       try {
-        var turnIndex = 0;
+        var turnIndex = initialTurn;
         while (true) {
           if (subscriberCancelled) return;
           _checkCancelled(cancelToken);
@@ -126,7 +135,10 @@ class AgentRuntime {
             toolChoice: toolChoice,
           );
 
-          for (final hook in hooks) {
+          // A durable model response is resumed at the tool boundary. Its
+          // provider and response hooks have already committed successfully.
+          final replay = turnIndex == initialTurn ? committedResponse : null;
+          for (final hook in replay == null ? hooks : const <AgentHook>[]) {
             final res = hook.beforeModelCall(
               ModelCallHookContext(
                 agent: this,
@@ -153,8 +165,10 @@ class AgentRuntime {
           _checkCancelled(cancelToken);
 
           ModelMessage fullMessage;
-          if (useStream) {
-            final acc = _ModelTurnAccumulator(model: request.modelConfig.model);
+          if (replay != null) {
+            fullMessage = replay;
+          } else if (useStream) {
+            var acc = _ModelTurnAccumulator(model: request.modelConfig.model);
             final stream = await client.stream(
               request.messages,
               tools: request.tools.isEmpty ? null : request.tools,
@@ -177,6 +191,12 @@ class AgentRuntime {
                     );
                   }
                   return;
+                }
+                if (frame.replaceAttempt) {
+                  acc = _ModelTurnAccumulator(
+                    model:
+                        frame.modelMessage?.model ?? request.modelConfig.model,
+                  );
                 }
                 final chunk = frame.modelMessage;
                 if (chunk == null) return;
@@ -225,12 +245,13 @@ class AgentRuntime {
           }
 
           state.currentLoopCount++;
-          state.totalLoopCount++;
-          if (fullMessage.usage != null) {
+          final previouslyCounted = replay != null && responseAlreadyCommitted;
+          if (!previouslyCounted) state.totalLoopCount++;
+          if (!previouslyCounted && fullMessage.usage != null) {
             state.usages.add(fullMessage.usage!);
           }
 
-          for (final hook in hooks) {
+          for (final hook in previouslyCounted ? const <AgentHook>[] : hooks) {
             final decision = await hook.afterModelCall(
               ModelResponseHookContext(
                 agent: this,
@@ -288,6 +309,7 @@ class AgentRuntime {
           );
 
           final preparedCalls = <FunctionCall>[];
+          final refusals = <int, String>{};
           for (final call in calls) {
             var effectiveCall = call;
             for (final hook in hooks) {
@@ -299,6 +321,11 @@ class AgentRuntime {
                 ),
               );
               if (decision.action == HookAction.abort) {
+                if (rejectToolCall != null) {
+                  refusals[preparedCalls.length] =
+                      decision.reason ?? 'Tool call denied by hook';
+                  break;
+                }
                 throw AgentException(
                   AgentExceptionCode.hookAborted,
                   decision.reason ?? 'Tool call aborted by hook',
@@ -315,6 +342,7 @@ class AgentRuntime {
           final batchId = '${state.sessionId}:batch:$turnIndex';
           final toolResultMessage = await _executeToolBatch(
             preparedCalls,
+            refusals,
             batchId: batchId,
             cancelToken: cancelToken,
           );
@@ -409,7 +437,8 @@ class AgentRuntime {
   }
 
   Future<FunctionExecutionResultMessage> _executeToolBatch(
-    List<FunctionCall> calls, {
+    List<FunctionCall> calls,
+    Map<int, String> refusals, {
     required String batchId,
     required CancelToken? cancelToken,
   }) async {
@@ -423,8 +452,11 @@ class AgentRuntime {
 
     final results = await runZoned(
       () => Future.wait([
-        for (final call in calls)
-          _executeSingleTool(call, toolsByName[call.name], cancelToken),
+        for (final (index, call) in calls.indexed)
+          if (refusals[index] case final reason?)
+            rejectToolCall!(call, reason)
+          else
+            _executeSingleTool(call, toolsByName[call.name], cancelToken),
       ]),
       zoneValues: {AgentCallToolContext.zoneKey: toolContext},
     );
@@ -442,6 +474,9 @@ class AgentRuntime {
   ) async {
     _checkCancelled(cancelToken);
     if (tool == null) {
+      if (rejectToolCall case final reject?) {
+        return reject(call, 'Unknown tool: ${call.name}');
+      }
       return FunctionExecutionResult(
         id: call.id,
         name: call.name,
@@ -538,7 +573,7 @@ class AgentRuntime {
 class _ModelTurnAccumulator {
   _ModelTurnAccumulator({required this.model});
 
-  final String model;
+  String model;
   final _text = StringBuffer();
   final _thought = StringBuffer();
   final _calls = <FunctionCall>[];
@@ -548,6 +583,7 @@ class _ModelTurnAccumulator {
   ModelUsage? _usage;
 
   void add(ModelMessage chunk) {
+    model = chunk.model;
     if (chunk.textOutput != null) _text.write(chunk.textOutput);
     if (chunk.thought != null) _thought.write(chunk.thought);
     if (chunk.functionCalls.isNotEmpty) _calls.addAll(chunk.functionCalls);

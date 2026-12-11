@@ -394,6 +394,9 @@ class _FakeGemmaRepository extends GemmaRepository {
 }
 
 class _FakeRemoteLlmRepository implements RemoteLlmRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
   final _controller = StreamController<ChatGenerationChunk>.broadcast();
   ModelConfig? lastConfig;
 

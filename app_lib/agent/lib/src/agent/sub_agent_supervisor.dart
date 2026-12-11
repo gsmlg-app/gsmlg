@@ -129,12 +129,19 @@ typedef SubAgentTaskListener =
 class AgentSupervisor {
   AgentSupervisor({
     ChildAgentRunner? childRunner,
+    this.hostTool,
     TreeBudget? budget,
     SubAgentTaskListener? onTaskUpdated,
   }) : _childRunner = childRunner,
        _budget = budget ?? TreeBudget(),
        _onTaskUpdated = onTaskUpdated;
 
+  final Future<Map<String, dynamic>> Function(
+    String name,
+    String invocationId,
+    Map<String, dynamic> arguments,
+  )?
+  hostTool;
   final ChildAgentRunner? _childRunner;
   final TreeBudget _budget;
   final SubAgentTaskListener? _onTaskUpdated;
@@ -173,6 +180,15 @@ class AgentSupervisor {
           'context': {
             'type': 'string',
             'description': 'Optional background or context snippet.',
+          },
+          'agent_id': {
+            'type': 'string',
+            'description': 'A role definition granted by the task owner.',
+          },
+          'model_profile': {
+            'type': 'integer',
+            'minimum': 0,
+            'description': 'Index in the configured model list, 0 for primary.',
           },
           'tools': {
             'type': 'array',
@@ -220,10 +236,27 @@ class AgentSupervisor {
     ),
   ];
 
+  static const _followUp = ChatToolDefinition(
+    name: 'follow_up_agent',
+    description:
+        'Send a further task to a finished child in its existing session.',
+    parameters: {
+      'type': 'object',
+      'properties': {
+        'taskId': {'type': 'string'},
+        'message': {'type': 'string'},
+      },
+      'required': ['taskId', 'message'],
+    },
+  );
   bool handlesTool(String toolName) =>
-      {_spawnTool, _waitTool, _cancelTool}.contains(toolName);
+      {_spawnTool, _waitTool, _cancelTool}.contains(toolName) ||
+      (hostTool != null && toolName == _followUp.name);
 
-  List<ChatToolDefinition> get toolDefinitions => defaultToolDefinitions;
+  List<ChatToolDefinition> get toolDefinitions => [
+    ...defaultToolDefinitions,
+    if (hostTool != null) _followUp,
+  ];
 
   Future<dynamic> executeTool({
     required String toolName,
@@ -232,7 +265,13 @@ class AgentSupervisor {
     required String sessionId,
     CancelToken? cancelToken,
     int depth = 1,
+    String? invocationId,
   }) async {
+    if (hostTool case final host?) {
+      if (invocationId == null)
+        throw StateError('Child operation requires an invocation identity');
+      return host(toolName, invocationId, arguments);
+    }
     switch (toolName) {
       case _spawnTool:
         return _spawnAgent(

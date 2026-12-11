@@ -17,6 +17,7 @@ import '../models/model_config.dart';
 import 'dart_mcp_tool_client.dart';
 import 'secret_reader.dart';
 import 'tool_data_source.dart';
+import 'workspace_tools.dart';
 
 typedef RemoteMcpProfilesProvider = List<String> Function();
 
@@ -52,6 +53,11 @@ class ToolExecutor {
     RemoteMcpProfilesProvider? remoteMcpProfilesProvider,
     RemoteMcpToolCaller? remoteMcpToolCaller,
     DartMcpToolClient? dartMcpToolClient,
+    this.workspaceToolCaller,
+    this.artifactReader,
+    this.scheduleCaller,
+    this.hostMcpTools = const [],
+    this.hostMcpCaller,
     Dio? dio,
   }) : _data =
            data ?? (database == null ? null : DatabaseToolDataSource(database)),
@@ -61,6 +67,11 @@ class ToolExecutor {
        _dio = (dio ?? Dio())..addApiCaptureOnce(),
        _dartMcpToolClient = dartMcpToolClient ?? DartMcpToolClient(dio: dio);
 
+  final WorkspaceToolCaller? workspaceToolCaller;
+  final WorkspaceToolCaller? artifactReader;
+  final WorkspaceToolCaller? scheduleCaller;
+  final List<ChatToolDefinition> hostMcpTools;
+  final WorkspaceToolCaller? hostMcpCaller;
   IpDatabase? _ipDatabase;
   final ToolDataSource? _data;
   final SecretReader? _secrets;
@@ -82,7 +93,11 @@ class ToolExecutor {
     _domainDeleteRecordTool,
     _vultrListServersTool,
     _vultrControlServerTool,
+    if (workspaceToolCaller != null) ...workspaceToolDefinitions,
+    if (artifactReader != null) readArtifactTool,
+    if (scheduleCaller != null) ...scheduleToolDefinitions,
     ..._remoteMcpToolDefinitions,
+    ...hostMcpTools,
   ];
 
   /// Tool definitions for OpenAI-compatible chat completion APIs.
@@ -298,6 +313,37 @@ class ToolExecutor {
     String name,
     Map<String, dynamic> args,
   ) async {
+    final schedule = scheduleCaller;
+    if (schedule != null && scheduleToolNames.contains(name)) {
+      final log = LogContext.current;
+      if (log?.toolCallId == null) throw StateError('Missing schedule invocation id');
+      return schedule(name, args, '${log!.turn ?? 0}:${log.toolCallId}');
+    }
+    final read = artifactReader;
+    if (name == readArtifactTool.name && read != null) {
+      final log = LogContext.current;
+      if (log?.toolCallId == null)
+        throw StateError('Missing artifact invocation id');
+      return read(name, args, '${log!.turn ?? 0}:${log.toolCallId}');
+    }
+    final mcp = hostMcpCaller;
+    if (mcp != null && hostMcpTools.any((tool) => tool.name == name)) {
+      final log = LogContext.current;
+      if (log?.toolCallId == null)
+        throw StateError('Missing MCP invocation id');
+      return mcp(name, args, '${log!.turn ?? 0}:${log.toolCallId}');
+    }
+    final workspace = workspaceToolCaller;
+    if (workspace != null && workspaceToolNames.contains(name)) {
+      final invocationId = LogContext.current?.toolCallId;
+      if (invocationId == null)
+        throw StateError('Missing workspace invocation id');
+      return workspace(
+        name,
+        args,
+        '${LogContext.current?.turn ?? 0}:$invocationId',
+      );
+    }
     return switch (name) {
       'whois_lookup' => _executeWhois(args),
       'ip_geolocation' => _executeIpGeo(args),

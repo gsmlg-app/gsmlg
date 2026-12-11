@@ -52,11 +52,43 @@ class AgentRepository {
         );
   }
 
-  Future<void> delete(String id) async {
+  Future<void> delete(String id) => _db.transaction(() async {
+    final active =
+        await (_db.select(_db.agentRunTable)
+              ..where(
+                (r) =>
+                    r.agentId.equals(id) & r.status.isIn(['active', 'queued']),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    if (active != null)
+      throw StateError('Stop active agent work before deleting this agent');
+    final jobs = await (_db.select(_db.agentShellJobTable)
+      ..where((j) => j.agentId.equals(id) & j.status.isIn(['starting','running','stopping']))..limit(1)).getSingleOrNull();
+    if (jobs != null) {
+      throw StateError('Stop active processes before deleting this agent');
+    }
+    await (_db.update(
+      _db.agentScheduleTable,
+    )..where((s) => s.agentId.equals(id))).write(
+      const AgentScheduleTableCompanion(
+        enabled: Value(false),
+        nextAt: Value(null),
+      ),
+    );
+    await (_db.update(_db.agentChannelBindingTable)
+          ..where((b) => b.agentId.equals(id)))
+        .write(const AgentChannelBindingTableCompanion(enabled: Value(false)));
+    await (_db.update(_db.agentGoalTable)..where(
+          (g) =>
+              g.agentId.equals(id) &
+              g.status.isNotIn(['completed', 'cancelled']),
+        ))
+        .write(const AgentGoalTableCompanion(status: Value('cancelled')));
     await (_db.delete(
       _db.agentDefinitionTable,
     )..where((t) => t.id.equals(id))).go();
-  }
+  });
 
   /// One-time import of agents stored as JSON strings under `chat_agents`.
   /// Preserves ids and order; malformed entries are skipped, existing ids are

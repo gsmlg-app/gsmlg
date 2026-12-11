@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:app_agent/app_agent.dart';
 import 'package:app_database/app_database.dart'
-    show DnsZoneTableData, ServiceAccountTableData, ServiceProvider;
+    show
+        AppDatabase,
+        DnsZoneTableData,
+        ServiceAccountTableData,
+        ServiceProvider;
 import 'package:flutter_test/flutter_test.dart';
 
 class _EmptySecrets implements SecretReader {
@@ -32,19 +36,20 @@ class _EmptyData implements ToolDataSource {
   }) async => const [];
 }
 
-class _ControlledLocalLlm implements LocalLlmGateway {
+class _ControlledLocalLlm extends GemmaRepository {
+  @override
+  bool get isReady => true;
   final controllers = <String, StreamController<ChatGenerationChunk>>{};
   final cancelledRunIds = <String>[];
   final startedRunIds = <String>[];
 
   @override
-  Stream<ChatGenerationChunk> generate(
+  Stream<ChatGenerationChunk> generateResponse(
     List<Message> messages, {
-    required ModelConfig config,
+    ModelConfig? config,
     List<Map<String, dynamic>> tools = const [],
-    String? runId,
   }) {
-    final key = runId ?? 'anon_${controllers.length}';
+    final key = messages.first.conversationId;
     final controller = StreamController<ChatGenerationChunk>(
       onListen: () => startedRunIds.add(key),
       onCancel: () => cancelledRunIds.add(key),
@@ -54,7 +59,7 @@ class _ControlledLocalLlm implements LocalLlmGateway {
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stopGeneration() async {}
 }
 
 void main() {
@@ -66,7 +71,7 @@ void main() {
         final server = AgentServicesServer(
           secrets: _EmptySecrets(),
           data: _EmptyData(),
-          localLlm: llm,
+          localLlm: GemmaLocalLlmGateway(llm),
         );
         final client = AgentServicesClient(server.port);
         addTearDown(() async {
@@ -81,7 +86,14 @@ void main() {
 
         final sub1 = client
             .generate(
-              const [],
+              [
+                UserMessage(
+                  id: '1',
+                  conversationId: 'run-lost',
+                  content: 'hi',
+                  timestamp: DateTime.utc(2026),
+                ),
+              ],
               config: ModelConfig.defaultConfig,
               runId: 'run-lost',
             )
@@ -94,7 +106,14 @@ void main() {
             );
         final sub2 = client
             .generate(
-              const [],
+              [
+                UserMessage(
+                  id: '2',
+                  conversationId: 'run-healthy',
+                  content: 'hi',
+                  timestamp: DateTime.utc(2026),
+                ),
+              ],
               config: ModelConfig.defaultConfig,
               runId: 'run-healthy',
             )
@@ -127,16 +146,24 @@ void main() {
     );
 
     test('bridges persistent memory operations over services port', () async {
-      final memory = ScopedMemoryProvider();
+      final db = AppDatabase.forTesting();
+      addTearDown(db.close);
+      final memory = ScopedMemoryProvider(store: DriftMemoryStore(db));
       final server = AgentServicesServer(
         secrets: _EmptySecrets(),
         data: _EmptyData(),
-        localLlm: _ControlledLocalLlm(),
+        localLlm: GemmaLocalLlmGateway(_ControlledLocalLlm()),
         memory: memory,
       );
-      final client = AgentServicesClient(server.port);
+      final client = AgentServicesClient(
+        server.bindRun('run-1', 'agent-mobile', 'sess-1'),
+      );
+      final next = AgentServicesClient(
+        server.bindRun('run-2', 'agent-mobile', 'sess-2'),
+      );
       addTearDown(() async {
         client.close();
+        next.close();
         await server.close();
       });
 
@@ -144,6 +171,18 @@ void main() {
         remoteGateway: client,
         defaultAgentId: 'agent-mobile',
       );
+
+      final gateway = ToolExecutionGateway(memoryProvider: remoteMemory);
+      for (final scope in ['agent:other', 'conversation:sess-2', 'unknown']) {
+        final denied = await gateway.execute(
+          runId: 'run-1',
+          sessionId: 'sess-1',
+          toolName: 'memory_store',
+          arguments: {'content': 'private note', 'scope': scope},
+        );
+        expect(denied.metadata['isError'], isTrue, reason: scope);
+      }
+      expect(await db.select(db.agentMemoryTable).get(), isEmpty);
 
       final stored = await remoteMemory.executeTool(
         toolName: 'memory_store',
@@ -156,7 +195,7 @@ void main() {
       );
       expect(stored['status'], 'stored');
 
-      final found = await remoteMemory.executeTool(
+      final found = await next.executeMemoryTool(
         toolName: 'memory_search',
         arguments: {'query': 'Pixel'},
         sessionId: 'sess-2',
@@ -175,7 +214,7 @@ void main() {
         final server = AgentServicesServer(
           secrets: _EmptySecrets(),
           data: _EmptyData(),
-          localLlm: _ControlledLocalLlm(),
+          localLlm: GemmaLocalLlmGateway(_ControlledLocalLlm()),
           shell: shell,
         );
         final client = AgentServicesClient(server.port);

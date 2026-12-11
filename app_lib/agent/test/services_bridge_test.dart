@@ -124,7 +124,7 @@ Future<void> _worker(List<Object?> args) async {
         }
       case 'clientClose':
         final first = Completer<void>();
-        client.generate(messages, config: config).listen((_) {
+        client.generate(messages, config: const ModelConfig()).listen((_) {
           if (!first.isCompleted) first.complete();
         }, onError: (Object _) {});
         await first.future;
@@ -340,10 +340,10 @@ void main() {
     q.close();
   });
 
-  test('localLlm.stop reaches the gateway', () async {
+  test('a client without generations cannot stop the shared gateway', () async {
     final q = await f.run('stop');
     expect(await q.next(), {'ok': true});
-    expect(f.llm.stops, 1);
+    expect(f.llm.stops, 0);
     q.close();
   });
 
@@ -448,6 +448,31 @@ void main() {
   });
 
   test(
+    'native stop acknowledgement fences handoff and late cancellation',
+    () async {
+      final gemma = _DelayedStopGemma();
+      final gateway = GemmaLocalLlmGateway(gemma);
+      final a = gateway
+          .generate(const [], config: const ModelConfig(), runId: 'a')
+          .listen((_) {});
+      await gemma.started[0].future;
+      final b = gateway
+          .generate(const [], config: const ModelConfig(), runId: 'b')
+          .listen((_) {});
+      final stoppingA = a.cancel();
+      await gemma.stopRequested.future;
+      expect(gemma.started[1].isCompleted, isFalse);
+      gemma.allowStop.complete();
+      await stoppingA;
+      await gemma.started[1].future;
+      await a.cancel();
+      expect(gemma.stops, 1);
+      await b.cancel();
+      expect(gemma.stops, 2);
+    },
+  );
+
+  test(
     'GemmaLocalLlmGateway holds the local model lease while streaming',
     () async {
       final access = LocalModelAccess();
@@ -547,6 +572,11 @@ class _FakeGemma implements GemmaRepository {
   int stops = 0;
 
   @override
+  bool get isReady => true;
+
+  final _stopped = Completer<void>();
+
+  @override
   Stream<ChatGenerationChunk> generateResponse(
     List<Message> messages, {
     List<Map<String, dynamic>> tools = const [],
@@ -554,14 +584,44 @@ class _FakeGemma implements GemmaRepository {
   }) async* {
     started.complete();
     yield const ChatTextChunk('x');
-    await Completer<void>().future;
+    await _stopped.future;
   }
 
   @override
-  Future<void> stopGeneration() async => stops++;
+  Future<void> stopGeneration() async {
+    stops++;
+    if (!_stopped.isCompleted) _stopped.complete();
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _DelayedStopGemma extends GemmaRepository {
+  final started = [Completer<void>(), Completer<void>()];
+  final stopRequested = Completer<void>();
+  final allowStop = Completer<void>();
+  int calls = 0;
+  int stops = 0;
+  @override
+  bool get isReady => true;
+
+  @override
+  Stream<ChatGenerationChunk> generateResponse(
+    List<Message> messages, {
+    List<Map<String, dynamic>> tools = const [],
+    ModelConfig? config,
+  }) {
+    started[calls++].complete();
+    return StreamController<ChatGenerationChunk>().stream;
+  }
+
+  @override
+  Future<void> stopGeneration() async {
+    stops++;
+    if (!stopRequested.isCompleted) stopRequested.complete();
+    await allowStop.future;
+  }
 }
 
 class _MemoryVault implements VaultRepository {

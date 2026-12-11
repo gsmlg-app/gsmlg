@@ -381,7 +381,10 @@ final class FunctionExecutionResultMessage extends LLMMessage {
 
 /// Incremental provider stream frame wrapping a partial [ModelMessage].
 class StreamingMessage {
-  const StreamingMessage({this.modelMessage});
+  const StreamingMessage({this.modelMessage, this.replaceAttempt = false});
+
+  /// Discard partial output from a previous provider attempt in this turn.
+  final bool replaceAttempt;
 
   final ModelMessage? modelMessage;
 }

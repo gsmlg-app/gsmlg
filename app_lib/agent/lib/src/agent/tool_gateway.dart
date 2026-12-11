@@ -6,6 +6,7 @@ import 'package:agent_runtime/agent_runtime.dart';
 
 import '../models/message.dart' as app_msg;
 import '../services/tool_executor.dart';
+import '../services/invocation_journal.dart';
 import 'agent_event.dart';
 import 'agent_invocation.dart';
 import 'memory_provider.dart';
@@ -51,6 +52,7 @@ class ToolExecutionGateway {
     ScopedMemoryProvider? memoryProvider,
     SkillRegistry? skillRegistry,
     this.onEvent,
+    this.invocations,
     this.onReceipt,
     this.persistToolMessage,
     Set<String>? allowedTools,
@@ -68,6 +70,9 @@ class ToolExecutionGateway {
   /// Returns the 1-based model turn the run is currently in, if known.
   final int? Function()? _currentTurn;
   final ToolExecutor? _toolExecutor;
+  final InvocationControl? invocations;
+
+  String _invocationId(String callId) => '${_currentTurn?.call() ?? 0}:$callId';
   final ShellExecutionService? _shellService;
   final AgentSupervisor? _subAgentSupervisor;
   final ScopedMemoryProvider? _memoryProvider;
@@ -101,6 +106,9 @@ class ToolExecutionGateway {
     'memory_search',
     'read_skill',
     'list_skills',
+    'list_files',
+    'read_file',
+    'search_files',
   };
 
   bool isReadOnly(String toolName) => _readOnlyTools.contains(toolName);
@@ -226,12 +234,20 @@ class ToolExecutionGateway {
   }
 
   /// Called by hook when a function call is prepared.
-  Future<void> onPreparedCall(
+  Future<String?> onPreparedCall(
     String runId,
     String sessionId,
     FunctionCall call,
   ) async {
     final key = '$runId:${call.id}';
+    final args = call.arguments.trim().isEmpty ? '{}' : call.arguments;
+    // Normalize JSON whitespace while preserving the model's original call.
+    final parsed = jsonDecode(args);
+    await invocations?.prepareInvocation(
+      _invocationId(call.id),
+      call.name,
+      jsonEncode(parsed),
+    );
     _preparedCalls[key] = call;
 
     onEvent?.call(
@@ -243,9 +259,48 @@ class ToolExecutionGateway {
         arguments: call.arguments,
       ),
     );
+    return _isToolAllowed(call.name)
+        ? null
+        : 'Tool ${call.name} is outside this run capability scope';
   }
 
-  /// Executes a tool call within the gateway.
+  /// Records a per-call refusal without dispatching the backend.
+  Future<FunctionExecutionResult> rejectToolCall(
+    String runId,
+    String sessionId,
+    FunctionCall call,
+    String reason,
+  ) async {
+    _preparedCalls.remove('$runId:${call.id}');
+    final receipt = ToolInvocationReceipt(
+      runId: runId,
+      callId: call.id,
+      invocationId: _invocationId(call.id),
+      toolName: call.name,
+      arguments: call.arguments,
+      status: InvocationStatus.failed,
+      isError: true,
+      result: reason,
+      backend: 'policy',
+      timestamp: DateTime.now(),
+    );
+    await _recordReceipt(
+      receipt,
+      runId,
+      sessionId,
+      call.id,
+      call.name,
+      call.arguments,
+    );
+    return FunctionExecutionResult(
+      id: call.id,
+      name: call.name,
+      arguments: call.arguments,
+      isError: true,
+      content: [TextPart(reason)],
+    );
+  }
+
   Future<AgentToolResult> execute({
     required String runId,
     required String sessionId,
@@ -282,7 +337,7 @@ class ToolExecutionGateway {
       final receipt = ToolInvocationReceipt(
         runId: runId,
         callId: callId,
-        invocationId: callId,
+        invocationId: _invocationId(callId),
         toolName: toolName,
         arguments: rawArguments,
         status: InvocationStatus.cancelled,
@@ -308,7 +363,7 @@ class ToolExecutionGateway {
       final receipt = ToolInvocationReceipt(
         runId: runId,
         callId: callId,
-        invocationId: callId,
+        invocationId: _invocationId(callId),
         toolName: toolName,
         arguments: rawArguments,
         status: InvocationStatus.failed,
@@ -348,7 +403,7 @@ class ToolExecutionGateway {
         final receipt = ToolInvocationReceipt(
           runId: runId,
           callId: callId,
-          invocationId: callId,
+          invocationId: _invocationId(callId),
           toolName: toolName,
           arguments: rawArguments,
           status: InvocationStatus.cancelled,
@@ -369,6 +424,53 @@ class ToolExecutionGateway {
         throw cancelToken!.cancelError!;
       }
 
+      final invocationId = _invocationId(callId);
+      final Map<String, dynamic>? decision;
+      try {
+        decision = await invocations?.beginInvocation(
+          invocationId,
+          toolName,
+          rawArguments,
+        );
+      } catch (error, stack) {
+        // A missed claim or an uncertain earlier dispatch is not a receipt
+        // that this worker is entitled to replace with a failure.
+        throw _ToolPersistenceException(error, stack);
+      }
+      if (decision?['receipt'] case final Map saved) {
+        final prior = ToolInvocationReceipt.fromJson(
+          Map<String, dynamic>.from(saved),
+        );
+        // The host receipt can precede the transcript write at a crash.
+        // Recreate that projection under the same stable message id.
+        try {
+          await persistToolMessage?.call(
+            receipt: prior,
+            sessionId: sessionId,
+            callId: callId,
+            toolName: toolName,
+            arguments: rawArguments,
+          );
+        } catch (error, stack) {
+          throw _ToolPersistenceException(error, stack);
+        }
+        return AgentToolResult(
+          content: TextPart(
+            prior.result is String
+                ? prior.result as String
+                : jsonEncode(prior.result),
+          ),
+          metadata: {
+            'toolCallId': callId,
+            'invocationId': _invocationId(callId),
+            'toolName': toolName,
+            'isError': prior.isError,
+          },
+        );
+      }
+      if (decision != null && decision['allowed'] != true) {
+        throw StateError(decision['denied']?.toString() ?? 'Invocation denied');
+      }
       onEvent?.call(
         ToolCallStartedEvent(
           runId: runId,
@@ -403,6 +505,7 @@ class ToolExecutionGateway {
               _subAgentSupervisor.handlesTool(toolName)) {
             backend = 'sub_agent';
             return await _subAgentSupervisor.executeTool(
+              invocationId: _invocationId(callId),
               toolName: toolName,
               arguments: arguments,
               parentRunId: runId,
@@ -444,7 +547,7 @@ class ToolExecutionGateway {
       final receipt = ToolInvocationReceipt(
         runId: runId,
         callId: callId,
-        invocationId: callId,
+        invocationId: _invocationId(callId),
         toolName: toolName,
         arguments: rawArguments,
         status: isError ? InvocationStatus.failed : InvocationStatus.succeeded,
@@ -468,6 +571,7 @@ class ToolExecutionGateway {
         content: TextPart(resultString),
         metadata: {
           'toolCallId': callId,
+          'invocationId': _invocationId(callId),
           'toolName': toolName,
           'isError': isError,
         },
@@ -479,7 +583,7 @@ class ToolExecutionGateway {
       final receipt = ToolInvocationReceipt(
         runId: runId,
         callId: callId,
-        invocationId: callId,
+        invocationId: _invocationId(callId),
         toolName: toolName,
         arguments: rawArguments,
         status: isCancel ? InvocationStatus.cancelled : InvocationStatus.failed,
@@ -517,6 +621,11 @@ class ToolExecutionGateway {
     String toolName,
     String arguments,
   ) async {
+    try {
+      await invocations?.finishInvocation(_invocationId(callId), receipt);
+    } catch (error, stack) {
+      throw _ToolPersistenceException(error, stack);
+    }
     app_msg.ToolResponseMessage? persistedMessage;
     if (persistToolMessage != null) {
       try {

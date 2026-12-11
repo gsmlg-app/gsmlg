@@ -4,160 +4,12 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:app_agent/app_agent.dart';
+import 'package:agent_runtime/agent_runtime.dart' as rt;
 import 'package:app_database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isolate_orchestrator/isolate_orchestrator.dart';
 
-/// Fake OpenAI-compatible streaming endpoint on loopback.
-///
-/// `tool` mode: the first request answers with a `domain_list_zones` tool
-/// call, a request carrying the tool result answers with text. `hang` mode
-/// streams one chunk and never finishes.
-class _FakeLlm {
-  late final HttpServer _server;
-  String mode = 'tool';
-  final requests = <Map<String, Object?>>[];
-  final authHeaders = <String?>[];
-  final aborted = Completer<void>();
-
-  String get baseUrl => 'http://127.0.0.1:${_server.port}/v1';
-
-  Future<void> start() async {
-    _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    _server.listen(_handle);
-  }
-
-  Future<void> close() => _server.close(force: true);
-
-  Future<void> _handle(HttpRequest request) async {
-    final body = await utf8.decoder.bind(request).join();
-    requests.add((jsonDecode(body) as Map).cast<String, Object?>());
-    authHeaders.add(request.headers.value('authorization'));
-    final res = request.response
-      ..bufferOutput = false
-      ..statusCode = 200
-      ..headers.contentType = ContentType('text', 'event-stream');
-    void data(Object json) => res.write('data: ${jsonEncode(json)}\n\n');
-
-    if (mode == 'hang') {
-      data({
-        'choices': [
-          {
-            'delta': {'content': 'partial'},
-          },
-        ],
-      });
-      await res.flush();
-      // Never completes. SSE comment heartbeats surface a client abort.
-      final heartbeat = Timer.periodic(const Duration(milliseconds: 100), (_) {
-        try {
-          res.write(': ping\n\n');
-        } catch (_) {}
-      });
-      unawaited(
-        res.done.then((_) {}, onError: (_) {}).whenComplete(() {
-          heartbeat.cancel();
-          if (!aborted.isCompleted) aborted.complete();
-        }),
-      );
-      return;
-    }
-
-    final hasToolResult = body.contains('"role":"tool"');
-    if (!hasToolResult) {
-      final toolName = mode == 'shell' ? 'exec_command' : 'domain_list_zones';
-      final toolArgs = mode == 'shell'
-          ? jsonEncode({
-              'command': Platform.isWindows
-                  ? 'echo AGENT_ISOLATE_SHELL_OK'
-                  : 'echo AGENT_ISOLATE_SHELL_OK',
-              'waitForOutput': 3000,
-            })
-          : '{}';
-      data({
-        'choices': [
-          {
-            'delta': {
-              'tool_calls': [
-                {
-                  'index': 0,
-                  'id': 'call_1',
-                  'type': 'function',
-                  'function': {'name': toolName, 'arguments': toolArgs},
-                },
-              ],
-            },
-          },
-        ],
-      });
-      data({
-        'choices': [
-          {'delta': {}, 'finish_reason': 'tool_calls'},
-        ],
-      });
-    } else {
-      data({
-        'choices': [
-          {
-            'delta': {'content': 'done'},
-          },
-        ],
-      });
-      data({
-        'choices': [
-          {'delta': {}, 'finish_reason': 'stop'},
-        ],
-      });
-    }
-    res.write('data: [DONE]\n\n');
-    await res.close();
-  }
-}
-
-class _Secrets implements SecretReader {
-  final reads = <String>[];
-
-  @override
-  Future<String?> read(String key) async {
-    reads.add(key);
-    return key == RemoteLlmRepository.accountSecretKey(7) ? 'sk-main' : null;
-  }
-}
-
-class _Data implements ToolDataSource {
-  @override
-  Future<List<DnsZoneTableData>> listDnsZones() async => const [];
-
-  @override
-  Future<List<DnsZoneTableData>> findDnsZones({
-    int? localZoneId,
-    String? zoneId,
-    String? zoneName,
-    String? provider,
-  }) async => const [];
-
-  @override
-  Future<ServiceAccountTableData?> serviceAccountById(int id) async => null;
-
-  @override
-  Future<List<ServiceAccountTableData>> serviceAccountsByProvider(
-    ServiceProvider provider, {
-    int? id,
-  }) async => const [];
-}
-
-class _NoLocal implements LocalLlmGateway {
-  @override
-  Stream<ChatGenerationChunk> generate(
-    List<Message> messages, {
-    ModelConfig? config,
-    List<Map<String, dynamic>> tools = const [],
-    String? runId,
-  }) => Stream.error(StateError('no local model'));
-
-  @override
-  Future<void> stop() async {}
-}
+import 'support/desktop_agent_fixtures.dart';
 
 /// Local model that streams one chunk and never finishes.
 class _HangingLocal implements LocalLlmGateway {
@@ -192,8 +44,8 @@ void main() {
   late IsolateHub hub;
   late AgentServicesServer services;
   late ShellExecutionService shell;
-  late _FakeLlm llm;
-  late _Secrets secrets;
+  late FixtureLlmServer llm;
+  late FixtureSecrets secrets;
   late AgentHost host;
   var runCounter = 0;
 
@@ -225,14 +77,14 @@ void main() {
     await hub.start();
     shell = ShellExecutionService();
     services = AgentServicesServer(
-      secrets: _Secrets(),
-      data: _Data(),
-      localLlm: _NoLocal(),
+      secrets: FixtureSecrets(),
+      data: FixtureToolData(),
+      localLlm: FixtureNoLocal(),
       shell: shell,
     );
-    llm = _FakeLlm();
+    llm = FixtureLlmServer();
     await llm.start();
-    secrets = _Secrets();
+    secrets = FixtureSecrets();
     host = newHost();
   });
 
@@ -269,6 +121,498 @@ void main() {
       maxTurns: 5,
     );
   }
+
+  test(
+    'desktop project goal repairs, approves, rejoins, reviews and archives evidence',
+    () async {
+      final db = AppDatabase.forTesting();
+      final temp = await Directory.systemTemp.createTemp('gsmlg-goal-demo');
+      final root = await Directory('${temp.path}/project').create();
+      final config = await File(
+        '${root.path}/config.txt',
+      ).writeAsString('broken\n');
+      await File('${root.path}/verify.sh').writeAsString(
+        'sleep 2\ngrep -qx ready config.txt || exit 1\nprintf "\\000pass" > evidence.bin\n',
+      );
+      final workspace = AgentWorkspaceRepository(
+        db,
+        applicationSupport: () async => temp,
+      );
+      await workspace.bind(agentId: 'a', sessionId: 'desktop', root: root.path);
+      final history = rt.AgentState(sessionId: 'desktop');
+      for (var turn = 0; turn < 12; turn++) {
+        history.history.messages.addAll([
+          rt.UserMessage([rt.TextPart('Earlier fixture review $turn')]),
+          rt.ModelMessage(
+            model: 'fixture',
+            textOutput: 'Archived baseline detail ' * 180,
+          ),
+        ]);
+      }
+      final storage = ChatStorageRepository(db);
+      await storage.saveConversation(
+        Conversation.create(id: 'desktop', agentId: 'a'),
+      );
+      await storage.saveAgentState('desktop', jsonEncode(history.toJson()));
+      final journal = InvocationJournal(db);
+      await host.dispose();
+      await services.close();
+      services = AgentServicesServer(
+        secrets: secrets,
+        data: FixtureToolData(),
+        localLlm: FixtureNoLocal(),
+        shell: shell,
+        workspaces: workspace,
+        journal: journal,
+        sessionStore: ChatStorageRepository(db),
+      );
+      host = newHost();
+      final runs = RunCoordinator(db, host);
+      services.children = ChildRunService(runs);
+      final goals = GoalCoordinator(
+        db,
+        runs,
+        workspace,
+        cleanupJobs: workspace.jobs.cleanupGoal,
+      );
+      addTearDown(() async {
+        await runs.close();
+        await goals.close();
+        await workspace.jobs.close();
+        await db.close();
+        await temp.delete(recursive: true);
+      });
+      llm.mode = 'project';
+      const task = 'desktop-demo';
+      await goals.create(
+        id: task,
+        agentId: 'a',
+        sessionId: 'desktop',
+        outcome: 'Repair config.txt, verify, and delegate review.',
+        modelConfig: ModelConfig(
+          inferenceMode: ChatInferenceMode.remote,
+          remoteBaseUrl: llm.baseUrl,
+          remoteModel: 'fixture',
+          remoteAccountId: 7,
+          maxTokens: 256,
+          contextWindowTokens: 8192,
+        ),
+        verification: [
+          {'kind': 'fileContains', 'path': 'config.txt', 'text': 'ready'},
+          {
+            'kind': 'shellExit',
+            'command': '/bin/sh',
+            'args': ['verify.sh'],
+          },
+          {'kind': 'artifact', 'name': 'evidence.bin'},
+        ],
+        allowedTools: {
+          'read_file',
+          'edit_file',
+          'exec_command',
+          'spawn_agent',
+          'wait_agent',
+        },
+      );
+      await goals
+          .forSession('desktop')
+          .firstWhere((rows) => rows.single.activeRunId != null);
+      final first = await runs.observe('$task:run:1').first;
+      expect(first.runId, '$task:run:1'); // The observer detaches here.
+      final approval = await journal
+          .pending('desktop')
+          .firstWhere((v) => v.any((p) => p.tool == 'exec_command'))
+          .timeout(const Duration(seconds: 20));
+      expect(approval.single.arguments, contains('verify.sh'));
+      expect(
+        (await config.readAsString()).trim(),
+        'ready',
+        reason: (await db.select(db.agentInvocationTable).get())
+            .map((i) => [i.toolName, i.arguments, i.status, i.receiptJson])
+            .toString(),
+      );
+      await goals.command(
+        id: task,
+        commandId: 'demo-steer',
+        kind: 'steer',
+        caller: 'user',
+        message: 'Preserve binary evidence.',
+      );
+      await Future<void>.delayed(const Duration(seconds: 31));
+      expect(
+        await journal.resolve(
+          approval.single.id,
+          sessionId: 'desktop',
+          allow: true,
+        ),
+        isTrue,
+      );
+      // Independently observe later supervisor approvals. The child receives
+      // only read_file and never receives the granted shell invocation.
+      final decisions = journal.pending('desktop').listen((list) async {
+        for (final p in list.where(
+          (p) => ['spawn_agent', 'wait_agent'].contains(p.tool),
+        )) {
+          await journal.resolve(p.id, sessionId: 'desktop', allow: true);
+        }
+      });
+      addTearDown(decisions.cancel);
+      final done = await goals
+          .forSession('desktop')
+          .firstWhere(
+            (g) => ['completed', 'blocked', 'paused'].contains(g.single.status),
+          )
+          .timeout(const Duration(seconds: 45));
+      expect(
+        done.single.status,
+        'completed',
+        reason: '${done.single.waitJson} ${done.single.checksJson}',
+      );
+      expect(
+        jsonDecode(done.single.checksJson).map((c) => c['passed']),
+        everyElement(isTrue),
+      );
+      expect((await config.readAsString()).trim(), 'ready');
+      expect((await db.select(db.agentShellJobTable).getSingle()).exitCode, 0);
+      expect(
+        (await db.select(db.agentArtifactTable).get()).any(
+          (a) => a.name == 'evidence.bin',
+        ),
+        isTrue,
+      );
+      final child = await db.select(db.agentChildTable).getSingle();
+      final childEvents = await runs.observe(child.currentRunId).toList();
+      expect(
+        (childEvents.last as AgentRunCompletedEvent).finalResponse?.textOutput,
+        'Review passed',
+      );
+      expect(
+        (await (db.select(
+          db.agentCommandTable,
+        )..where((c) => c.kind.equals('steer'))).getSingle()).status,
+        'applied',
+      );
+      final state = jsonDecode((await storage.loadAgentState('desktop'))!);
+      expect(
+        state['metadata']['contextCheckpoint']['coveredMessages'],
+        greaterThan(0),
+      );
+      final replay = await runs.eventsAfter('$task:run:1', 0);
+      expect(replay.last.cursor, greaterThan(replay.first.cursor));
+    },
+    skip: Platform.isWindows,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'state CAS and a replaced owner reject late state and generation requests',
+    () async {
+      final db = AppDatabase.forTesting();
+      await host.dispose();
+      await services.close();
+      final storage = ChatStorageRepository(db);
+      await storage.saveConversation(
+        Conversation.create(id: 's', agentId: 'a'),
+      );
+      await db
+          .into(db.agentRunTable)
+          .insert(
+            AgentRunTableCompanion.insert(
+              runId: 'owner',
+              sessionId: 's',
+              agentId: 'a',
+              requestHash: 'fixture',
+              requestJson: '{}',
+              status: 'active',
+            ),
+          );
+      services = AgentServicesServer(
+        secrets: secrets,
+        data: FixtureToolData(),
+        localLlm: FixtureNoLocal(),
+        journal: InvocationJournal(db),
+        sessionStore: storage,
+      );
+      final port = services.bindRun('owner', 'a', 's', ownerEpoch: 0);
+      final first = AgentServicesClient(port),
+          lateWriter = AgentServicesClient(port);
+      addTearDown(() async {
+        first.close();
+        lateWriter.close();
+        await db.close();
+      });
+      await first.loadAgentState('s');
+      await lateWriter.loadAgentState('s');
+      await first.saveAgentState('s', '{"revision":1}');
+      await expectLater(
+        lateWriter.saveAgentState('s', '{"revision":2}'),
+        throwsA(
+          predicate((e) => e.toString().contains('Session state changed')),
+        ),
+      );
+      await db.customStatement(
+        'UPDATE agent_run_table SET owner_epoch=1 WHERE run_id=?',
+        ['owner'],
+      );
+      await expectLater(
+        first.generate([], config: const ModelConfig()).drain<void>(),
+        throwsA(predicate((e) => e.toString().contains('Stale run epoch'))),
+      );
+      await expectLater(
+        first.beginInvocation('late', 'memory_search', '{}'),
+        throwsA(predicate((e) => e.toString().contains('Stale run epoch'))),
+      );
+      expect(await storage.loadAgentState('s'), '{"revision":1}');
+      expect(await db.select(db.agentInvocationTable).get(), isEmpty);
+    },
+  );
+  test(
+    'parent spawns and joins an independent worker using the durable child identity',
+    () async {
+      final db = AppDatabase.forTesting();
+      final journal = InvocationJournal(db);
+      await host.dispose();
+      await services.close();
+      final storage = ChatStorageRepository(db);
+      services = AgentServicesServer(
+        secrets: secrets,
+        data: FixtureToolData(),
+        localLlm: FixtureNoLocal(),
+        shell: shell,
+        journal: journal,
+        sessionStore: storage,
+      );
+      host = newHost();
+      final runs = RunCoordinator(db, host);
+      services.children = ChildRunService(runs);
+      addTearDown(() async {
+        await runs.close();
+        await db.close();
+      });
+      llm.mode = 'family';
+      await runs.submit(
+        runId: 'parent',
+        sessionId: 'root-session',
+        agentId: 'a',
+        modelConfig: ModelConfig(
+          inferenceMode: ChatInferenceMode.remote,
+          remoteBaseUrl: llm.baseUrl,
+          remoteModel: 'fake-model',
+          remoteAccountId: 7,
+        ),
+        historyMessages: const [],
+        userPrompt: 'Delegate the review',
+        maxTurns: 5,
+        approvalPolicy: RunApprovalPolicy.fullAccess,
+        allowedTools: {'spawn_agent', 'wait_agent'},
+      );
+      final events = await runs
+          .observe('parent')
+          .toList()
+          .timeout(const Duration(seconds: 20));
+      expect(
+        events.last,
+        isA<AgentRunCompletedEvent>(),
+        reason: events.last.toString(),
+      );
+      final child = await db.select(db.agentChildTable).getSingle();
+      final rootWorker = hub.getByName(AgentHost.workerName('a'));
+      final childWorker = hub.getByName(
+        AgentHost.workerName('instance:${child.id}'),
+      );
+      expect(childWorker, isNotNull);
+      expect(childWorker!.id, isNot(rootWorker!.id));
+      final run = await (db.select(
+        db.agentRunTable,
+      )..where((r) => r.runId.equals(child.currentRunId))).getSingle();
+      expect(run.status, 'completed');
+      expect(run.sessionId, isNot('root-session'));
+      expect(jsonDecode(run.requestJson)['allowedTools'], isEmpty);
+      expect(
+        events.whereType<SubAgentUpdatedEvent>().last.summary,
+        'Reviewed by child',
+      );
+      expect((await storage.loadConversations()).map((c) => c.id), [
+        'root-session',
+      ]);
+    },
+  );
+
+  test(
+    'scheduled heartbeat survives duplicate wakes and retries only notification after restart',
+    () async {
+      final db = AppDatabase.forTesting();
+      final temp = await Directory.systemTemp.createTemp('gsmlg-schedule');
+      final workspaces = AgentWorkspaceRepository(
+        db,
+        applicationSupport: () async => temp,
+      );
+      final root = await Directory('${temp.path}/project').create();
+      await File(
+        '${root.path}/HEARTBEAT.md',
+      ).writeAsString('Check fixture disk status');
+      final runs = RunCoordinator(db, host);
+      var now = DateTime.utc(2026, 12, 10, 8);
+      var deliveryCount = 0;
+      AgentScheduler newScheduler() => AgentScheduler(
+        db,
+        runs,
+        workspaces,
+        now: () => now,
+        deliver: (delivery) async {
+          deliveryCount++;
+          if (deliveryCount == 1) throw StateError('Fixture endpoint offline');
+          return 'fixture-ack';
+        },
+      );
+      var scheduler = newScheduler();
+      addTearDown(() async {
+        await scheduler.close();
+        await runs.close();
+        await db.close();
+        await temp.delete(recursive: true);
+      });
+      await AgentRepository(db).save(
+        AgentDefinition(
+          id: 'monitor',
+          name: 'Monitor',
+          createdAt: now,
+          updatedAt: now,
+          config: ModelConfig(
+            inferenceMode: ChatInferenceMode.remote,
+            remoteBaseUrl: llm.baseUrl,
+            remoteModel: 'fake-model',
+            remoteAccountId: 7,
+          ),
+        ),
+      );
+      await workspaces.bind(
+        agentId: 'monitor',
+        sessionId: 'original',
+        root: root.path,
+      );
+      await scheduler.configure(
+        id: 'watch',
+        agentId: 'monitor',
+        prompt: 'Inspect checklist',
+        zone: 'UTC',
+        first: now,
+        interval: const Duration(minutes: 5),
+        boundSession: 'original',
+        heartbeat: true,
+        deliveryChannel: 'fixture',
+      );
+      llm.mode = 'heartbeat';
+      await Future.wait([scheduler.tick(), scheduler.tick()]);
+      final first = await db.select(db.agentOccurrenceTable).getSingle();
+      await runs.observe(first.runId).last;
+      await scheduler.tick();
+      expect(
+        (await db.select(db.agentOccurrenceTable).getSingle()).status,
+        'completed',
+      );
+      expect(await db.select(db.agentDeliveryTable).get(), isEmpty);
+      expect(
+        llm.requests.single.toString(),
+        contains('Check fixture disk status'),
+      );
+      now = now.add(const Duration(hours: 8));
+      llm.mode = 'attention';
+      await scheduler.tick();
+      final second = (await db.select(db.agentOccurrenceTable).get())
+          .singleWhere((o) => o.id != first.id);
+      await runs.observe(second.runId).last;
+      await scheduler.tick();
+      expect((await db.select(db.agentDeliveryTable).getSingle()).attempts, 1);
+      await scheduler.close();
+      now = now.add(const Duration(seconds: 15));
+      scheduler = newScheduler();
+      await scheduler.tick();
+      final receipt = await db.select(db.agentDeliveryTable).getSingle();
+      expect(receipt.remoteId, 'fixture-ack');
+      expect(receipt.attempts, 2);
+      expect(llm.requests, hasLength(2));
+      expect(
+        (await db.select(db.agentRunTable).get())
+            .map((r) => r.sessionId)
+            .toSet(),
+        hasLength(2),
+      );
+    },
+  );
+
+  test(
+    'calendar uses real instants through DST gaps and repeated local time',
+    () {
+      const ny = 'America/New_York';
+      expect(
+        AgentScheduleClock.nextCron(
+          '30 2 * * *',
+          ny,
+          DateTime.utc(2026, 3, 8, 6),
+        ),
+        DateTime.utc(2026, 3, 9, 6, 30),
+      );
+      final first = AgentScheduleClock.nextCron(
+        '30 1 * * *',
+        ny,
+        DateTime.utc(2026, 11, 1, 4),
+      );
+      final second = AgentScheduleClock.nextCron('30 1 * * *', ny, first);
+      expect(first, DateTime.utc(2026, 11, 1, 5, 30));
+      expect(second, DateTime.utc(2026, 11, 1, 6, 30));
+    },
+  );
+
+  test(
+    'headless queued runs survive detached observers and replay once',
+    () async {
+      final db = AppDatabase.forTesting();
+      final coordinator = RunCoordinator(db, host);
+      addTearDown(() async {
+        await coordinator.close();
+        await db.close();
+      });
+      Future<void> submit(String runId, String prompt) => coordinator.submit(
+        agentId: 'a',
+        sessionId: 'session-1',
+        runId: runId,
+        modelConfig: ModelConfig(
+          inferenceMode: ChatInferenceMode.remote,
+          remoteBaseUrl: llm.baseUrl,
+          remoteModel: 'fake-model',
+          remoteAccountId: 7,
+        ),
+        historyMessages: const [],
+        userPrompt: prompt,
+        maxTurns: 5,
+      );
+      await submit('first', 'list my zones');
+      await submit('first', 'list my zones');
+      await expectLater(submit('first', 'different input'), throwsStateError);
+      await submit('second', 'list my zones again');
+      await coordinator.observe('first').first;
+      // No live UI subscriber acknowledges either the model or the tool.
+      final second = await coordinator
+          .observe('second')
+          .toList()
+          .timeout(const Duration(seconds: 20));
+      final first = await coordinator.observe('first').toList();
+      expect(first.last, isA<AgentRunCompletedEvent>());
+      expect(second.last, isA<AgentRunCompletedEvent>());
+      expect(first.whereType<ToolCallCompletedEvent>(), hasLength(1));
+      final journal1 = await coordinator.eventsAfter('first', 0);
+      final journal2 = await coordinator.eventsAfter('second', 0);
+      expect(journal1.last.cursor, lessThan(journal2.first.cursor));
+      expect(
+        await coordinator
+            .observe('first', after: journal1.last.cursor)
+            .toList(),
+        isEmpty,
+      );
+      expect(llm.requests, hasLength(4));
+    },
+  );
 
   test(
     'streams events in order and waits for each ack before continuing',
@@ -410,8 +754,8 @@ void main() {
       await services.close();
       final local = _HangingLocal();
       services = AgentServicesServer(
-        secrets: _Secrets(),
-        data: _Data(),
+        secrets: FixtureSecrets(),
+        data: FixtureToolData(),
         localLlm: local,
       );
       host = newHost();

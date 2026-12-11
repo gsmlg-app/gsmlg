@@ -76,8 +76,10 @@ void main() {
     expect(fixture.bloc.state.sessionFor('c')!.queuePosition, 1);
     final cStarted =
         _wait(fixture.bloc, (s) => s.sessionFor('c')?.isStreaming ?? false);
+    final aFailed = _wait(
+        fixture.bloc, (s) => s.sessionFor('a')?.status == ChatStatus.error);
     fixture.local.controllers['a']!.addError(StateError('a failed'));
-    await cStarted;
+    await Future.wait([aFailed, cStarted]);
     expect(fixture.local.started, ['a', 'c']);
     expect(fixture.bloc.state.sessionFor('a')!.status, ChatStatus.error);
     expect(fixture.bloc.state.queuedCount, 0);
@@ -216,6 +218,25 @@ void main() {
     await deleted;
     expect(fixture.storage.conversations.containsKey('a'), isFalse);
     expect(await fixture.storage.loadMessages('a'), isEmpty);
+  });
+
+  test('a pending tool releases local inference for another session', () async {
+    final fixture = _Fixture();
+    addTearDown(fixture.close);
+    await fixture.start('a');
+    fixture.local.controllers['a']!
+      ..add(const ChatFunctionCallChunk(name: 'wait', args: {}))
+      ..close();
+    await fixture.tools.started.future.timeout(const Duration(seconds: 5));
+    await fixture.start('b');
+    expect(fixture.local.started, ['a', 'b']);
+    expect(fixture.tools.result.isCompleted, isFalse);
+    fixture.local.controllers['b']!
+      ..add(const ChatTextChunk('done'))
+      ..close();
+    fixture.tools.result.complete({'ok': true});
+    await _wait(fixture.bloc, (s) => fixture.local.started.length == 3);
+    expect(fixture.local.started, ['a', 'b', 'a']);
   });
 
   test(
@@ -621,7 +642,6 @@ class _Local extends GemmaRepository {
     await unloadGate?.future;
   }
 
-  @override
   @override
   Future<void> dispose() async {
     for (final c in controllers.values) {

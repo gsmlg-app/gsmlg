@@ -5,6 +5,17 @@
 /// cancel: `{id, op: 'cancel', reply}`; server shutdown: `{closed: true}`.
 library;
 
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
+
+String? agentStateRevision(String? state) =>
+    state == null ? null : sha256.convert(utf8.encode(state)).toString();
+
+const opMcpDiscover = 'mcp.discover';
+const opMcpCall = 'mcp.call';
+const opReadSkill = 'skills.read';
+const opWorkspaceContext = 'workspace.context';
+const opWorkspaceExecute = 'workspace.execute';
 const opSecretsRead = 'secrets.read';
 const opListDnsZones = 'data.listDnsZones';
 const opFindDnsZones = 'data.findDnsZones';
@@ -21,6 +32,12 @@ const opSessionDeleteState = 'session.deleteState';
 const opSessionSaveMessage = 'session.saveMessage';
 const opSessionDeleteMessage = 'session.deleteMessage';
 const opSessionLoadMessages = 'session.loadMessages';
+const opPrepareInvocation = 'invocation.prepare';
+const opSteerForTurn = 'goal.steerForTurn';
+const opReserveGeneration = 'goal.reserveGeneration';
+const opBeginInvocation = 'invocation.begin';
+const opFinishInvocation = 'invocation.finish';
+const opChildOperation = 'child.operation';
 const opCancel = 'cancel';
 
 /// [RemoteAgentError.type] reported when the bridge is closed.
@@ -33,3 +50,7 @@ Map<String, Object?> errorToWire(Object e) => {
   'type': e.runtimeType.toString(),
   'message': e.toString(),
 };
+
+const opArchiveContext = 'context.archive';
+const opScheduleOperation = 'schedule.operation';
+const opReadArtifact = 'artifact.read';

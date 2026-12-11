@@ -30,6 +30,12 @@ class ChatStorageRepository implements AgentSessionStore {
                     ? const Constant(true)
                     : t.agentId.equals(agentId),
               )
+              ..where(
+                (c) => notExistsQuery(
+                  _db.select(_db.agentChildTable)
+                    ..where((child) => child.sessionId.equalsExp(c.id)),
+                ),
+              )
               ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
             .get();
 
@@ -127,25 +133,72 @@ class ChatStorageRepository implements AgentSessionStore {
     return changed == 1;
   }
 
-  /// Deletes a conversation and all its messages.
-  Future<void> deleteConversation(String id) async {
-    await (_db.delete(
-      _db.agentSessionStateTable,
-    )..where((t) => t.sessionId.equals(id))).go();
-    await (_db.delete(
-      _db.chatMessageTable,
-    )..where((t) => t.conversationId.equals(id))).go();
-    await (_db.delete(
-      _db.chatConversationTable,
-    )..where((t) => t.id.equals(id))).go();
+  Future<void> _requireSessionIdle(String? session) async {
+    final busy = await _db
+        .customSelect(
+          '''
+      SELECT r.run_id FROM agent_run_table r
+      LEFT JOIN agent_occurrence_table o ON o.run_id = r.run_id
+      LEFT JOIN agent_schedule_table s ON s.id = o.schedule_id
+      WHERE r.status IN ('active','queued') AND (
+        ? = '' OR r.session_id = ? OR json_extract(s.config_json,'\$.session') = ?)
+      LIMIT 1
+      ''',
+          variables: [
+            for (var i = 0; i < 3; i++) Variable.withString(session ?? ''),
+          ],
+        )
+        .getSingleOrNull();
+    if (busy != null)
+      throw StateError('Stop active work before modifying this conversation');
+    final jobs = _db.select(_db.agentShellJobTable)
+      ..where((j) => j.status.isIn(['starting', 'running', 'stopping']));
+    if (session != null) jobs.where((j) => j.sessionId.equals(session));
+    if (await (jobs..limit(1)).getSingleOrNull() != null)
+      throw StateError(
+        'Stop active processes before modifying this conversation',
+      );
   }
 
-  /// Deletes all conversations and messages.
-  Future<void> deleteAllConversations() async {
-    await _db.delete(_db.agentSessionStateTable).go();
-    await _db.delete(_db.chatMessageTable).go();
-    await _db.delete(_db.chatConversationTable).go();
-  }
+  Future<void> deleteConversation(String id) => _deleteSessions(id);
+
+  /// A bulk delete is atomic, including its associated schedule and channel grants.
+  Future<void> deleteAllConversations() => _deleteSessions(null);
+
+  Future<void> _deleteSessions(String? id) => _db.transaction(() async {
+    await _requireSessionIdle(id);
+    await _db.customUpdate(
+      "UPDATE agent_schedule_table SET enabled=0,next_at=NULL WHERE json_extract(config_json,'\$.session') IS NOT NULL "
+      "AND (?='' OR json_extract(config_json,'\$.session')=?)",
+      variables: [Variable.withString(id ?? ''), Variable.withString(id ?? '')],
+      updates: {_db.agentScheduleTable},
+    );
+    final channels = _db.update(_db.agentChannelBindingTable);
+    final goals = _db.update(_db.agentGoalTable)
+      ..where((g) => g.status.isNotIn(['completed', 'cancelled']));
+    final workspace = _db.delete(_db.agentWorkspaceBindingTable);
+    final state = _db.delete(_db.agentSessionStateTable);
+    final messages = _db.delete(_db.chatMessageTable);
+    final conversations = _db.delete(_db.chatConversationTable);
+    if (id != null) {
+      channels.where((c) => c.sessionId.equals(id));
+      goals.where((g) => g.sessionId.equals(id));
+      workspace.where((b) => b.sessionId.equals(id));
+      state.where((s) => s.sessionId.equals(id));
+      messages.where((m) => m.conversationId.equals(id));
+      conversations.where((c) => c.id.equals(id));
+    }
+    await channels.write(
+      const AgentChannelBindingTableCompanion(enabled: Value(false)),
+    );
+    await goals.write(
+      const AgentGoalTableCompanion(status: Value('cancelled')),
+    );
+    await workspace.go();
+    await state.go();
+    await messages.go();
+    await conversations.go();
+  });
 
   // ==========================================================================
   // Agent Session State
@@ -327,14 +380,16 @@ class ChatStorageRepository implements AgentSessionStore {
   }
 
   /// Deletes all messages in a conversation and clears its persisted agent state.
-  Future<void> clearConversationMessages(String conversationId) async {
-    await (_db.delete(
-      _db.agentSessionStateTable,
-    )..where((t) => t.sessionId.equals(conversationId))).go();
-    await (_db.delete(
-      _db.chatMessageTable,
-    )..where((t) => t.conversationId.equals(conversationId))).go();
-  }
+  Future<void> clearConversationMessages(String conversationId) =>
+      _db.transaction(() async {
+        await _requireSessionIdle(conversationId);
+        await (_db.delete(
+          _db.agentSessionStateTable,
+        )..where((t) => t.sessionId.equals(conversationId))).go();
+        await (_db.delete(
+          _db.chatMessageTable,
+        )..where((t) => t.conversationId.equals(conversationId))).go();
+      });
 
   // ==========================================================================
   // Settings

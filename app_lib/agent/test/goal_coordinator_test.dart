@@ -1,0 +1,364 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:agent_runtime/agent_runtime.dart' as rt;
+import 'package:app_agent/app_agent.dart';
+import 'package:app_database/app_database.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/drift.dart' show Value;
+
+class _Runner implements AgentRunner {
+  _Runner(this.reply);
+  final Future<String> Function(String, List<Message>) reply;
+  final seen = <List<Message>>[];
+  @override
+  Stream<ChatAgentEvent> runStream({
+    required String agentId,
+    required String runId,
+    required String sessionId,
+    required ModelConfig modelConfig,
+    required List<Message> historyMessages,
+    required String userPrompt,
+    String? generationId,
+    String? instanceId,
+    CancelToken? cancelToken,
+    int maxTurns = 25,
+    Set<String>? allowedTools,
+    void Function()? onFirstToken,
+  }) async* {
+    seen.add(historyMessages);
+    yield ModelTurnStartedEvent(
+      runId: runId,
+      sessionId: sessionId,
+      turnIndex: 1,
+      model: 'fixture',
+    );
+    final answer = await reply(runId, historyMessages);
+    yield AgentRunCompletedEvent(
+      runId: runId,
+      sessionId: sessionId,
+      finalResponse: rt.ModelMessage(
+        model: 'fixture',
+        textOutput: answer,
+        timestamp: 1,
+      ),
+    );
+  }
+
+  @override
+  Future<void> stop(String runId) async {}
+}
+
+void main() {
+  late AppDatabase db;
+  late AgentWorkspaceRepository workspaces;
+  late Directory temp;
+  late File result;
+  late GoalCoordinator goals;
+  late RunCoordinator runs;
+  late _Runner runner;
+  const complete = '{"status":"complete","summary":"verified"}';
+  setUp(() async {
+    temp = await Directory.systemTemp.createTemp('gsmlg-goal-check');
+    db = AppDatabase.forTesting();
+    workspaces = AgentWorkspaceRepository(
+      db,
+      applicationSupport: () async => temp,
+    );
+    final directory = await Directory('${temp.path}/project').create();
+    result = File('${directory.path}/result.txt');
+    await result.writeAsString('pending');
+    await workspaces.bind(
+      agentId: 'agent',
+      sessionId: 'session',
+      root: directory.path,
+    );
+  });
+  tearDown(() async {
+    await goals.close();
+    await runs.close();
+    await db.close();
+    await temp.delete(recursive: true);
+  });
+  Future<void> create(
+    Future<String> Function(String, List<Message>) reply, {
+    int steps = 4,
+  }) async {
+    runner = _Runner(reply);
+    runs = RunCoordinator(db, runner);
+    goals = GoalCoordinator(db, runs, workspaces);
+    await goals.create(
+      id: 'goal',
+      agentId: 'agent',
+      sessionId: 'session',
+      outcome: 'repair result',
+      verification: [
+        {'kind': 'fileContains', 'path': 'result.txt', 'text': 'pass'},
+      ],
+      modelConfig: const ModelConfig(),
+      maxSteps: steps,
+    );
+  }
+
+  Future<AgentGoalTableData> settled() => goals
+      .forSession('session')
+      .map((rows) => rows.single)
+      .firstWhere((g) => ['blocked', 'completed', 'paused'].contains(g.status))
+      .timeout(const Duration(seconds: 15));
+
+  test(
+    'failed gate returns evidence to next run despite a completion claim',
+    () async {
+      await create((id, history) async {
+        if (id.endsWith(':2')) {
+          expect(history.single.content, contains('"passed":false'));
+          await result.writeAsString('pass');
+        }
+        return complete;
+      });
+      final done = await settled();
+      expect(done.status, 'completed', reason: done.waitJson);
+      expect(done.attempts, 2);
+      expect(jsonDecode(done.checksJson).single['passed'], true);
+      final transcript = await db.select(db.chatMessageTable).get();
+      expect(transcript.map((m) => m.content), ['repair result']);
+    },
+  );
+  for (final alreadyExited in [true, false]) {
+    test(
+      'goal wakes once when job exits ${alreadyExited ? "before" : "after"} wait registration',
+      () async {
+        await create((id, history) async {
+          if (id.endsWith(':2')) {
+            expect(history.single.content, contains('"resolved"'));
+            await result.writeAsString('pass');
+            return complete;
+          }
+          await db
+              .into(db.agentShellJobTable)
+              .insert(
+                AgentShellJobTableCompanion.insert(
+                  id: 'verify',
+                  agentId: 'agent',
+                  sessionId: 'session',
+                  workspaceId: 'ws',
+                  grantVersion: 'v1',
+                  hostId: 'local',
+                  runId: id,
+                  taskId: const Value('goal'),
+                  invocationId: 'call',
+                  lifetime: 'task',
+                  command: '["verify",[]]',
+                  cwd: '.',
+                  status: alreadyExited ? 'completed' : 'running',
+                ),
+              );
+          return '{"status":"waiting","waitFor":[{"kind":"job","id":"verify"}]}';
+        });
+        if (!alreadyExited) {
+          await goals
+              .forSession('session')
+              .firstWhere((rows) => rows.single.status == 'waiting');
+          expect(runner.seen, hasLength(1));
+          await (db.update(
+            db.agentShellJobTable,
+          )..where((j) => j.id.equals('verify'))).write(
+            const AgentShellJobTableCompanion(
+              status: Value('completed'),
+              exitCode: Value(0),
+            ),
+          );
+        }
+        final done = await settled();
+        expect(done.status, 'completed', reason: done.waitJson);
+        expect(done.attempts, 2);
+      },
+    );
+  }
+  test('goal runs independent steps while a plan step waits', () async {
+    await create((id, history) async {
+      if (id.endsWith(':1'))
+        return jsonEncode({
+          'status': 'waiting',
+          'waitFor': [
+            {'kind': 'job', 'id': 'verify'},
+          ],
+          'plan': [
+            {
+              'id': 'check',
+              'description': 'Waiting for verification',
+              'status': 'blocked',
+            },
+            {
+              'id': 'repair',
+              'description': 'Repair file',
+              'status': 'pending',
+              'dependsOn': [],
+            },
+          ],
+        });
+      await result.writeAsString('pass');
+      return jsonEncode({
+        'status': 'complete',
+        'summary': 'Verified',
+        'plan': [
+          for (final step in ['check', 'repair'])
+            {
+              'id': step,
+              'description': step,
+              'status': 'completed',
+              'dependsOn': [],
+            },
+        ],
+      });
+    });
+    final done = await settled();
+    expect(done.status, 'completed', reason: done.waitJson);
+    expect(done.attempts, 2);
+  });
+  test(
+    'verification covers the full granted file and a declared unfinished step blocks completion',
+    () async {
+      await result.writeAsString('${'earlier line\n' * 2400}pass');
+      await create(
+        (id, _) async => jsonEncode({
+          'status': 'complete',
+          'summary': 'Verified',
+          'plan': [
+            {
+              'id': 'review',
+              'description': 'Review file',
+              'status': id.endsWith(':1') ? 'pending' : 'completed',
+              'dependsOn': [],
+            },
+          ],
+        }),
+      );
+      final done = await settled();
+      expect(done.status, 'completed', reason: done.waitJson);
+      expect(done.attempts, 2);
+      expect(jsonDecode(done.checksJson).single['passed'], true);
+    },
+  );
+  test(
+    'revoking then granting the same workspace cannot satisfy the old goal',
+    () async {
+      await create((id, _) async {
+        await workspaces.unbind('agent', 'session');
+        await workspaces.bind(
+          agentId: 'agent',
+          sessionId: 'session',
+          root: result.parent.path,
+        );
+        await result.writeAsString('pass');
+        return complete;
+      });
+      final done = await settled();
+      expect(done.status, 'blocked');
+      expect(done.attempts, 1);
+      expect(jsonDecode(done.checksJson).single['passed'], false);
+    },
+  );
+  test(
+    'queue commits distinct later user input after current work, preserving FIFO order',
+    () async {
+      final entered = Completer<void>(), release = Completer<void>();
+      await result.writeAsString('pass');
+      await create((id, _) async {
+        if (id.endsWith(':1')) {
+          entered.complete();
+          await release.future;
+        }
+        return complete;
+      });
+      await entered.future;
+      for (final text in ['second', 'third']) {
+        expect(
+          await goals.command(
+            id: 'goal',
+            commandId: text,
+            kind: 'queue',
+            caller: 'user',
+            message: text,
+          ),
+          'accepted',
+        );
+      }
+      release.complete();
+      final done = await settled();
+      expect(done.attempts, 3, reason: done.waitJson);
+      final transcript = await db.select(db.chatMessageTable).get();
+      expect(transcript.map((m) => m.content), [
+        'repair result',
+        'second',
+        'third',
+      ]);
+    },
+  );
+  test('user extends the paused budget once before resuming', () async {
+    await create((id, _) async {
+      if (id.endsWith(':2')) await result.writeAsString('pass');
+      return complete;
+    }, steps: 1);
+    expect((await settled()).status, 'paused');
+    for (var i = 0; i < 2; i++) {
+      await goals.extendBudget(
+        'goal',
+        commandId: 'extend-once',
+        steps: 1,
+        tools: 1,
+      );
+    }
+    expect(jsonDecode((await goals.get('goal')).budgetJson)['maxSteps'], 2);
+    await goals.command(
+      id: 'goal',
+      commandId: 'resume-1',
+      kind: 'resume',
+      caller: 'user',
+    );
+    final done = await settled();
+    expect(done.status, 'completed', reason: done.waitJson);
+  });
+  test('budget exhaustion preserves failing verification and pauses', () async {
+    await create((_, _) async => complete, steps: 1);
+    final done = await settled();
+    expect(done.status, 'paused', reason: done.waitJson);
+    expect(done.attempts, 1);
+    expect(jsonDecode(done.checksJson).single['passed'], false);
+  });
+  test(
+    'steer accepted during a final reply is applied once before goal completion',
+    () async {
+      final started = Completer<void>(), release = Completer<void>();
+      await result.writeAsString('pass');
+      await create((id, history) async {
+        if (id.endsWith(':1')) {
+          started.complete();
+          await release.future;
+        } else {
+          expect(history.single.content, contains('include audit'));
+        }
+        return complete;
+      });
+      await started.future;
+      Future<String> submit() => goals.command(
+        id: 'goal',
+        commandId: 'user-1',
+        kind: 'steer',
+        caller: 'user',
+        message: 'include audit',
+      );
+      expect(await submit(), 'accepted');
+      expect(await submit(), 'accepted');
+      release.complete();
+      expect((await settled()).status, 'completed');
+      expect(await submit(), 'applied');
+      expect(runner.seen, hasLength(2));
+      expect(
+        (await db.select(db.agentCommandTable).getSingle()).appliedRunId,
+        'goal:run:2',
+      );
+    },
+  );
+}

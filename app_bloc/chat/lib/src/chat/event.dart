@@ -63,6 +63,7 @@ final class ChatSelectAgent extends ChatEvent {
 final class ChatSendMessage extends ChatEvent {
   const ChatSendMessage(
       {required this.content,
+      this.approvalPolicy = RunApprovalPolicy.ask,
       this.conversationId,
       this.config,
       this.agentId,
@@ -71,6 +72,7 @@ final class ChatSendMessage extends ChatEvent {
       this.audioBytes,
       this.attachments = const []});
   final String content;
+  final RunApprovalPolicy approvalPolicy;
   final String? conversationId;
   final ModelConfig? config;
   final String? agentId;
@@ -183,8 +185,9 @@ final class _ChatAgentEventWrapper extends _ChatRunEvent {
   final ChatAgentEvent event;
 }
 
-final class _ChatStartLocal extends _ChatRunEvent {
-  const _ChatStartLocal(super.conversationId, super.runId);
+final class _ChatLocalInference extends ChatEvent {
+  const _ChatLocalInference(this.activity);
+  final LocalInferenceActivity activity;
 }
 
 final class ChatRenameConversation extends ChatEvent {
