@@ -2328,85 +2328,86 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vncShowDesktop => 'Show Desktop';
 
   @override
-  String get memoryInspectorTitle => 'Memory inspector';
+  String get memoryInspectorTitle => 'مستعرض الذاكرة';
 
   @override
-  String get memoryInspectorBackfill => 'Index missing memories';
+  String get memoryInspectorBackfill => 'فهرسة عناصر الذاكرة غير المفهرسة';
 
   @override
-  String get memoryInspectorEmpty => 'No memories in this scope.';
+  String get memoryInspectorEmpty => 'لا توجد عناصر ذاكرة ضمن هذا النطاق.';
 
   @override
-  String get memoryInspectorEnable => 'Enable';
+  String get memoryInspectorEnable => 'تفعيل';
 
   @override
-  String get memoryInspectorDisable => 'Disable';
+  String get memoryInspectorDisable => 'تعطيل';
 
   @override
   String get memoryInspectorDeleteConfirm =>
-      'Delete this memory and suppress it during future learning?';
+      'هل تريد حذف عنصر الذاكرة هذا ومنع تعلّمه مجددًا؟';
 
   @override
   String get memoryInspectorConflict =>
-      'This memory has changed. Review its latest revision before editing.';
+      'تغيّر عنصر الذاكرة هذا. راجع أحدث مراجعة له قبل تعديله.';
 
   @override
-  String get memoryInspectorUnavailable => 'No embedding model is available.';
+  String get memoryInspectorUnavailable => 'لا يتوفر نموذج للتضمين المتجهي.';
 
   @override
-  String get memoryInspectorIndexed => 'Indexed';
+  String get memoryInspectorIndexed => 'مفهرس';
 
   @override
-  String get memoryInspectorPending => 'Pending indexing';
+  String get memoryInspectorPending => 'بانتظار الفهرسة';
 
   @override
-  String get memoryInspectorDisabled => 'Disabled';
+  String get memoryInspectorDisabled => 'معطّل';
 
   @override
-  String get memoryInspectorDeleted => 'Deleted memory';
+  String get memoryInspectorDeleted => 'عنصر ذاكرة محذوف';
 
   @override
   String memoryInspectorIndexProgress(int indexed, int total, int failed) {
-    return 'Indexed $indexed of $total. Failed: $failed.';
+    return 'تمت فهرسة $indexed من أصل $total. تعذرت فهرسة $failed.';
   }
 
   @override
   String memoryInspectorRevision(int revision) {
-    return 'Revision $revision';
+    return 'المراجعة $revision';
   }
 
   @override
   String memoryInspectorSource(String source) {
-    return 'Source: $source';
+    return 'المصدر: $source';
   }
 
   @override
-  String get agentLearningTitle => 'Learning and skills';
+  String get agentLearningTitle => 'التعلّم والمهارات';
 
   @override
-  String get agentLearningOff => 'Learning off';
+  String get agentLearningOff => 'إيقاف التعلّم';
 
   @override
-  String get agentLearningSuggest => 'Suggest changes';
+  String get agentLearningSuggest => 'اقتراح تغييرات';
 
   @override
-  String get agentLearningAuto => 'Apply verified scoped changes';
+  String get agentLearningAuto =>
+      'تطبيق التغييرات التي تم التحقق منها ضمن النطاق المسموح';
 
   @override
-  String get agentLearningCollect => 'Learn from a conversation';
+  String get agentLearningCollect => 'التعلّم من محادثة';
 
   @override
-  String get agentLearningApply => 'Apply change';
+  String get agentLearningApply => 'تطبيق التغيير';
 
   @override
-  String get agentLearningDismiss => 'Dismiss';
+  String get agentLearningDismiss => 'تجاهل';
 
   @override
-  String get agentLearningLock => 'Lock';
+  String get agentLearningLock => 'قفل';
 
   @override
-  String get agentLearningUnlock => 'Unlock';
+  String get agentLearningUnlock => 'إلغاء القفل';
 
   @override
-  String get agentLearningRollback => 'Restore version';
+  String get agentLearningRollback => 'استعادة الإصدار';
 }

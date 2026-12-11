@@ -2330,85 +2330,87 @@ class AppLocalizationsRu extends AppLocalizations {
   String get vncShowDesktop => 'Show Desktop';
 
   @override
-  String get memoryInspectorTitle => 'Memory inspector';
+  String get memoryInspectorTitle => 'Инспектор памяти';
 
   @override
-  String get memoryInspectorBackfill => 'Index missing memories';
+  String get memoryInspectorBackfill => 'Индексировать записи без индекса';
 
   @override
-  String get memoryInspectorEmpty => 'No memories in this scope.';
+  String get memoryInspectorEmpty => 'В этой области нет записей памяти.';
 
   @override
-  String get memoryInspectorEnable => 'Enable';
+  String get memoryInspectorEnable => 'Включить';
 
   @override
-  String get memoryInspectorDisable => 'Disable';
+  String get memoryInspectorDisable => 'Отключить';
 
   @override
   String get memoryInspectorDeleteConfirm =>
-      'Delete this memory and suppress it during future learning?';
+      'Удалить эту запись памяти и исключить её повторное сохранение при дальнейшем обучении?';
 
   @override
   String get memoryInspectorConflict =>
-      'This memory has changed. Review its latest revision before editing.';
+      'Запись памяти изменилась. Перед редактированием проверьте её последнюю редакцию.';
 
   @override
-  String get memoryInspectorUnavailable => 'No embedding model is available.';
+  String get memoryInspectorUnavailable =>
+      'Модель векторных представлений недоступна.';
 
   @override
-  String get memoryInspectorIndexed => 'Indexed';
+  String get memoryInspectorIndexed => 'В индексе';
 
   @override
-  String get memoryInspectorPending => 'Pending indexing';
+  String get memoryInspectorPending => 'Ожидает индексации';
 
   @override
-  String get memoryInspectorDisabled => 'Disabled';
+  String get memoryInspectorDisabled => 'Отключено';
 
   @override
-  String get memoryInspectorDeleted => 'Deleted memory';
+  String get memoryInspectorDeleted => 'Удалённая запись памяти';
 
   @override
   String memoryInspectorIndexProgress(int indexed, int total, int failed) {
-    return 'Indexed $indexed of $total. Failed: $failed.';
+    return 'Проиндексировано $indexed из $total. Не удалось проиндексировать: $failed.';
   }
 
   @override
   String memoryInspectorRevision(int revision) {
-    return 'Revision $revision';
+    return 'Редакция $revision';
   }
 
   @override
   String memoryInspectorSource(String source) {
-    return 'Source: $source';
+    return 'Источник: $source';
   }
 
   @override
-  String get agentLearningTitle => 'Learning and skills';
+  String get agentLearningTitle => 'Обучение и навыки';
 
   @override
-  String get agentLearningOff => 'Learning off';
+  String get agentLearningOff => 'Отключить обучение';
 
   @override
-  String get agentLearningSuggest => 'Suggest changes';
+  String get agentLearningSuggest => 'Предлагать изменения';
 
   @override
-  String get agentLearningAuto => 'Apply verified scoped changes';
+  String get agentLearningAuto =>
+      'Применять проверенные изменения в разрешённой области';
 
   @override
-  String get agentLearningCollect => 'Learn from a conversation';
+  String get agentLearningCollect => 'Учиться на основе диалога';
 
   @override
-  String get agentLearningApply => 'Apply change';
+  String get agentLearningApply => 'Применить изменение';
 
   @override
-  String get agentLearningDismiss => 'Dismiss';
+  String get agentLearningDismiss => 'Отклонить';
 
   @override
-  String get agentLearningLock => 'Lock';
+  String get agentLearningLock => 'Заблокировать';
 
   @override
-  String get agentLearningUnlock => 'Unlock';
+  String get agentLearningUnlock => 'Разблокировать';
 
   @override
-  String get agentLearningRollback => 'Restore version';
+  String get agentLearningRollback => 'Восстановить версию';
 }

@@ -2330,85 +2330,87 @@ class AppLocalizationsCs extends AppLocalizations {
   String get vncShowDesktop => 'Show Desktop';
 
   @override
-  String get memoryInspectorTitle => 'Memory inspector';
+  String get memoryInspectorTitle => 'Inspektor paměti';
 
   @override
-  String get memoryInspectorBackfill => 'Index missing memories';
+  String get memoryInspectorBackfill => 'Indexovat dosud neindexované záznamy';
 
   @override
-  String get memoryInspectorEmpty => 'No memories in this scope.';
+  String get memoryInspectorEmpty =>
+      'V tomto rozsahu nejsou žádné paměťové záznamy.';
 
   @override
-  String get memoryInspectorEnable => 'Enable';
+  String get memoryInspectorEnable => 'Povolit';
 
   @override
-  String get memoryInspectorDisable => 'Disable';
+  String get memoryInspectorDisable => 'Zakázat';
 
   @override
   String get memoryInspectorDeleteConfirm =>
-      'Delete this memory and suppress it during future learning?';
+      'Smazat tento záznam a zabránit jeho opětovnému uložení při dalším učení?';
 
   @override
   String get memoryInspectorConflict =>
-      'This memory has changed. Review its latest revision before editing.';
+      'Tento záznam se změnil. Před úpravou zkontrolujte jeho nejnovější revizi.';
 
   @override
-  String get memoryInspectorUnavailable => 'No embedding model is available.';
+  String get memoryInspectorUnavailable =>
+      'Není k dispozici žádný model pro tvorbu vektorových reprezentací.';
 
   @override
-  String get memoryInspectorIndexed => 'Indexed';
+  String get memoryInspectorIndexed => 'Indexováno';
 
   @override
-  String get memoryInspectorPending => 'Pending indexing';
+  String get memoryInspectorPending => 'Čeká na indexaci';
 
   @override
-  String get memoryInspectorDisabled => 'Disabled';
+  String get memoryInspectorDisabled => 'Zakázáno';
 
   @override
-  String get memoryInspectorDeleted => 'Deleted memory';
+  String get memoryInspectorDeleted => 'Smazaný paměťový záznam';
 
   @override
   String memoryInspectorIndexProgress(int indexed, int total, int failed) {
-    return 'Indexed $indexed of $total. Failed: $failed.';
+    return 'Indexováno $indexed z $total. Počet neúspěchů: $failed.';
   }
 
   @override
   String memoryInspectorRevision(int revision) {
-    return 'Revision $revision';
+    return 'Revize $revision';
   }
 
   @override
   String memoryInspectorSource(String source) {
-    return 'Source: $source';
+    return 'Zdroj: $source';
   }
 
   @override
-  String get agentLearningTitle => 'Learning and skills';
+  String get agentLearningTitle => 'Učení a dovednosti';
 
   @override
-  String get agentLearningOff => 'Learning off';
+  String get agentLearningOff => 'Vypnout učení';
 
   @override
-  String get agentLearningSuggest => 'Suggest changes';
+  String get agentLearningSuggest => 'Navrhovat změny';
 
   @override
-  String get agentLearningAuto => 'Apply verified scoped changes';
+  String get agentLearningAuto => 'Používat ověřené změny v povoleném rozsahu';
 
   @override
-  String get agentLearningCollect => 'Learn from a conversation';
+  String get agentLearningCollect => 'Učit se z konverzace';
 
   @override
-  String get agentLearningApply => 'Apply change';
+  String get agentLearningApply => 'Použít změnu';
 
   @override
-  String get agentLearningDismiss => 'Dismiss';
+  String get agentLearningDismiss => 'Zamítnout';
 
   @override
-  String get agentLearningLock => 'Lock';
+  String get agentLearningLock => 'Zamknout';
 
   @override
-  String get agentLearningUnlock => 'Unlock';
+  String get agentLearningUnlock => 'Odemknout';
 
   @override
-  String get agentLearningRollback => 'Restore version';
+  String get agentLearningRollback => 'Obnovit verzi';
 }

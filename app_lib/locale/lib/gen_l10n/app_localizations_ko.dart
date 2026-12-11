@@ -2324,85 +2324,85 @@ class AppLocalizationsKo extends AppLocalizations {
   String get vncShowDesktop => 'Show Desktop';
 
   @override
-  String get memoryInspectorTitle => 'Memory inspector';
+  String get memoryInspectorTitle => '메모리 검사기';
 
   @override
-  String get memoryInspectorBackfill => 'Index missing memories';
+  String get memoryInspectorBackfill => '색인되지 않은 메모리 색인 생성';
 
   @override
-  String get memoryInspectorEmpty => 'No memories in this scope.';
+  String get memoryInspectorEmpty => '이 범위에 메모리가 없습니다.';
 
   @override
-  String get memoryInspectorEnable => 'Enable';
+  String get memoryInspectorEnable => '활성화';
 
   @override
-  String get memoryInspectorDisable => 'Disable';
+  String get memoryInspectorDisable => '비활성화';
 
   @override
   String get memoryInspectorDeleteConfirm =>
-      'Delete this memory and suppress it during future learning?';
+      '이 메모리를 삭제하고 이후 학습에서 다시 저장되지 않도록 할까요?';
 
   @override
   String get memoryInspectorConflict =>
-      'This memory has changed. Review its latest revision before editing.';
+      '이 메모리가 변경되었습니다. 편집하기 전에 최신 수정본을 확인하세요.';
 
   @override
-  String get memoryInspectorUnavailable => 'No embedding model is available.';
+  String get memoryInspectorUnavailable => '사용 가능한 임베딩 모델이 없습니다.';
 
   @override
-  String get memoryInspectorIndexed => 'Indexed';
+  String get memoryInspectorIndexed => '색인 생성됨';
 
   @override
-  String get memoryInspectorPending => 'Pending indexing';
+  String get memoryInspectorPending => '색인 대기 중';
 
   @override
-  String get memoryInspectorDisabled => 'Disabled';
+  String get memoryInspectorDisabled => '비활성화됨';
 
   @override
-  String get memoryInspectorDeleted => 'Deleted memory';
+  String get memoryInspectorDeleted => '삭제된 메모리';
 
   @override
   String memoryInspectorIndexProgress(int indexed, int total, int failed) {
-    return 'Indexed $indexed of $total. Failed: $failed.';
+    return '$total개 중 $indexed개의 색인을 생성했습니다. 실패: $failed개.';
   }
 
   @override
   String memoryInspectorRevision(int revision) {
-    return 'Revision $revision';
+    return '수정본 $revision';
   }
 
   @override
   String memoryInspectorSource(String source) {
-    return 'Source: $source';
+    return '출처: $source';
   }
 
   @override
-  String get agentLearningTitle => 'Learning and skills';
+  String get agentLearningTitle => '학습 및 스킬';
 
   @override
-  String get agentLearningOff => 'Learning off';
+  String get agentLearningOff => '학습 끄기';
 
   @override
-  String get agentLearningSuggest => 'Suggest changes';
+  String get agentLearningSuggest => '변경 사항 제안';
 
   @override
-  String get agentLearningAuto => 'Apply verified scoped changes';
+  String get agentLearningAuto => '허용된 범위에서 검증된 변경 사항 적용';
 
   @override
-  String get agentLearningCollect => 'Learn from a conversation';
+  String get agentLearningCollect => '대화에서 학습';
 
   @override
-  String get agentLearningApply => 'Apply change';
+  String get agentLearningApply => '변경 사항 적용';
 
   @override
-  String get agentLearningDismiss => 'Dismiss';
+  String get agentLearningDismiss => '제안 닫기';
 
   @override
-  String get agentLearningLock => 'Lock';
+  String get agentLearningLock => '잠금';
 
   @override
-  String get agentLearningUnlock => 'Unlock';
+  String get agentLearningUnlock => '잠금 해제';
 
   @override
-  String get agentLearningRollback => 'Restore version';
+  String get agentLearningRollback => '버전 복원';
 }

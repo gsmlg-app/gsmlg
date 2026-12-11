@@ -2324,85 +2324,84 @@ class AppLocalizationsJa extends AppLocalizations {
   String get vncShowDesktop => 'Show Desktop';
 
   @override
-  String get memoryInspectorTitle => 'Memory inspector';
+  String get memoryInspectorTitle => 'メモリの詳細';
 
   @override
-  String get memoryInspectorBackfill => 'Index missing memories';
+  String get memoryInspectorBackfill => '未登録のメモリを索引に追加';
 
   @override
-  String get memoryInspectorEmpty => 'No memories in this scope.';
+  String get memoryInspectorEmpty => 'この範囲にはメモリがありません。';
 
   @override
-  String get memoryInspectorEnable => 'Enable';
+  String get memoryInspectorEnable => '有効にする';
 
   @override
-  String get memoryInspectorDisable => 'Disable';
+  String get memoryInspectorDisable => '無効にする';
 
   @override
-  String get memoryInspectorDeleteConfirm =>
-      'Delete this memory and suppress it during future learning?';
+  String get memoryInspectorDeleteConfirm => 'このメモリを削除し、今後の学習で再登録されないようにしますか？';
 
   @override
   String get memoryInspectorConflict =>
-      'This memory has changed. Review its latest revision before editing.';
+      'このメモリは変更されました。編集する前に最新のリビジョンを確認してください。';
 
   @override
-  String get memoryInspectorUnavailable => 'No embedding model is available.';
+  String get memoryInspectorUnavailable => '利用できる埋め込みモデルがありません。';
 
   @override
-  String get memoryInspectorIndexed => 'Indexed';
+  String get memoryInspectorIndexed => '索引に登録済み';
 
   @override
-  String get memoryInspectorPending => 'Pending indexing';
+  String get memoryInspectorPending => '索引への登録待ち';
 
   @override
-  String get memoryInspectorDisabled => 'Disabled';
+  String get memoryInspectorDisabled => '無効';
 
   @override
-  String get memoryInspectorDeleted => 'Deleted memory';
+  String get memoryInspectorDeleted => '削除済みのメモリ';
 
   @override
   String memoryInspectorIndexProgress(int indexed, int total, int failed) {
-    return 'Indexed $indexed of $total. Failed: $failed.';
+    return '$total 件中 $indexed 件を索引に登録しました。失敗は $failed 件です。';
   }
 
   @override
   String memoryInspectorRevision(int revision) {
-    return 'Revision $revision';
+    return 'リビジョン $revision';
   }
 
   @override
   String memoryInspectorSource(String source) {
-    return 'Source: $source';
+    return '出典：$source';
   }
 
   @override
-  String get agentLearningTitle => 'Learning and skills';
+  String get agentLearningTitle => '学習とスキル';
 
   @override
-  String get agentLearningOff => 'Learning off';
+  String get agentLearningOff => '学習を無効にする';
 
   @override
-  String get agentLearningSuggest => 'Suggest changes';
+  String get agentLearningSuggest => '変更を提案する';
 
   @override
-  String get agentLearningAuto => 'Apply verified scoped changes';
+  String get agentLearningAuto => '許可された範囲で検証済みの変更を適用する';
 
   @override
-  String get agentLearningCollect => 'Learn from a conversation';
+  String get agentLearningCollect => '会話から学習する';
 
   @override
-  String get agentLearningApply => 'Apply change';
+  String get agentLearningApply => '変更を適用';
 
   @override
-  String get agentLearningDismiss => 'Dismiss';
+  String get agentLearningDismiss => '見送る';
 
   @override
-  String get agentLearningLock => 'Lock';
+  String get agentLearningLock => 'ロック';
 
   @override
-  String get agentLearningUnlock => 'Unlock';
+  String get agentLearningUnlock => 'ロックを解除';
 
   @override
-  String get agentLearningRollback => 'Restore version';
+  String get agentLearningRollback => 'このバージョンを復元';
 }

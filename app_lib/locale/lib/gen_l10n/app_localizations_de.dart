@@ -2332,46 +2332,47 @@ class AppLocalizationsDe extends AppLocalizations {
   String get vncShowDesktop => 'Show Desktop';
 
   @override
-  String get memoryInspectorTitle => 'Memory inspector';
+  String get memoryInspectorTitle => 'Speicherinspektor';
 
   @override
-  String get memoryInspectorBackfill => 'Index missing memories';
+  String get memoryInspectorBackfill => 'Fehlende Speichereinträge indexieren';
 
   @override
-  String get memoryInspectorEmpty => 'No memories in this scope.';
+  String get memoryInspectorEmpty =>
+      'In diesem Bereich gibt es keine Speichereinträge.';
 
   @override
-  String get memoryInspectorEnable => 'Enable';
+  String get memoryInspectorEnable => 'Aktivieren';
 
   @override
-  String get memoryInspectorDisable => 'Disable';
+  String get memoryInspectorDisable => 'Deaktivieren';
 
   @override
   String get memoryInspectorDeleteConfirm =>
-      'Delete this memory and suppress it during future learning?';
+      'Diesen Speichereintrag löschen und verhindern, dass er beim künftigen Lernen erneut erfasst wird?';
 
   @override
   String get memoryInspectorConflict =>
-      'This memory has changed. Review its latest revision before editing.';
+      'Dieser Speichereintrag wurde geändert. Prüfen Sie vor der Bearbeitung die aktuelle Fassung.';
 
   @override
-  String get memoryInspectorUnavailable => 'No embedding model is available.';
+  String get memoryInspectorUnavailable => 'Kein Embedding-Modell verfügbar.';
 
   @override
-  String get memoryInspectorIndexed => 'Indexed';
+  String get memoryInspectorIndexed => 'Indexiert';
 
   @override
-  String get memoryInspectorPending => 'Pending indexing';
+  String get memoryInspectorPending => 'Indexierung ausstehend';
 
   @override
-  String get memoryInspectorDisabled => 'Disabled';
+  String get memoryInspectorDisabled => 'Deaktiviert';
 
   @override
-  String get memoryInspectorDeleted => 'Deleted memory';
+  String get memoryInspectorDeleted => 'Gelöschter Speichereintrag';
 
   @override
   String memoryInspectorIndexProgress(int indexed, int total, int failed) {
-    return 'Indexed $indexed of $total. Failed: $failed.';
+    return '$indexed von $total indexiert. Fehlgeschlagen: $failed.';
   }
 
   @override
@@ -2381,36 +2382,37 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String memoryInspectorSource(String source) {
-    return 'Source: $source';
+    return 'Quelle: $source';
   }
 
   @override
-  String get agentLearningTitle => 'Learning and skills';
+  String get agentLearningTitle => 'Lernen und Fähigkeiten';
 
   @override
-  String get agentLearningOff => 'Learning off';
+  String get agentLearningOff => 'Lernen ausschalten';
 
   @override
-  String get agentLearningSuggest => 'Suggest changes';
+  String get agentLearningSuggest => 'Änderungen vorschlagen';
 
   @override
-  String get agentLearningAuto => 'Apply verified scoped changes';
+  String get agentLearningAuto =>
+      'Geprüfte Änderungen im erlaubten Bereich anwenden';
 
   @override
-  String get agentLearningCollect => 'Learn from a conversation';
+  String get agentLearningCollect => 'Aus einer Unterhaltung lernen';
 
   @override
-  String get agentLearningApply => 'Apply change';
+  String get agentLearningApply => 'Änderung anwenden';
 
   @override
-  String get agentLearningDismiss => 'Dismiss';
+  String get agentLearningDismiss => 'Verwerfen';
 
   @override
-  String get agentLearningLock => 'Lock';
+  String get agentLearningLock => 'Sperren';
 
   @override
-  String get agentLearningUnlock => 'Unlock';
+  String get agentLearningUnlock => 'Entsperren';
 
   @override
-  String get agentLearningRollback => 'Restore version';
+  String get agentLearningRollback => 'Version wiederherstellen';
 }
