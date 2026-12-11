@@ -10,12 +10,19 @@ import 'editor_file.dart';
 
 /// Document I/O and a lossless queue for system file-open requests.
 class EditorFileService {
-  EditorFileService({MethodChannel? channel, bool? nativeDocuments})
-    : _channel = channel ?? const MethodChannel('gsmlg/editor'),
-      _nativeDocuments =
-          nativeDocuments ??
-          (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+  EditorFileService({
+    MethodChannel? channel,
+    bool? nativeDocuments,
+    this.workspaceWrite,
+  }) : _channel = channel ?? const MethodChannel('gsmlg/editor'),
+       _nativeDocuments =
+           nativeDocuments ??
+           (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
 
+  /// Returns true after committing a managed workspace write. A null original
+  /// is a Save As destination chosen by the user.
+  final Future<bool> Function(String uri, Uint8List? original, Uint8List bytes)?
+  workspaceWrite;
   final MethodChannel _channel;
   final bool _nativeDocuments;
   final _requests = StreamController<void>.broadcast(sync: true);
@@ -107,6 +114,11 @@ class EditorFileService {
   }
 
   Future<void> writeFile(EditorFile file, Uint8List bytes) async {
+    if (await workspaceWrite?.call(file.uri, file.bytes, bytes) == true) return;
+    await _write(file, bytes);
+  }
+
+  Future<void> _write(EditorFile file, Uint8List bytes) async {
     if (_nativeDocuments) {
       await _channel.invokeMethod<bool>('writeFile', {
         'uri': file.uri,
@@ -125,6 +137,23 @@ class EditorFileService {
   }
 
   Future<EditorFile?> saveFileAs(String name, Uint8List bytes) async {
+    if (_nativeDocuments && Platform.isMacOS && workspaceWrite != null) {
+      // Obtain the selected identity before writing so the host can enforce
+      // managed-file restrictions and serialize project writes.
+      final uri = await _channel.invokeMethod<String>('pickSaveLocation', {
+        'name': name,
+      });
+      if (uri == null) return null;
+      final file = EditorFile(
+        uri: uri,
+        name: path.basename(Uri.parse(uri).toFilePath()),
+        bytes: bytes,
+      );
+      if (await workspaceWrite!.call(uri, null, bytes) != true) {
+        await _write(file, bytes);
+      }
+      return file;
+    }
     if (_nativeDocuments) {
       final result = await _channel.invokeMapMethod<String, Object?>(
         'saveFileAs',
@@ -136,7 +165,10 @@ class EditorFileService {
     if (location == null) return null;
     final file = File(location.path);
     // XFile.saveTo handles both new files and replacement selected by the user.
-    await selector.XFile.fromData(bytes, name: name).saveTo(file.path);
+    if (await workspaceWrite?.call(file.absolute.uri.toString(), null, bytes) !=
+        true) {
+      await selector.XFile.fromData(bytes, name: name).saveTo(file.path);
+    }
     return EditorFile(
       uri: file.absolute.uri.toString(),
       name: path.basename(file.path),

@@ -249,6 +249,26 @@ class DatabaseSshShellHostResolver implements ShellHostResolver {
   }
 }
 
+/// The local process entry point shared by short invocations and retained jobs.
+Future<Process> startLocalShellProcess(
+  String command,
+  List<String>? args,
+  String? workingDirectory,
+) {
+  final direct = args != null && args.isNotEmpty;
+  final executable = direct
+      ? command
+      : (Platform.isWindows ? 'cmd.exe' : '/bin/sh');
+  final arguments = direct
+      ? args
+      : (Platform.isWindows ? ['/c', command] : ['-c', command]);
+  return Process.start(
+    executable,
+    arguments,
+    workingDirectory: workingDirectory,
+  );
+}
+
 /// A session representing a running or completed shell command.
 class ShellSession {
   ShellSession({
@@ -261,6 +281,7 @@ class ShellSession {
     Process? process,
     ExecutionSession? ptySession,
     Future<void> Function()? onClose,
+    this.persistOutput,
     String? initialOutput,
     int? initialExitCode,
     String? initialError,
@@ -284,6 +305,7 @@ class ShellSession {
   final String host;
   final bool isPty;
   final DateTime startedAt;
+  final Future<void> Function(String channel, List<int> bytes)? persistOutput;
   final Process? _process;
   final ExecutionSession? _ptySession;
   final Future<void> Function()? _onClose;
@@ -298,6 +320,8 @@ class ShellSession {
   StreamSubscription<Uint8List>? _ptySub;
   Timer? _timeoutTimer;
 
+  final Completer<void> _outputDetached = Completer<void>();
+  bool _processExited = false;
   bool _isClosed = false;
   bool _closeHookRan = false;
   int? _exitCode;
@@ -313,21 +337,51 @@ class ShellSession {
     final proc = _process;
     final pty = _ptySession;
     if (proc != null) {
-      _stdoutSub = proc.stdout.listen(_appendBytes, onError: _onError);
-      _stderrSub = proc.stderr.listen(_appendBytes, onError: _onError);
+      final persist = persistOutput;
+      final streamsDone = <Future<void>>[];
+      StreamSubscription<List<int>> listen(
+        Stream<List<int>> stream,
+        String channel,
+      ) {
+        if (persist == null) {
+          return stream.listen(_appendBytes, onError: _onError);
+        }
+        final done = Completer<void>();
+        streamsDone.add(done.future);
+        final logged = stream.asyncMap((bytes) async {
+          await persist(channel, bytes);
+          return bytes;
+        });
+        return logged.listen(
+          _appendBytes,
+          onError: _onError,
+          onDone: done.complete,
+        );
+      }
+
+      _stdoutSub = listen(proc.stdout, 'stdout');
+      _stderrSub = listen(proc.stderr, 'stderr');
       proc.exitCode
-          .then((code) {
+          .then((code) async {
+            _processExited = true;
             _timeoutTimer?.cancel();
-            _exitCode = code;
-            if (!_exitCompleter.isCompleted) {
-              _exitCompleter.complete(code);
+            if (streamsDone.isNotEmpty) {
+              await Future.any([
+                Future.wait(streamsDone),
+                _outputDetached.future,
+              ]);
             }
+            _exitCode = code;
+            if (!_exitCompleter.isCompleted) _exitCompleter.complete(code);
             _notifyWaiters();
-            unawaited(_runCloseHook());
+            await _runCloseHook();
           })
           .catchError((Object err) {
             _timeoutTimer?.cancel();
             _onError(err);
+            if (persist != null && !_exitCompleter.isCompleted) {
+              _exitCompleter.completeError(err);
+            }
             unawaited(_runCloseHook());
           });
     } else if (pty != null) {
@@ -477,8 +531,47 @@ class ShellSession {
     }
   }
 
+  /// Releases pipes which cannot be drained during host shutdown (for
+  /// example, inherited descriptors kept open by a detached descendant).
+  /// An interrupted exit or log is recorded as unknown by the durable owner.
+  Future<void> detachUnconfirmedOutput() async {
+    if (isCompleted) return;
+    _isClosed = true;
+    _timeoutTimer?.cancel();
+    if (!_outputDetached.isCompleted) _outputDetached.complete();
+    final error = StateError(
+      'Host could not confirm process exit and complete output',
+    );
+    _error = error.toString();
+    if (!_exitCompleter.isCompleted) _exitCompleter.completeError(error);
+    await Future.wait([
+      if (_stdoutSub != null) _stdoutSub!.cancel(),
+      if (_stderrSub != null) _stderrSub!.cancel(),
+    ]);
+    await _runCloseHook();
+  }
+
   /// Terminates the process tree or closes PTY.
   Future<bool> terminate([String? signal]) async {
+    if (persistOutput != null && _process != null) {
+      // Report only the exit code actually observed. A persisted PID is never
+      // used to reconnect to a process after the host exits.
+      if (_processExited || isCompleted) return true;
+      final force = signal?.toUpperCase() == 'SIGKILL';
+      await _terminateProcessTree(_process.pid, forceKill: force);
+      if (!_processExited &&
+          !_process.kill(
+            force ? ProcessSignal.sigkill : ProcessSignal.sigterm,
+          )) {
+        return false;
+      }
+      try {
+        await done.timeout(const Duration(seconds: 3));
+        return true;
+      } on TimeoutException {
+        return false;
+      }
+    }
     if (_isClosed) return true;
     _isClosed = true;
     _timeoutTimer?.cancel();
@@ -616,6 +709,12 @@ class ShellExecutionService implements AgentShellGateway {
             'type': 'array',
             'items': {'type': 'string'},
             'description': 'Optional arguments list for executable.',
+          },
+          'lifetime': {
+            'type': 'string',
+            'enum': ['run', 'task', 'session'],
+            'description':
+                'Use task for a goal-owned process, or session only with an explicit user grant. The default is run.',
           },
           'workingDirectory': {
             'type': 'string',
@@ -902,17 +1001,10 @@ class ShellExecutionService implements AgentShellGateway {
             );
           }
         } else {
-          final executable = cmdArgs != null && cmdArgs.isNotEmpty
-              ? command
-              : (Platform.isWindows ? 'cmd.exe' : '/bin/sh');
-          final runArgs = cmdArgs != null && cmdArgs.isNotEmpty
-              ? cmdArgs
-              : (Platform.isWindows ? ['/c', command] : ['-c', command]);
-
-          process = await Process.start(
-            executable,
-            runArgs,
-            workingDirectory: effectiveWorkingDir,
+          process = await startLocalShellProcess(
+            command,
+            cmdArgs,
+            effectiveWorkingDir,
           );
         }
 

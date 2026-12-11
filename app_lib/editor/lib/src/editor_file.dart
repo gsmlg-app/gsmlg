@@ -8,6 +8,7 @@ enum EditorFailure {
   tooLarge,
   readFailed,
   writeFailed,
+  revisionConflict,
 }
 
 class EditorFileException implements Exception {

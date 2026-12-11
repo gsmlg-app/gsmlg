@@ -224,6 +224,7 @@ class _EditorScreenState extends State<EditorScreen> {
       editor.EditorFailure.binaryFile => l10n.editorBinaryFile,
       editor.EditorFailure.tooLarge => l10n.editorTooLarge,
       editor.EditorFailure.readFailed => l10n.editorReadFailed,
+      editor.EditorFailure.revisionConflict => l10n.agentWorkspaceConflict,
       editor.EditorFailure.writeFailed => l10n.editorWriteFailed,
     };
   }

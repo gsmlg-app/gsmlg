@@ -96,9 +96,17 @@ class EditorCubit extends Cubit<EditorState> {
     emit(state.copyWith(busy: true, failure: null));
     final text = state.text;
     try {
-      await files.writeFile(file, _format.encode(text));
+      final bytes = _format.encode(text);
+      await files.writeFile(file, bytes);
       if (isClosed) return false;
-      emit(state.copyWith(savedText: text, busy: false));
+      final saved = EditorFile(
+        uri: file.uri,
+        name: file.name,
+        writable: file.writable,
+        bytes: bytes,
+      );
+      _format = EditorText.decode(bytes);
+      emit(state.copyWith(file: saved, savedText: text, busy: false));
       return true;
     } catch (error) {
       if (!isClosed) {
