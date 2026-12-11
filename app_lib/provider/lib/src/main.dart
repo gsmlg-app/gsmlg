@@ -19,6 +19,8 @@ import 'package:chat_bloc/chat_bloc.dart';
 import 'package:domain_bloc/domain_bloc.dart';
 import 'package:editor_bloc/editor_bloc.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:github_bloc/github_bloc.dart';
 import 'package:isolate_orchestrator/isolate_orchestrator.dart' show IsolateHub;
@@ -76,8 +78,28 @@ class MainProvider extends StatelessWidget {
     return MultiRepositoryProvider(
       providers: [
         ...terminalRepositories(database),
+        RepositoryProvider<AgentWorkspaceRepository>(
+          create: (_) => AgentWorkspaceRepository(database),
+        ),
         RepositoryProvider<EditorFileService>(
-          create: (context) => EditorFileService(),
+          create: (context) {
+            final workspace = context.read<AgentWorkspaceRepository>();
+            return EditorFileService(
+              workspaceWrite: (uri, original, bytes) async {
+                final outcome = await workspace.writeFromEditor(
+                  uri,
+                  original,
+                  bytes,
+                );
+                if (outcome == WorkspaceEditorWrite.conflict) {
+                  throw const EditorFileException(
+                    EditorFailure.revisionConflict,
+                  );
+                }
+                return outcome == WorkspaceEditorWrite.committed;
+              },
+            );
+          },
           dispose: (files) => files.dispose(),
         ),
         RepositoryProvider<SharedPreferences>(create: (context) => sharedPrefs),
@@ -138,33 +160,70 @@ class MainProvider extends StatelessWidget {
           create: (context) => createShellExecutionService(context, database),
           dispose: (shell) => shell?.dispose(),
         ),
-        RepositoryProvider<AgentServicesServer>(
-          create: (context) => AgentServicesServer(
-            secrets: VaultSecretReader(vault),
-            data: DatabaseToolDataSource(database),
-            memory: context.read<ScopedMemoryProvider>(),
-            shell: context.read<ShellExecutionService?>(),
-            sessionStore: context.read<ChatStorageRepository>(),
-            // No lease here: ChatBloc holds the FIFO LocalModelAccess lease
-            // for the whole local run, so leasing per generation would
-            // deadlock.
-            localLlm: GemmaLocalLlmGateway(context.read<GemmaRepository>()),
+        RepositoryProvider<AgentLearningService>(
+          create: (context) => AgentLearningService(
+            database,
+            context.read<ScopedMemoryProvider>(),
+            workspaces: context.read<AgentWorkspaceRepository>(),
           ),
-          dispose: (services) => services.close(),
         ),
-        // Every agent runs in its own `agent:<id>` isolate; there is no
-        // in-process fallback.
+        RepositoryProvider<InvocationJournal>(
+          create: (context) => InvocationJournal(database),
+        ),
+        RepositoryProvider<AgentControlPlane>(
+          lazy: false,
+          create: (context) =>
+              AgentControlPlane(
+                database: database,
+                hub: hub,
+                vault: vault,
+                memory: context.read<ScopedMemoryProvider>(),
+                workspaces: context.read<AgentWorkspaceRepository>(),
+                journal: context.read<InvocationJournal>(),
+                learning: context.read<AgentLearningService>(),
+                shell: context.read<ShellExecutionService?>(),
+                localLlm: GemmaLocalLlmGateway(
+                  context.read<GemmaRepository>(),
+                  access: context.read<LocalModelAccess>(),
+                ),
+                logIngest: logIngest?.call(),
+                logIngestChanges: logIngestChanges,
+                mcpProfiles: _remoteMcpProfiles,
+              )..start(
+                desktopHost:
+                    !kIsWeb &&
+                    [
+                      TargetPlatform.macOS,
+                      TargetPlatform.windows,
+                      TargetPlatform.linux,
+                    ].contains(defaultTargetPlatform),
+              ),
+          dispose: (plane) => plane.close(),
+        ),
+        RepositoryProvider<AgentServicesServer>(
+          create: (context) => context.read<AgentControlPlane>().services,
+        ),
         RepositoryProvider<AgentHost>(
-          create: (context) => AgentHost(
-            hub: hub,
-            services: context.read<AgentServicesServer>(),
-            logIngest: logIngest?.call(),
-            logIngestChanges: logIngestChanges,
-            loadDefinition: context.read<AgentRepository>().get,
-            secrets: VaultSecretReader(vault),
-            mcpProfiles: _remoteMcpProfiles,
-          ),
-          dispose: (host) => host.dispose(),
+          create: (context) => context.read<AgentControlPlane>().host,
+        ),
+        RepositoryProvider<RunCoordinator>(
+          create: (context) => context.read<AgentControlPlane>().runs,
+        ),
+        RepositoryProvider<GoalCoordinator>(
+          create: (context) => context.read<AgentControlPlane>().goals,
+        ),
+        RepositoryProvider<AgentChannels>(
+          create: (context) => context.read<AgentControlPlane>().channels,
+        ),
+        RepositoryProvider<AgentScheduler>(
+          create: (context) => context.read<AgentControlPlane>().scheduler,
+        ),
+        RepositoryProvider<AgentGateway>(
+          create: (context) => context.read<AgentControlPlane>().gateway,
+        ),
+        RepositoryProvider<RemoteGatewayClient>(
+          create: (_) => RemoteGatewayClient(vault),
+          dispose: (client) => client.close(),
         ),
       ],
       child: MultiBlocProvider(
@@ -233,7 +292,7 @@ class MainProvider extends StatelessWidget {
               storageRepository: context.read<ChatStorageRepository>(),
               toolExecutor: context.read<ToolExecutor>(),
               agentRepository: context.read<AgentRepository>(),
-              agentRunner: context.read<AgentHost>(),
+              agentRunner: context.read<RunCoordinator>(),
               preferences: sharedPrefs,
               backplaneService: context.read<BackplaneServiceRepository>(),
             ),

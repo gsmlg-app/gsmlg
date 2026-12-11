@@ -15,6 +15,7 @@ dependencies:
   sqlite3_flutter_libs: ^0.6.0+eol
 
 dev_dependencies:
+  sqlite3: any
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

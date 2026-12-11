@@ -21,11 +21,19 @@ export 'src/agent/agent_event.dart';
 export 'src/agent/agent_event_logger.dart';
 export 'src/agent/agent_invocation.dart';
 export 'src/agent/agent_runner.dart';
+export 'src/agent/run_coordinator.dart';
+export 'src/agent/goal_coordinator.dart';
+export 'src/agent/child_run_service.dart';
+export 'src/services/invocation_journal.dart';
+export 'src/services/agent_channels.dart';
 export 'src/agent/chat_agent_runtime.dart';
+export 'src/agent/agent_learning_service.dart';
 export 'src/agent/memory_provider.dart';
 export 'src/agent/memory_semantic_index.dart';
 export 'src/agent/plugin_consumer.dart';
+export 'src/agent/agent_plugin_repository.dart';
 export 'src/agent/repository_agent_llm_client.dart';
+export 'src/agent/context_engine.dart';
 export 'src/agent/shell_service.dart';
 export 'src/agent/skill_registry.dart';
 export 'src/agent/sub_agent_supervisor.dart';
@@ -55,3 +63,15 @@ export 'src/services/local_llm_gateway.dart';
 
 export 'src/services/conversation_title_generator.dart';
 export 'src/services/minicpm_title_backend.dart';
+
+export 'src/services/agent_artifact_store.dart' show AgentArtifactStore;
+export 'src/services/agent_workspace_repository.dart';
+export 'src/services/workspace_service.dart';
+export 'src/services/agent_shell_jobs.dart';
+
+export 'src/services/agent_scheduler.dart';
+
+export 'src/services/agent_gateway.dart';
+export 'src/services/remote_gateway_client.dart';
+
+export 'src/agent/agent_control_plane.dart';
