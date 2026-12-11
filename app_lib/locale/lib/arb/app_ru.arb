@@ -1,4 +1,5 @@
 {
+  "agentStatusLabel": "{status, select, queued{В очереди} active{Активно} pending{Ожидает обработки} running{Выполняется} waiting{Ожидание} paused{Приостановлено} blocked{Заблокировано} completed{Выполнено} cancelled{Отменено} failed{Сбой} interrupted{Прервано} accepted{Принято} applying{Применяется} applied{Применено} finished{Завершено} expired{Срок истёк} denied{Отклонено} skipped{Пропущено} attention{Требует внимания} sending{Отправляется} delivered{Доставлено} unknown{Неизвестно} other{{status}}}",
   "agentMobileHostLimits": "Локальные задачи выполняются на переднем плане. Для длительных процессов оболочки и расписаний используйте настольный хост.",
   "agentVerificationCommand": "Команда проверки",
   "agentCommandArguments": "Аргументы (массив JSON)",

@@ -278,12 +278,15 @@ class _ScheduleRowState extends State<_ScheduleRow> {
               children: [
                 for (final item in snapshot.data ?? [])
                   ListTile(
-                    title: Text(item.data['status'].toString()),
+                    title: Text(
+                      context.l10n.agentStatusLabel(item.data['status']),
+                    ),
                     subtitle: SelectableText(
                       [
                         if (item.data['result_json'] != null)
                           jsonDecode(item.data['result_json'])['result'],
-                        item.data['delivery'],
+                        if (item.data['delivery'] case final String delivery)
+                          context.l10n.agentStatusLabel(delivery),
                         item.data['error'],
                       ].whereType<String>().join('\n'),
                     ),

@@ -120,6 +120,12 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
   ];
 
+  /// User-visible state of a goal, plan step, run, request or delivery. Unrecognized states are displayed verbatim.
+  ///
+  /// In en, this message translates to:
+  /// **'{status, select, queued{Queued} active{Active} pending{Pending} running{Running} waiting{Waiting} paused{Paused} blocked{Blocked} completed{Completed} cancelled{Cancelled} failed{Failed} interrupted{Interrupted} accepted{Accepted} applying{Applying} applied{Applied} finished{Finished} expired{Expired} denied{Denied} skipped{Skipped} attention{Needs attention} sending{Sending} delivered{Delivered} unknown{Unknown} other{{status}}}'**
+  String agentStatusLabel(String status);
+
   /// No description provided for @agentMobileHostLimits.
   ///
   /// In en, this message translates to:

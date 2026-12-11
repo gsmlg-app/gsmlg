@@ -9,6 +9,39 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': '대기열에 추가됨',
+        'active': '활성',
+        'pending': '처리 대기 중',
+        'running': '실행 중',
+        'waiting': '대기 중',
+        'paused': '일시 중지됨',
+        'blocked': '진행이 막힘',
+        'completed': '완료됨',
+        'cancelled': '취소됨',
+        'failed': '실패',
+        'interrupted': '중단됨',
+        'accepted': '접수됨',
+        'applying': '적용 중',
+        'applied': '적용됨',
+        'finished': '종료됨',
+        'expired': '만료됨',
+        'denied': '거부됨',
+        'skipped': '건너뜀',
+        'attention': '확인 필요',
+        'sending': '전송 중',
+        'delivered': '전달됨',
+        'unknown': '알 수 없음',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get agentMobileHostLimits =>
       '로컬 작업은 포그라운드에서 실행됩니다. 지속적인 셸 작업과 일정에는 데스크톱 호스트를 사용하세요.';
 

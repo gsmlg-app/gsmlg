@@ -1,4 +1,11 @@
 {
+  "agentStatusLabel": "{status, select, queued{Queued} active{Active} pending{Pending} running{Running} waiting{Waiting} paused{Paused} blocked{Blocked} completed{Completed} cancelled{Cancelled} failed{Failed} interrupted{Interrupted} accepted{Accepted} applying{Applying} applied{Applied} finished{Finished} expired{Expired} denied{Denied} skipped{Skipped} attention{Needs attention} sending{Sending} delivered{Delivered} unknown{Unknown} other{{status}}}",
+  "@agentStatusLabel": {
+    "description": "User-visible state of a goal, plan step, run, request or delivery. Unrecognized states are displayed verbatim.",
+    "placeholders": {
+      "status": { "type": "String" }
+    }
+  },
   "agentMobileHostLimits": "Local work runs in the foreground. Use a desktop host for persistent shell jobs and schedules.",
   "agentVerificationCommand": "Verification command",
   "agentCommandArguments": "Arguments (JSON array)",

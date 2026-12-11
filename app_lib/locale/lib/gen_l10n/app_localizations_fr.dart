@@ -9,6 +9,39 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': 'En file d’attente',
+        'active': 'Actif',
+        'pending': 'En attente de traitement',
+        'running': 'En cours d’exécution',
+        'waiting': 'En attente',
+        'paused': 'En pause',
+        'blocked': 'Bloqué',
+        'completed': 'Terminé',
+        'cancelled': 'Annulé',
+        'failed': 'Échec',
+        'interrupted': 'Interrompu',
+        'accepted': 'Accepté',
+        'applying': 'Application en cours',
+        'applied': 'Appliqué',
+        'finished': 'Clos',
+        'expired': 'Expiré',
+        'denied': 'Refusé',
+        'skipped': 'Ignoré',
+        'attention': 'À vérifier',
+        'sending': 'Envoi en cours',
+        'delivered': 'Livré',
+        'unknown': 'Inconnu',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get agentMobileHostLimits =>
       'Les tâches locales fonctionnent au premier plan. Utilisez un hôte de bureau pour les processus shell persistants et les tâches planifiées.';
 

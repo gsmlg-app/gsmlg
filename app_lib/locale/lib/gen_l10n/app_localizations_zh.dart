@@ -9,6 +9,39 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': '已排队',
+        'active': '进行中',
+        'pending': '待处理',
+        'running': '运行中',
+        'waiting': '等待中',
+        'paused': '已暂停',
+        'blocked': '受阻',
+        'completed': '已完成',
+        'cancelled': '已取消',
+        'failed': '失败',
+        'interrupted': '已中断',
+        'accepted': '已接受',
+        'applying': '正在应用',
+        'applied': '已应用',
+        'finished': '已结束',
+        'expired': '已过期',
+        'denied': '已拒绝',
+        'skipped': '已跳过',
+        'attention': '需要关注',
+        'sending': '发送中',
+        'delivered': '已送达',
+        'unknown': '未知',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get agentMobileHostLimits => '本地任务在前台运行。持续 Shell 作业和定时任务需要桌面宿主。';
 
   @override
@@ -2369,6 +2402,39 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   AppLocalizationsZhHans() : super('zh_Hans');
 
   @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': '已排队',
+        'active': '进行中',
+        'pending': '待处理',
+        'running': '运行中',
+        'waiting': '等待中',
+        'paused': '已暂停',
+        'blocked': '受阻',
+        'completed': '已完成',
+        'cancelled': '已取消',
+        'failed': '失败',
+        'interrupted': '已中断',
+        'accepted': '已接受',
+        'applying': '正在应用',
+        'applied': '已应用',
+        'finished': '已结束',
+        'expired': '已过期',
+        'denied': '已拒绝',
+        'skipped': '已跳过',
+        'attention': '需要关注',
+        'sending': '发送中',
+        'delivered': '已送达',
+        'unknown': '未知',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get agentMobileHostLimits => '本地任务在前台运行。持续 Shell 作业和定时任务需要桌面宿主。';
 
   @override
@@ -3827,6 +3893,39 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': '已排入佇列',
+        'active': '進行中',
+        'pending': '待處理',
+        'running': '執行中',
+        'waiting': '等待中',
+        'paused': '已暫停',
+        'blocked': '受阻',
+        'completed': '已完成',
+        'cancelled': '已取消',
+        'failed': '失敗',
+        'interrupted': '已中斷',
+        'accepted': '已接受',
+        'applying': '正在套用',
+        'applied': '已套用',
+        'finished': '已結束',
+        'expired': '已過期',
+        'denied': '已拒絕',
+        'skipped': '已略過',
+        'attention': '需要關注',
+        'sending': '傳送中',
+        'delivered': '已送達',
+        'unknown': '未知',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
 
   @override
   String get agentMobileHostLimits => '本機工作在前景執行。持續的 Shell 工作與排程需要桌面主機。';

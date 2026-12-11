@@ -9,6 +9,39 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': 'في قائمة الانتظار',
+        'active': 'نشط',
+        'pending': 'قيد الانتظار',
+        'running': 'قيد التشغيل',
+        'waiting': 'بانتظار المتابعة',
+        'paused': 'متوقف مؤقتًا',
+        'blocked': 'متعذّر التقدم',
+        'completed': 'مكتمل',
+        'cancelled': 'ملغى',
+        'failed': 'فشل',
+        'interrupted': 'انقطع',
+        'accepted': 'مقبول',
+        'applying': 'جارٍ التطبيق',
+        'applied': 'تم التطبيق',
+        'finished': 'منتهٍ',
+        'expired': 'منتهي الصلاحية',
+        'denied': 'مرفوض',
+        'skipped': 'تم التخطي',
+        'attention': 'يتطلب الانتباه',
+        'sending': 'جارٍ الإرسال',
+        'delivered': 'تم التسليم',
+        'unknown': 'غير معروف',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get agentMobileHostLimits =>
       'تعمل المهام المحلية في المقدمة. استخدم مضيف سطح مكتب لمهام الصدفة المستمرة والجداول الزمنية.';
 

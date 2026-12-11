@@ -9,6 +9,39 @@ class AppLocalizationsCs extends AppLocalizations {
   AppLocalizationsCs([String locale = 'cs']) : super(locale);
 
   @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': 'Ve frontě',
+        'active': 'Aktivní',
+        'pending': 'Čeká na zpracování',
+        'running': 'Běží',
+        'waiting': 'Čeká',
+        'paused': 'Pozastaveno',
+        'blocked': 'Zablokováno',
+        'completed': 'Dokončeno',
+        'cancelled': 'Zrušeno',
+        'failed': 'Selhalo',
+        'interrupted': 'Přerušeno',
+        'accepted': 'Přijato',
+        'applying': 'Probíhá použití',
+        'applied': 'Použito',
+        'finished': 'Ukončeno',
+        'expired': 'Platnost vypršela',
+        'denied': 'Zamítnuto',
+        'skipped': 'Přeskočeno',
+        'attention': 'Vyžaduje pozornost',
+        'sending': 'Odesílá se',
+        'delivered': 'Doručeno',
+        'unknown': 'Neznámý stav',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get agentMobileHostLimits =>
       'Místní úlohy běží v popředí. Trvalé procesy shellu a plánování vyžadují počítačový hostitel.';
 

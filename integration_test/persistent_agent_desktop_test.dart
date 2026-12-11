@@ -112,7 +112,7 @@ void main() {
       expect(done.single.status, 'completed', reason: done.single.waitJson);
       expect(jsonDecode(done.single.checksJson).single['passed'], isTrue);
       await tester.pumpAndSettle();
-      expect(find.text('completed'), findsWidgets);
+      expect(find.text('Completed'), findsWidgets);
       expect(llm.requests, hasLength(1));
       await tester.pumpWidget(const SizedBox.shrink());
     },

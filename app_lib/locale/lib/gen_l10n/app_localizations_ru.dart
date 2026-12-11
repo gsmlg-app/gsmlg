@@ -9,6 +9,39 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': 'В очереди',
+        'active': 'Активно',
+        'pending': 'Ожидает обработки',
+        'running': 'Выполняется',
+        'waiting': 'Ожидание',
+        'paused': 'Приостановлено',
+        'blocked': 'Заблокировано',
+        'completed': 'Выполнено',
+        'cancelled': 'Отменено',
+        'failed': 'Сбой',
+        'interrupted': 'Прервано',
+        'accepted': 'Принято',
+        'applying': 'Применяется',
+        'applied': 'Применено',
+        'finished': 'Завершено',
+        'expired': 'Срок истёк',
+        'denied': 'Отклонено',
+        'skipped': 'Пропущено',
+        'attention': 'Требует внимания',
+        'sending': 'Отправляется',
+        'delivered': 'Доставлено',
+        'unknown': 'Неизвестно',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get agentMobileHostLimits =>
       'Локальные задачи выполняются на переднем плане. Для длительных процессов оболочки и расписаний используйте настольный хост.';
 

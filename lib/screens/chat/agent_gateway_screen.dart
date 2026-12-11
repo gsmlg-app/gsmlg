@@ -185,7 +185,7 @@ class _AgentGatewayScreenState extends State<AgentGatewayScreen>
         content: Text(
           result['status'] == 'pending'
               ? '${context.l10n.agentApprovalRequested} · ${result['id']}'
-              : '${result['status']} · ${result['id']}',
+              : '${context.l10n.agentStatusLabel(result['status'])} · ${result['id']}',
         ),
       ),
     );
@@ -528,7 +528,7 @@ class _AgentGatewayScreenState extends State<AgentGatewayScreen>
           for (final r in current['runs'] as List)
             ListTile(
               title: Text(r['id']),
-              subtitle: Text(r['status']),
+              subtitle: Text(l.agentStatusLabel(r['status'])),
               trailing:
                   r['id'].toString().startsWith('gateway:') &&
                       ['active', 'queued'].contains(r['status'])
@@ -569,7 +569,7 @@ class _AgentGatewayScreenState extends State<AgentGatewayScreen>
           for (final t in current['tasks'] as List)
             ListTile(
               title: Text(t['id']),
-              subtitle: Text(t['status']),
+              subtitle: Text(l.agentStatusLabel(t['status'])),
               trailing: PopupMenuButton<String>(
                 enabled: !busy,
                 onSelected: (action) => _act(
@@ -622,7 +622,10 @@ class _AgentGatewayScreenState extends State<AgentGatewayScreen>
               style: Theme.of(context).textTheme.titleMedium,
             ),
           for (final r in current['requests'] as List)
-            ListTile(title: Text(r['id']), subtitle: Text(r['status'])),
+            ListTile(
+              title: Text(r['id']),
+              subtitle: Text(l.agentStatusLabel(r['status'])),
+            ),
           for (final a in current['artifacts'] as List)
             ListTile(
               leading: const Icon(Icons.attachment),

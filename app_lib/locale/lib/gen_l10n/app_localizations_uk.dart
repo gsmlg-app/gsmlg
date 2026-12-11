@@ -9,6 +9,39 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': 'У черзі',
+        'active': 'Активно',
+        'pending': 'Очікує на обробку',
+        'running': 'Виконується',
+        'waiting': 'Очікування',
+        'paused': 'Призупинено',
+        'blocked': 'Заблоковано',
+        'completed': 'Виконано',
+        'cancelled': 'Скасовано',
+        'failed': 'Помилка',
+        'interrupted': 'Перервано',
+        'accepted': 'Прийнято',
+        'applying': 'Застосовується',
+        'applied': 'Застосовано',
+        'finished': 'Завершено',
+        'expired': 'Термін дії минув',
+        'denied': 'Відхилено',
+        'skipped': 'Пропущено',
+        'attention': 'Потребує уваги',
+        'sending': 'Надсилається',
+        'delivered': 'Доставлено',
+        'unknown': 'Невідомо',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get agentMobileHostLimits =>
       'Локальні завдання виконуються на передньому плані. Для тривалих процесів оболонки й розкладів використовуйте настільний хост.';
 

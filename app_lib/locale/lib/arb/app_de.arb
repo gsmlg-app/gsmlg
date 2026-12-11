@@ -1,4 +1,5 @@
 {
+  "agentStatusLabel": "{status, select, queued{In der Warteschlange} active{Aktiv} pending{Ausstehend} running{Wird ausgeführt} waiting{Wartet} paused{Pausiert} blocked{Blockiert} completed{Abgeschlossen} cancelled{Abgebrochen} failed{Fehlgeschlagen} interrupted{Unterbrochen} accepted{Angenommen} applying{Wird angewendet} applied{Angewendet} finished{Beendet} expired{Abgelaufen} denied{Abgelehnt} skipped{Übersprungen} attention{Prüfung erforderlich} sending{Wird gesendet} delivered{Zugestellt} unknown{Unbekannt} other{{status}}}",
   "agentMobileHostLimits": "Lokale Aufgaben laufen im Vordergrund. Dauerhafte Shell-Prozesse und Zeitpläne erfordern einen Desktop-Host.",
   "agentVerificationCommand": "Prüfbefehl",
   "agentCommandArguments": "Argumente (JSON-Array)",

@@ -9,6 +9,39 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': 'キューに登録済み',
+        'active': '進行中',
+        'pending': '処理待ち',
+        'running': '実行中',
+        'waiting': '待機中',
+        'paused': '一時停止中',
+        'blocked': '進行不可',
+        'completed': '完了',
+        'cancelled': 'キャンセル済み',
+        'failed': '失敗',
+        'interrupted': '中断',
+        'accepted': '受理済み',
+        'applying': '適用中',
+        'applied': '適用済み',
+        'finished': '終了',
+        'expired': '期限切れ',
+        'denied': '拒否済み',
+        'skipped': 'スキップ済み',
+        'attention': '要確認',
+        'sending': '送信中',
+        'delivered': '配信済み',
+        'unknown': '不明',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get agentMobileHostLimits =>
       'ローカルの作業はフォアグラウンドで実行されます。シェルジョブの継続実行とスケジュールにはデスクトップホストを使ってください。';
 

@@ -9,6 +9,39 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String agentStatusLabel(String status) {
+    String _temp0 = intl.Intl.selectLogic(
+      status,
+      {
+        'queued': 'In der Warteschlange',
+        'active': 'Aktiv',
+        'pending': 'Ausstehend',
+        'running': 'Wird ausgeführt',
+        'waiting': 'Wartet',
+        'paused': 'Pausiert',
+        'blocked': 'Blockiert',
+        'completed': 'Abgeschlossen',
+        'cancelled': 'Abgebrochen',
+        'failed': 'Fehlgeschlagen',
+        'interrupted': 'Unterbrochen',
+        'accepted': 'Angenommen',
+        'applying': 'Wird angewendet',
+        'applied': 'Angewendet',
+        'finished': 'Beendet',
+        'expired': 'Abgelaufen',
+        'denied': 'Abgelehnt',
+        'skipped': 'Übersprungen',
+        'attention': 'Prüfung erforderlich',
+        'sending': 'Wird gesendet',
+        'delivered': 'Zugestellt',
+        'unknown': 'Unbekannt',
+        'other': '$status',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get agentMobileHostLimits =>
       'Lokale Aufgaben laufen im Vordergrund. Dauerhafte Shell-Prozesse und Zeitpläne erfordern einen Desktop-Host.';
 

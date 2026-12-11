@@ -283,7 +283,7 @@ class _GoalScreenState extends State<GoalScreen> {
                       child: ExpansionTile(
                         initiallyExpanded: goal == rows.first,
                         title: Text(jsonDecode(goal.contractJson)['outcome']),
-                        subtitle: Text(goal.status),
+                        subtitle: Text(l.agentStatusLabel(goal.status)),
                         children: [
                           _GoalDetails(
                             goal: goal,
@@ -326,7 +326,9 @@ class _GoalScreenState extends State<GoalScreen> {
                             ListTile(
                               dense: true,
                               title: Text(step['description']),
-                              trailing: Text(step['status']),
+                              trailing: Text(
+                                l.agentStatusLabel(step['status']),
+                              ),
                             ),
                           for (final check
                               in (jsonDecode(goal.checksJson) as List)
@@ -446,7 +448,7 @@ class _GoalDetailsState extends State<_GoalDetails> {
               for (final c in snapshot.data ?? <AgentCommandTableData>[])
                 ListTile(
                   title: Text(jsonDecode(c.payloadJson)['message']),
-                  subtitle: Text(c.status),
+                  subtitle: Text(l.agentStatusLabel(c.status)),
                 ),
             ],
           ),
@@ -458,7 +460,7 @@ class _GoalDetailsState extends State<_GoalDetails> {
               for (final row in snapshot.data ?? [])
                 ExpansionTile(
                   title: Text(row.data['role']),
-                  subtitle: Text(row.data['status']),
+                  subtitle: Text(l.agentStatusLabel(row.data['status'])),
                   children: [
                     SelectableText(row.data['prompt']),
                     Text(
