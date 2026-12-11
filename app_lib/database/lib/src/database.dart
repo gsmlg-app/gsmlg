@@ -70,6 +70,8 @@ part 'database.g.dart';
   AgentOccurrenceTable,
   AgentDeliveryTable,
   AgentChannelBindingTable,
+  AgentChannelInboxTable,
+  AgentGatewayRequestTable,
   AgentGoalTable,
   AgentKnowledgeTable,
   AgentApprovalTable,
@@ -107,7 +109,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration {
@@ -329,6 +331,10 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(agentOccurrenceTable);
           await m.createTable(agentDeliveryTable);
           await m.createTable(agentChannelBindingTable);
+        }
+        if (from < 27) {
+          await m.createTable(agentChannelInboxTable);
+          await m.createTable(agentGatewayRequestTable);
         }
       },
     );

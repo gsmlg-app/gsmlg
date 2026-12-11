@@ -45,5 +45,31 @@ void main() {
     expect(await db.select(db.agentScheduleTable).get(), isEmpty);
     expect(await db.select(db.agentDeliveryTable).get(), isEmpty);
     expect(await db.select(db.agentChannelBindingTable).get(), isEmpty);
+    expect(await db.select(db.agentChannelInboxTable).get(), isEmpty);
+    expect(await db.select(db.agentGatewayRequestTable).get(), isEmpty);
+  });
+  test('v26 upgrades preserve binding and add dedup and Gateway request tables',
+      () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: (old) {
+      old.execute(
+          'CREATE TABLE agent_channel_binding_table (id TEXT PRIMARY KEY, transport TEXT NOT NULL, subject TEXT NOT NULL,agent_id TEXT NOT NULL,session_id TEXT NOT NULL, workspace_id TEXT, credential_ref TEXT NOT NULL, cursor INTEGER NOT NULL, enabled INTEGER NOT NULL)');
+      old.execute(
+          "INSERT INTO agent_channel_binding_table VALUES ('c','telegram','{}','a','s',NULL,'vault',14,1)");
+      old.execute('PRAGMA user_version = 26');
+    }));
+    addTearDown(db.close);
+    expect(
+        (await db.select(db.agentChannelBindingTable).getSingle()).cursor, 14);
+    final entry = AgentChannelInboxTableCompanion.insert(
+        id: 'c/u',
+        channelId: 'c',
+        contentHash: 'hash',
+        commandJson: '{}',
+        status: 'accepted',
+        nextAt: DateTime.now());
+    await db.into(db.agentChannelInboxTable).insert(entry);
+    await expectLater(db.into(db.agentChannelInboxTable).insert(entry),
+        throwsA(isA<SqliteException>()));
+    expect(await db.select(db.agentGatewayRequestTable).get(), isEmpty);
   });
 }

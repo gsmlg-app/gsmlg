@@ -53,3 +53,29 @@ class AgentChannelBindingTable extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+class AgentChannelInboxTable extends Table {
+  TextColumn get id => text()();
+  TextColumn get channelId => text().references(AgentChannelBindingTable, #id)();
+  TextColumn get contentHash => text()();
+  TextColumn get commandJson => text()();
+  TextColumn get resultJson => text().nullable()();
+  TextColumn get status => text()();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+  DateTimeColumn get nextAt => dateTime()();
+  TextColumn get remoteId => text().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class AgentGatewayRequestTable extends Table {
+  TextColumn get id => text()();
+  TextColumn get bindingId => text()();
+  TextColumn get requestHash => text()();
+  TextColumn get payloadJson => text()();
+  TextColumn get status => text()();
+  TextColumn get resultJson => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  @override
+  Set<Column> get primaryKey => {id};
+}
