@@ -2861,6 +2861,6353 @@ class AgentMemoryTableCompanion extends UpdateCompanion<AgentMemoryTableData> {
   }
 }
 
+class $AgentRunTableTable extends AgentRunTable
+    with TableInfo<$AgentRunTableTable, AgentRunTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentRunTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sequenceMeta =
+      const VerificationMeta('sequence');
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+      'sequence', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _goalIdMeta = const VerificationMeta('goalId');
+  @override
+  late final GeneratedColumn<String> goalId = GeneratedColumn<String>(
+      'goal_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _instanceIdMeta =
+      const VerificationMeta('instanceId');
+  @override
+  late final GeneratedColumn<String> instanceId = GeneratedColumn<String>(
+      'instance_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _parentRunIdMeta =
+      const VerificationMeta('parentRunId');
+  @override
+  late final GeneratedColumn<String> parentRunId = GeneratedColumn<String>(
+      'parent_run_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _runIdMeta = const VerificationMeta('runId');
+  @override
+  late final GeneratedColumn<String> runId = GeneratedColumn<String>(
+      'run_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _agentIdMeta =
+      const VerificationMeta('agentId');
+  @override
+  late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
+      'agent_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _requestHashMeta =
+      const VerificationMeta('requestHash');
+  @override
+  late final GeneratedColumn<String> requestHash = GeneratedColumn<String>(
+      'request_hash', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _requestJsonMeta =
+      const VerificationMeta('requestJson');
+  @override
+  late final GeneratedColumn<String> requestJson = GeneratedColumn<String>(
+      'request_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _stopRequestedMeta =
+      const VerificationMeta('stopRequested');
+  @override
+  late final GeneratedColumn<bool> stopRequested = GeneratedColumn<bool>(
+      'stop_requested', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("stop_requested" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _ownerEpochMeta =
+      const VerificationMeta('ownerEpoch');
+  @override
+  late final GeneratedColumn<int> ownerEpoch = GeneratedColumn<int>(
+      'owner_epoch', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _revisionMeta =
+      const VerificationMeta('revision');
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+      'revision', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  @override
+  List<GeneratedColumn> get $columns => [
+        sequence,
+        goalId,
+        instanceId,
+        parentRunId,
+        runId,
+        sessionId,
+        agentId,
+        requestHash,
+        requestJson,
+        status,
+        stopRequested,
+        ownerEpoch,
+        revision
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_run_table';
+  @override
+  VerificationContext validateIntegrity(Insertable<AgentRunTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('sequence')) {
+      context.handle(_sequenceMeta,
+          sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta));
+    }
+    if (data.containsKey('goal_id')) {
+      context.handle(_goalIdMeta,
+          goalId.isAcceptableOrUnknown(data['goal_id']!, _goalIdMeta));
+    }
+    if (data.containsKey('instance_id')) {
+      context.handle(
+          _instanceIdMeta,
+          instanceId.isAcceptableOrUnknown(
+              data['instance_id']!, _instanceIdMeta));
+    }
+    if (data.containsKey('parent_run_id')) {
+      context.handle(
+          _parentRunIdMeta,
+          parentRunId.isAcceptableOrUnknown(
+              data['parent_run_id']!, _parentRunIdMeta));
+    }
+    if (data.containsKey('run_id')) {
+      context.handle(
+          _runIdMeta, runId.isAcceptableOrUnknown(data['run_id']!, _runIdMeta));
+    } else if (isInserting) {
+      context.missing(_runIdMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('agent_id')) {
+      context.handle(_agentIdMeta,
+          agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta));
+    } else if (isInserting) {
+      context.missing(_agentIdMeta);
+    }
+    if (data.containsKey('request_hash')) {
+      context.handle(
+          _requestHashMeta,
+          requestHash.isAcceptableOrUnknown(
+              data['request_hash']!, _requestHashMeta));
+    } else if (isInserting) {
+      context.missing(_requestHashMeta);
+    }
+    if (data.containsKey('request_json')) {
+      context.handle(
+          _requestJsonMeta,
+          requestJson.isAcceptableOrUnknown(
+              data['request_json']!, _requestJsonMeta));
+    } else if (isInserting) {
+      context.missing(_requestJsonMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('stop_requested')) {
+      context.handle(
+          _stopRequestedMeta,
+          stopRequested.isAcceptableOrUnknown(
+              data['stop_requested']!, _stopRequestedMeta));
+    }
+    if (data.containsKey('owner_epoch')) {
+      context.handle(
+          _ownerEpochMeta,
+          ownerEpoch.isAcceptableOrUnknown(
+              data['owner_epoch']!, _ownerEpochMeta));
+    }
+    if (data.containsKey('revision')) {
+      context.handle(_revisionMeta,
+          revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sequence};
+  @override
+  AgentRunTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentRunTableData(
+      sequence: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sequence'])!,
+      goalId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}goal_id']),
+      instanceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}instance_id']),
+      parentRunId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}parent_run_id']),
+      runId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}run_id'])!,
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id'])!,
+      agentId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}agent_id'])!,
+      requestHash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}request_hash'])!,
+      requestJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}request_json'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      stopRequested: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}stop_requested'])!,
+      ownerEpoch: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}owner_epoch'])!,
+      revision: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}revision'])!,
+    );
+  }
+
+  @override
+  $AgentRunTableTable createAlias(String alias) {
+    return $AgentRunTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentRunTableData extends DataClass
+    implements Insertable<AgentRunTableData> {
+  final int sequence;
+  final String? goalId;
+  final String? instanceId;
+  final String? parentRunId;
+  final String runId;
+  final String sessionId;
+  final String agentId;
+  final String requestHash;
+  final String requestJson;
+  final String status;
+  final bool stopRequested;
+  final int ownerEpoch;
+  final int revision;
+  const AgentRunTableData(
+      {required this.sequence,
+      this.goalId,
+      this.instanceId,
+      this.parentRunId,
+      required this.runId,
+      required this.sessionId,
+      required this.agentId,
+      required this.requestHash,
+      required this.requestJson,
+      required this.status,
+      required this.stopRequested,
+      required this.ownerEpoch,
+      required this.revision});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['sequence'] = Variable<int>(sequence);
+    if (!nullToAbsent || goalId != null) {
+      map['goal_id'] = Variable<String>(goalId);
+    }
+    if (!nullToAbsent || instanceId != null) {
+      map['instance_id'] = Variable<String>(instanceId);
+    }
+    if (!nullToAbsent || parentRunId != null) {
+      map['parent_run_id'] = Variable<String>(parentRunId);
+    }
+    map['run_id'] = Variable<String>(runId);
+    map['session_id'] = Variable<String>(sessionId);
+    map['agent_id'] = Variable<String>(agentId);
+    map['request_hash'] = Variable<String>(requestHash);
+    map['request_json'] = Variable<String>(requestJson);
+    map['status'] = Variable<String>(status);
+    map['stop_requested'] = Variable<bool>(stopRequested);
+    map['owner_epoch'] = Variable<int>(ownerEpoch);
+    map['revision'] = Variable<int>(revision);
+    return map;
+  }
+
+  AgentRunTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentRunTableCompanion(
+      sequence: Value(sequence),
+      goalId:
+          goalId == null && nullToAbsent ? const Value.absent() : Value(goalId),
+      instanceId: instanceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(instanceId),
+      parentRunId: parentRunId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentRunId),
+      runId: Value(runId),
+      sessionId: Value(sessionId),
+      agentId: Value(agentId),
+      requestHash: Value(requestHash),
+      requestJson: Value(requestJson),
+      status: Value(status),
+      stopRequested: Value(stopRequested),
+      ownerEpoch: Value(ownerEpoch),
+      revision: Value(revision),
+    );
+  }
+
+  factory AgentRunTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentRunTableData(
+      sequence: serializer.fromJson<int>(json['sequence']),
+      goalId: serializer.fromJson<String?>(json['goalId']),
+      instanceId: serializer.fromJson<String?>(json['instanceId']),
+      parentRunId: serializer.fromJson<String?>(json['parentRunId']),
+      runId: serializer.fromJson<String>(json['runId']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      agentId: serializer.fromJson<String>(json['agentId']),
+      requestHash: serializer.fromJson<String>(json['requestHash']),
+      requestJson: serializer.fromJson<String>(json['requestJson']),
+      status: serializer.fromJson<String>(json['status']),
+      stopRequested: serializer.fromJson<bool>(json['stopRequested']),
+      ownerEpoch: serializer.fromJson<int>(json['ownerEpoch']),
+      revision: serializer.fromJson<int>(json['revision']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sequence': serializer.toJson<int>(sequence),
+      'goalId': serializer.toJson<String?>(goalId),
+      'instanceId': serializer.toJson<String?>(instanceId),
+      'parentRunId': serializer.toJson<String?>(parentRunId),
+      'runId': serializer.toJson<String>(runId),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'agentId': serializer.toJson<String>(agentId),
+      'requestHash': serializer.toJson<String>(requestHash),
+      'requestJson': serializer.toJson<String>(requestJson),
+      'status': serializer.toJson<String>(status),
+      'stopRequested': serializer.toJson<bool>(stopRequested),
+      'ownerEpoch': serializer.toJson<int>(ownerEpoch),
+      'revision': serializer.toJson<int>(revision),
+    };
+  }
+
+  AgentRunTableData copyWith(
+          {int? sequence,
+          Value<String?> goalId = const Value.absent(),
+          Value<String?> instanceId = const Value.absent(),
+          Value<String?> parentRunId = const Value.absent(),
+          String? runId,
+          String? sessionId,
+          String? agentId,
+          String? requestHash,
+          String? requestJson,
+          String? status,
+          bool? stopRequested,
+          int? ownerEpoch,
+          int? revision}) =>
+      AgentRunTableData(
+        sequence: sequence ?? this.sequence,
+        goalId: goalId.present ? goalId.value : this.goalId,
+        instanceId: instanceId.present ? instanceId.value : this.instanceId,
+        parentRunId: parentRunId.present ? parentRunId.value : this.parentRunId,
+        runId: runId ?? this.runId,
+        sessionId: sessionId ?? this.sessionId,
+        agentId: agentId ?? this.agentId,
+        requestHash: requestHash ?? this.requestHash,
+        requestJson: requestJson ?? this.requestJson,
+        status: status ?? this.status,
+        stopRequested: stopRequested ?? this.stopRequested,
+        ownerEpoch: ownerEpoch ?? this.ownerEpoch,
+        revision: revision ?? this.revision,
+      );
+  AgentRunTableData copyWithCompanion(AgentRunTableCompanion data) {
+    return AgentRunTableData(
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      goalId: data.goalId.present ? data.goalId.value : this.goalId,
+      instanceId:
+          data.instanceId.present ? data.instanceId.value : this.instanceId,
+      parentRunId:
+          data.parentRunId.present ? data.parentRunId.value : this.parentRunId,
+      runId: data.runId.present ? data.runId.value : this.runId,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      agentId: data.agentId.present ? data.agentId.value : this.agentId,
+      requestHash:
+          data.requestHash.present ? data.requestHash.value : this.requestHash,
+      requestJson:
+          data.requestJson.present ? data.requestJson.value : this.requestJson,
+      status: data.status.present ? data.status.value : this.status,
+      stopRequested: data.stopRequested.present
+          ? data.stopRequested.value
+          : this.stopRequested,
+      ownerEpoch:
+          data.ownerEpoch.present ? data.ownerEpoch.value : this.ownerEpoch,
+      revision: data.revision.present ? data.revision.value : this.revision,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentRunTableData(')
+          ..write('sequence: $sequence, ')
+          ..write('goalId: $goalId, ')
+          ..write('instanceId: $instanceId, ')
+          ..write('parentRunId: $parentRunId, ')
+          ..write('runId: $runId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('agentId: $agentId, ')
+          ..write('requestHash: $requestHash, ')
+          ..write('requestJson: $requestJson, ')
+          ..write('status: $status, ')
+          ..write('stopRequested: $stopRequested, ')
+          ..write('ownerEpoch: $ownerEpoch, ')
+          ..write('revision: $revision')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      sequence,
+      goalId,
+      instanceId,
+      parentRunId,
+      runId,
+      sessionId,
+      agentId,
+      requestHash,
+      requestJson,
+      status,
+      stopRequested,
+      ownerEpoch,
+      revision);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentRunTableData &&
+          other.sequence == this.sequence &&
+          other.goalId == this.goalId &&
+          other.instanceId == this.instanceId &&
+          other.parentRunId == this.parentRunId &&
+          other.runId == this.runId &&
+          other.sessionId == this.sessionId &&
+          other.agentId == this.agentId &&
+          other.requestHash == this.requestHash &&
+          other.requestJson == this.requestJson &&
+          other.status == this.status &&
+          other.stopRequested == this.stopRequested &&
+          other.ownerEpoch == this.ownerEpoch &&
+          other.revision == this.revision);
+}
+
+class AgentRunTableCompanion extends UpdateCompanion<AgentRunTableData> {
+  final Value<int> sequence;
+  final Value<String?> goalId;
+  final Value<String?> instanceId;
+  final Value<String?> parentRunId;
+  final Value<String> runId;
+  final Value<String> sessionId;
+  final Value<String> agentId;
+  final Value<String> requestHash;
+  final Value<String> requestJson;
+  final Value<String> status;
+  final Value<bool> stopRequested;
+  final Value<int> ownerEpoch;
+  final Value<int> revision;
+  const AgentRunTableCompanion({
+    this.sequence = const Value.absent(),
+    this.goalId = const Value.absent(),
+    this.instanceId = const Value.absent(),
+    this.parentRunId = const Value.absent(),
+    this.runId = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.agentId = const Value.absent(),
+    this.requestHash = const Value.absent(),
+    this.requestJson = const Value.absent(),
+    this.status = const Value.absent(),
+    this.stopRequested = const Value.absent(),
+    this.ownerEpoch = const Value.absent(),
+    this.revision = const Value.absent(),
+  });
+  AgentRunTableCompanion.insert({
+    this.sequence = const Value.absent(),
+    this.goalId = const Value.absent(),
+    this.instanceId = const Value.absent(),
+    this.parentRunId = const Value.absent(),
+    required String runId,
+    required String sessionId,
+    required String agentId,
+    required String requestHash,
+    required String requestJson,
+    required String status,
+    this.stopRequested = const Value.absent(),
+    this.ownerEpoch = const Value.absent(),
+    this.revision = const Value.absent(),
+  })  : runId = Value(runId),
+        sessionId = Value(sessionId),
+        agentId = Value(agentId),
+        requestHash = Value(requestHash),
+        requestJson = Value(requestJson),
+        status = Value(status);
+  static Insertable<AgentRunTableData> custom({
+    Expression<int>? sequence,
+    Expression<String>? goalId,
+    Expression<String>? instanceId,
+    Expression<String>? parentRunId,
+    Expression<String>? runId,
+    Expression<String>? sessionId,
+    Expression<String>? agentId,
+    Expression<String>? requestHash,
+    Expression<String>? requestJson,
+    Expression<String>? status,
+    Expression<bool>? stopRequested,
+    Expression<int>? ownerEpoch,
+    Expression<int>? revision,
+  }) {
+    return RawValuesInsertable({
+      if (sequence != null) 'sequence': sequence,
+      if (goalId != null) 'goal_id': goalId,
+      if (instanceId != null) 'instance_id': instanceId,
+      if (parentRunId != null) 'parent_run_id': parentRunId,
+      if (runId != null) 'run_id': runId,
+      if (sessionId != null) 'session_id': sessionId,
+      if (agentId != null) 'agent_id': agentId,
+      if (requestHash != null) 'request_hash': requestHash,
+      if (requestJson != null) 'request_json': requestJson,
+      if (status != null) 'status': status,
+      if (stopRequested != null) 'stop_requested': stopRequested,
+      if (ownerEpoch != null) 'owner_epoch': ownerEpoch,
+      if (revision != null) 'revision': revision,
+    });
+  }
+
+  AgentRunTableCompanion copyWith(
+      {Value<int>? sequence,
+      Value<String?>? goalId,
+      Value<String?>? instanceId,
+      Value<String?>? parentRunId,
+      Value<String>? runId,
+      Value<String>? sessionId,
+      Value<String>? agentId,
+      Value<String>? requestHash,
+      Value<String>? requestJson,
+      Value<String>? status,
+      Value<bool>? stopRequested,
+      Value<int>? ownerEpoch,
+      Value<int>? revision}) {
+    return AgentRunTableCompanion(
+      sequence: sequence ?? this.sequence,
+      goalId: goalId ?? this.goalId,
+      instanceId: instanceId ?? this.instanceId,
+      parentRunId: parentRunId ?? this.parentRunId,
+      runId: runId ?? this.runId,
+      sessionId: sessionId ?? this.sessionId,
+      agentId: agentId ?? this.agentId,
+      requestHash: requestHash ?? this.requestHash,
+      requestJson: requestJson ?? this.requestJson,
+      status: status ?? this.status,
+      stopRequested: stopRequested ?? this.stopRequested,
+      ownerEpoch: ownerEpoch ?? this.ownerEpoch,
+      revision: revision ?? this.revision,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (goalId.present) {
+      map['goal_id'] = Variable<String>(goalId.value);
+    }
+    if (instanceId.present) {
+      map['instance_id'] = Variable<String>(instanceId.value);
+    }
+    if (parentRunId.present) {
+      map['parent_run_id'] = Variable<String>(parentRunId.value);
+    }
+    if (runId.present) {
+      map['run_id'] = Variable<String>(runId.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (agentId.present) {
+      map['agent_id'] = Variable<String>(agentId.value);
+    }
+    if (requestHash.present) {
+      map['request_hash'] = Variable<String>(requestHash.value);
+    }
+    if (requestJson.present) {
+      map['request_json'] = Variable<String>(requestJson.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (stopRequested.present) {
+      map['stop_requested'] = Variable<bool>(stopRequested.value);
+    }
+    if (ownerEpoch.present) {
+      map['owner_epoch'] = Variable<int>(ownerEpoch.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentRunTableCompanion(')
+          ..write('sequence: $sequence, ')
+          ..write('goalId: $goalId, ')
+          ..write('instanceId: $instanceId, ')
+          ..write('parentRunId: $parentRunId, ')
+          ..write('runId: $runId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('agentId: $agentId, ')
+          ..write('requestHash: $requestHash, ')
+          ..write('requestJson: $requestJson, ')
+          ..write('status: $status, ')
+          ..write('stopRequested: $stopRequested, ')
+          ..write('ownerEpoch: $ownerEpoch, ')
+          ..write('revision: $revision')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentRunEventTableTable extends AgentRunEventTable
+    with TableInfo<$AgentRunEventTableTable, AgentRunEventTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentRunEventTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _cursorMeta = const VerificationMeta('cursor');
+  @override
+  late final GeneratedColumn<int> cursor = GeneratedColumn<int>(
+      'cursor', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _runIdMeta = const VerificationMeta('runId');
+  @override
+  late final GeneratedColumn<String> runId = GeneratedColumn<String>(
+      'run_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES agent_run_table (run_id)'));
+  static const VerificationMeta _revisionMeta =
+      const VerificationMeta('revision');
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+      'revision', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _ownerEpochMeta =
+      const VerificationMeta('ownerEpoch');
+  @override
+  late final GeneratedColumn<int> ownerEpoch = GeneratedColumn<int>(
+      'owner_epoch', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _eventJsonMeta =
+      const VerificationMeta('eventJson');
+  @override
+  late final GeneratedColumn<String> eventJson = GeneratedColumn<String>(
+      'event_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [cursor, runId, revision, ownerEpoch, eventJson];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_run_event_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentRunEventTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('cursor')) {
+      context.handle(_cursorMeta,
+          cursor.isAcceptableOrUnknown(data['cursor']!, _cursorMeta));
+    }
+    if (data.containsKey('run_id')) {
+      context.handle(
+          _runIdMeta, runId.isAcceptableOrUnknown(data['run_id']!, _runIdMeta));
+    } else if (isInserting) {
+      context.missing(_runIdMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(_revisionMeta,
+          revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta));
+    } else if (isInserting) {
+      context.missing(_revisionMeta);
+    }
+    if (data.containsKey('owner_epoch')) {
+      context.handle(
+          _ownerEpochMeta,
+          ownerEpoch.isAcceptableOrUnknown(
+              data['owner_epoch']!, _ownerEpochMeta));
+    } else if (isInserting) {
+      context.missing(_ownerEpochMeta);
+    }
+    if (data.containsKey('event_json')) {
+      context.handle(_eventJsonMeta,
+          eventJson.isAcceptableOrUnknown(data['event_json']!, _eventJsonMeta));
+    } else if (isInserting) {
+      context.missing(_eventJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {cursor};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+        {runId, revision},
+      ];
+  @override
+  AgentRunEventTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentRunEventTableData(
+      cursor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}cursor'])!,
+      runId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}run_id'])!,
+      revision: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}revision'])!,
+      ownerEpoch: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}owner_epoch'])!,
+      eventJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}event_json'])!,
+    );
+  }
+
+  @override
+  $AgentRunEventTableTable createAlias(String alias) {
+    return $AgentRunEventTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentRunEventTableData extends DataClass
+    implements Insertable<AgentRunEventTableData> {
+  final int cursor;
+  final String runId;
+  final int revision;
+  final int ownerEpoch;
+  final String eventJson;
+  const AgentRunEventTableData(
+      {required this.cursor,
+      required this.runId,
+      required this.revision,
+      required this.ownerEpoch,
+      required this.eventJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['cursor'] = Variable<int>(cursor);
+    map['run_id'] = Variable<String>(runId);
+    map['revision'] = Variable<int>(revision);
+    map['owner_epoch'] = Variable<int>(ownerEpoch);
+    map['event_json'] = Variable<String>(eventJson);
+    return map;
+  }
+
+  AgentRunEventTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentRunEventTableCompanion(
+      cursor: Value(cursor),
+      runId: Value(runId),
+      revision: Value(revision),
+      ownerEpoch: Value(ownerEpoch),
+      eventJson: Value(eventJson),
+    );
+  }
+
+  factory AgentRunEventTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentRunEventTableData(
+      cursor: serializer.fromJson<int>(json['cursor']),
+      runId: serializer.fromJson<String>(json['runId']),
+      revision: serializer.fromJson<int>(json['revision']),
+      ownerEpoch: serializer.fromJson<int>(json['ownerEpoch']),
+      eventJson: serializer.fromJson<String>(json['eventJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'cursor': serializer.toJson<int>(cursor),
+      'runId': serializer.toJson<String>(runId),
+      'revision': serializer.toJson<int>(revision),
+      'ownerEpoch': serializer.toJson<int>(ownerEpoch),
+      'eventJson': serializer.toJson<String>(eventJson),
+    };
+  }
+
+  AgentRunEventTableData copyWith(
+          {int? cursor,
+          String? runId,
+          int? revision,
+          int? ownerEpoch,
+          String? eventJson}) =>
+      AgentRunEventTableData(
+        cursor: cursor ?? this.cursor,
+        runId: runId ?? this.runId,
+        revision: revision ?? this.revision,
+        ownerEpoch: ownerEpoch ?? this.ownerEpoch,
+        eventJson: eventJson ?? this.eventJson,
+      );
+  AgentRunEventTableData copyWithCompanion(AgentRunEventTableCompanion data) {
+    return AgentRunEventTableData(
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+      runId: data.runId.present ? data.runId.value : this.runId,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      ownerEpoch:
+          data.ownerEpoch.present ? data.ownerEpoch.value : this.ownerEpoch,
+      eventJson: data.eventJson.present ? data.eventJson.value : this.eventJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentRunEventTableData(')
+          ..write('cursor: $cursor, ')
+          ..write('runId: $runId, ')
+          ..write('revision: $revision, ')
+          ..write('ownerEpoch: $ownerEpoch, ')
+          ..write('eventJson: $eventJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(cursor, runId, revision, ownerEpoch, eventJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentRunEventTableData &&
+          other.cursor == this.cursor &&
+          other.runId == this.runId &&
+          other.revision == this.revision &&
+          other.ownerEpoch == this.ownerEpoch &&
+          other.eventJson == this.eventJson);
+}
+
+class AgentRunEventTableCompanion
+    extends UpdateCompanion<AgentRunEventTableData> {
+  final Value<int> cursor;
+  final Value<String> runId;
+  final Value<int> revision;
+  final Value<int> ownerEpoch;
+  final Value<String> eventJson;
+  const AgentRunEventTableCompanion({
+    this.cursor = const Value.absent(),
+    this.runId = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.ownerEpoch = const Value.absent(),
+    this.eventJson = const Value.absent(),
+  });
+  AgentRunEventTableCompanion.insert({
+    this.cursor = const Value.absent(),
+    required String runId,
+    required int revision,
+    required int ownerEpoch,
+    required String eventJson,
+  })  : runId = Value(runId),
+        revision = Value(revision),
+        ownerEpoch = Value(ownerEpoch),
+        eventJson = Value(eventJson);
+  static Insertable<AgentRunEventTableData> custom({
+    Expression<int>? cursor,
+    Expression<String>? runId,
+    Expression<int>? revision,
+    Expression<int>? ownerEpoch,
+    Expression<String>? eventJson,
+  }) {
+    return RawValuesInsertable({
+      if (cursor != null) 'cursor': cursor,
+      if (runId != null) 'run_id': runId,
+      if (revision != null) 'revision': revision,
+      if (ownerEpoch != null) 'owner_epoch': ownerEpoch,
+      if (eventJson != null) 'event_json': eventJson,
+    });
+  }
+
+  AgentRunEventTableCompanion copyWith(
+      {Value<int>? cursor,
+      Value<String>? runId,
+      Value<int>? revision,
+      Value<int>? ownerEpoch,
+      Value<String>? eventJson}) {
+    return AgentRunEventTableCompanion(
+      cursor: cursor ?? this.cursor,
+      runId: runId ?? this.runId,
+      revision: revision ?? this.revision,
+      ownerEpoch: ownerEpoch ?? this.ownerEpoch,
+      eventJson: eventJson ?? this.eventJson,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (cursor.present) {
+      map['cursor'] = Variable<int>(cursor.value);
+    }
+    if (runId.present) {
+      map['run_id'] = Variable<String>(runId.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (ownerEpoch.present) {
+      map['owner_epoch'] = Variable<int>(ownerEpoch.value);
+    }
+    if (eventJson.present) {
+      map['event_json'] = Variable<String>(eventJson.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentRunEventTableCompanion(')
+          ..write('cursor: $cursor, ')
+          ..write('runId: $runId, ')
+          ..write('revision: $revision, ')
+          ..write('ownerEpoch: $ownerEpoch, ')
+          ..write('eventJson: $eventJson')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentCommandTableTable extends AgentCommandTable
+    with TableInfo<$AgentCommandTableTable, AgentCommandTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentCommandTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sequenceMeta =
+      const VerificationMeta('sequence');
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+      'sequence', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _commandIdMeta =
+      const VerificationMeta('commandId');
+  @override
+  late final GeneratedColumn<String> commandId = GeneratedColumn<String>(
+      'command_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _goalIdMeta = const VerificationMeta('goalId');
+  @override
+  late final GeneratedColumn<String> goalId = GeneratedColumn<String>(
+      'goal_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _appliedRunIdMeta =
+      const VerificationMeta('appliedRunId');
+  @override
+  late final GeneratedColumn<String> appliedRunId = GeneratedColumn<String>(
+      'applied_run_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _callerMeta = const VerificationMeta('caller');
+  @override
+  late final GeneratedColumn<String> caller = GeneratedColumn<String>(
+      'caller', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _payloadJsonMeta =
+      const VerificationMeta('payloadJson');
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+      'payload_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        sequence,
+        commandId,
+        goalId,
+        appliedRunId,
+        caller,
+        kind,
+        payloadJson,
+        status
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_command_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentCommandTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('sequence')) {
+      context.handle(_sequenceMeta,
+          sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta));
+    }
+    if (data.containsKey('command_id')) {
+      context.handle(_commandIdMeta,
+          commandId.isAcceptableOrUnknown(data['command_id']!, _commandIdMeta));
+    } else if (isInserting) {
+      context.missing(_commandIdMeta);
+    }
+    if (data.containsKey('goal_id')) {
+      context.handle(_goalIdMeta,
+          goalId.isAcceptableOrUnknown(data['goal_id']!, _goalIdMeta));
+    } else if (isInserting) {
+      context.missing(_goalIdMeta);
+    }
+    if (data.containsKey('applied_run_id')) {
+      context.handle(
+          _appliedRunIdMeta,
+          appliedRunId.isAcceptableOrUnknown(
+              data['applied_run_id']!, _appliedRunIdMeta));
+    }
+    if (data.containsKey('caller')) {
+      context.handle(_callerMeta,
+          caller.isAcceptableOrUnknown(data['caller']!, _callerMeta));
+    } else if (isInserting) {
+      context.missing(_callerMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+          _payloadJsonMeta,
+          payloadJson.isAcceptableOrUnknown(
+              data['payload_json']!, _payloadJsonMeta));
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sequence};
+  @override
+  AgentCommandTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentCommandTableData(
+      sequence: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sequence'])!,
+      commandId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}command_id'])!,
+      goalId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}goal_id'])!,
+      appliedRunId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}applied_run_id']),
+      caller: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}caller'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      payloadJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payload_json'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+    );
+  }
+
+  @override
+  $AgentCommandTableTable createAlias(String alias) {
+    return $AgentCommandTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentCommandTableData extends DataClass
+    implements Insertable<AgentCommandTableData> {
+  final int sequence;
+  final String commandId;
+  final String goalId;
+  final String? appliedRunId;
+  final String caller;
+  final String kind;
+  final String payloadJson;
+  final String status;
+  const AgentCommandTableData(
+      {required this.sequence,
+      required this.commandId,
+      required this.goalId,
+      this.appliedRunId,
+      required this.caller,
+      required this.kind,
+      required this.payloadJson,
+      required this.status});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['sequence'] = Variable<int>(sequence);
+    map['command_id'] = Variable<String>(commandId);
+    map['goal_id'] = Variable<String>(goalId);
+    if (!nullToAbsent || appliedRunId != null) {
+      map['applied_run_id'] = Variable<String>(appliedRunId);
+    }
+    map['caller'] = Variable<String>(caller);
+    map['kind'] = Variable<String>(kind);
+    map['payload_json'] = Variable<String>(payloadJson);
+    map['status'] = Variable<String>(status);
+    return map;
+  }
+
+  AgentCommandTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentCommandTableCompanion(
+      sequence: Value(sequence),
+      commandId: Value(commandId),
+      goalId: Value(goalId),
+      appliedRunId: appliedRunId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(appliedRunId),
+      caller: Value(caller),
+      kind: Value(kind),
+      payloadJson: Value(payloadJson),
+      status: Value(status),
+    );
+  }
+
+  factory AgentCommandTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentCommandTableData(
+      sequence: serializer.fromJson<int>(json['sequence']),
+      commandId: serializer.fromJson<String>(json['commandId']),
+      goalId: serializer.fromJson<String>(json['goalId']),
+      appliedRunId: serializer.fromJson<String?>(json['appliedRunId']),
+      caller: serializer.fromJson<String>(json['caller']),
+      kind: serializer.fromJson<String>(json['kind']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+      status: serializer.fromJson<String>(json['status']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sequence': serializer.toJson<int>(sequence),
+      'commandId': serializer.toJson<String>(commandId),
+      'goalId': serializer.toJson<String>(goalId),
+      'appliedRunId': serializer.toJson<String?>(appliedRunId),
+      'caller': serializer.toJson<String>(caller),
+      'kind': serializer.toJson<String>(kind),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+      'status': serializer.toJson<String>(status),
+    };
+  }
+
+  AgentCommandTableData copyWith(
+          {int? sequence,
+          String? commandId,
+          String? goalId,
+          Value<String?> appliedRunId = const Value.absent(),
+          String? caller,
+          String? kind,
+          String? payloadJson,
+          String? status}) =>
+      AgentCommandTableData(
+        sequence: sequence ?? this.sequence,
+        commandId: commandId ?? this.commandId,
+        goalId: goalId ?? this.goalId,
+        appliedRunId:
+            appliedRunId.present ? appliedRunId.value : this.appliedRunId,
+        caller: caller ?? this.caller,
+        kind: kind ?? this.kind,
+        payloadJson: payloadJson ?? this.payloadJson,
+        status: status ?? this.status,
+      );
+  AgentCommandTableData copyWithCompanion(AgentCommandTableCompanion data) {
+    return AgentCommandTableData(
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      commandId: data.commandId.present ? data.commandId.value : this.commandId,
+      goalId: data.goalId.present ? data.goalId.value : this.goalId,
+      appliedRunId: data.appliedRunId.present
+          ? data.appliedRunId.value
+          : this.appliedRunId,
+      caller: data.caller.present ? data.caller.value : this.caller,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      payloadJson:
+          data.payloadJson.present ? data.payloadJson.value : this.payloadJson,
+      status: data.status.present ? data.status.value : this.status,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentCommandTableData(')
+          ..write('sequence: $sequence, ')
+          ..write('commandId: $commandId, ')
+          ..write('goalId: $goalId, ')
+          ..write('appliedRunId: $appliedRunId, ')
+          ..write('caller: $caller, ')
+          ..write('kind: $kind, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('status: $status')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sequence, commandId, goalId, appliedRunId,
+      caller, kind, payloadJson, status);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentCommandTableData &&
+          other.sequence == this.sequence &&
+          other.commandId == this.commandId &&
+          other.goalId == this.goalId &&
+          other.appliedRunId == this.appliedRunId &&
+          other.caller == this.caller &&
+          other.kind == this.kind &&
+          other.payloadJson == this.payloadJson &&
+          other.status == this.status);
+}
+
+class AgentCommandTableCompanion
+    extends UpdateCompanion<AgentCommandTableData> {
+  final Value<int> sequence;
+  final Value<String> commandId;
+  final Value<String> goalId;
+  final Value<String?> appliedRunId;
+  final Value<String> caller;
+  final Value<String> kind;
+  final Value<String> payloadJson;
+  final Value<String> status;
+  const AgentCommandTableCompanion({
+    this.sequence = const Value.absent(),
+    this.commandId = const Value.absent(),
+    this.goalId = const Value.absent(),
+    this.appliedRunId = const Value.absent(),
+    this.caller = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.status = const Value.absent(),
+  });
+  AgentCommandTableCompanion.insert({
+    this.sequence = const Value.absent(),
+    required String commandId,
+    required String goalId,
+    this.appliedRunId = const Value.absent(),
+    required String caller,
+    required String kind,
+    required String payloadJson,
+    required String status,
+  })  : commandId = Value(commandId),
+        goalId = Value(goalId),
+        caller = Value(caller),
+        kind = Value(kind),
+        payloadJson = Value(payloadJson),
+        status = Value(status);
+  static Insertable<AgentCommandTableData> custom({
+    Expression<int>? sequence,
+    Expression<String>? commandId,
+    Expression<String>? goalId,
+    Expression<String>? appliedRunId,
+    Expression<String>? caller,
+    Expression<String>? kind,
+    Expression<String>? payloadJson,
+    Expression<String>? status,
+  }) {
+    return RawValuesInsertable({
+      if (sequence != null) 'sequence': sequence,
+      if (commandId != null) 'command_id': commandId,
+      if (goalId != null) 'goal_id': goalId,
+      if (appliedRunId != null) 'applied_run_id': appliedRunId,
+      if (caller != null) 'caller': caller,
+      if (kind != null) 'kind': kind,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (status != null) 'status': status,
+    });
+  }
+
+  AgentCommandTableCompanion copyWith(
+      {Value<int>? sequence,
+      Value<String>? commandId,
+      Value<String>? goalId,
+      Value<String?>? appliedRunId,
+      Value<String>? caller,
+      Value<String>? kind,
+      Value<String>? payloadJson,
+      Value<String>? status}) {
+    return AgentCommandTableCompanion(
+      sequence: sequence ?? this.sequence,
+      commandId: commandId ?? this.commandId,
+      goalId: goalId ?? this.goalId,
+      appliedRunId: appliedRunId ?? this.appliedRunId,
+      caller: caller ?? this.caller,
+      kind: kind ?? this.kind,
+      payloadJson: payloadJson ?? this.payloadJson,
+      status: status ?? this.status,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (commandId.present) {
+      map['command_id'] = Variable<String>(commandId.value);
+    }
+    if (goalId.present) {
+      map['goal_id'] = Variable<String>(goalId.value);
+    }
+    if (appliedRunId.present) {
+      map['applied_run_id'] = Variable<String>(appliedRunId.value);
+    }
+    if (caller.present) {
+      map['caller'] = Variable<String>(caller.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentCommandTableCompanion(')
+          ..write('sequence: $sequence, ')
+          ..write('commandId: $commandId, ')
+          ..write('goalId: $goalId, ')
+          ..write('appliedRunId: $appliedRunId, ')
+          ..write('caller: $caller, ')
+          ..write('kind: $kind, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('status: $status')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentChildTableTable extends AgentChildTable
+    with TableInfo<$AgentChildTableTable, AgentChildTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentChildTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _parentRunIdMeta =
+      const VerificationMeta('parentRunId');
+  @override
+  late final GeneratedColumn<String> parentRunId = GeneratedColumn<String>(
+      'parent_run_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _rootRunIdMeta =
+      const VerificationMeta('rootRunId');
+  @override
+  late final GeneratedColumn<String> rootRunId = GeneratedColumn<String>(
+      'root_run_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _spawnIdMeta =
+      const VerificationMeta('spawnId');
+  @override
+  late final GeneratedColumn<String> spawnId = GeneratedColumn<String>(
+      'spawn_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _agentIdMeta =
+      const VerificationMeta('agentId');
+  @override
+  late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
+      'agent_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _roleMeta = const VerificationMeta('role');
+  @override
+  late final GeneratedColumn<String> role = GeneratedColumn<String>(
+      'role', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _promptMeta = const VerificationMeta('prompt');
+  @override
+  late final GeneratedColumn<String> prompt = GeneratedColumn<String>(
+      'prompt', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _currentRunIdMeta =
+      const VerificationMeta('currentRunId');
+  @override
+  late final GeneratedColumn<String> currentRunId = GeneratedColumn<String>(
+      'current_run_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _depthMeta = const VerificationMeta('depth');
+  @override
+  late final GeneratedColumn<int> depth = GeneratedColumn<int>(
+      'depth', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        parentRunId,
+        rootRunId,
+        spawnId,
+        sessionId,
+        agentId,
+        role,
+        prompt,
+        currentRunId,
+        depth
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_child_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentChildTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('parent_run_id')) {
+      context.handle(
+          _parentRunIdMeta,
+          parentRunId.isAcceptableOrUnknown(
+              data['parent_run_id']!, _parentRunIdMeta));
+    } else if (isInserting) {
+      context.missing(_parentRunIdMeta);
+    }
+    if (data.containsKey('root_run_id')) {
+      context.handle(
+          _rootRunIdMeta,
+          rootRunId.isAcceptableOrUnknown(
+              data['root_run_id']!, _rootRunIdMeta));
+    } else if (isInserting) {
+      context.missing(_rootRunIdMeta);
+    }
+    if (data.containsKey('spawn_id')) {
+      context.handle(_spawnIdMeta,
+          spawnId.isAcceptableOrUnknown(data['spawn_id']!, _spawnIdMeta));
+    } else if (isInserting) {
+      context.missing(_spawnIdMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('agent_id')) {
+      context.handle(_agentIdMeta,
+          agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta));
+    } else if (isInserting) {
+      context.missing(_agentIdMeta);
+    }
+    if (data.containsKey('role')) {
+      context.handle(
+          _roleMeta, role.isAcceptableOrUnknown(data['role']!, _roleMeta));
+    } else if (isInserting) {
+      context.missing(_roleMeta);
+    }
+    if (data.containsKey('prompt')) {
+      context.handle(_promptMeta,
+          prompt.isAcceptableOrUnknown(data['prompt']!, _promptMeta));
+    } else if (isInserting) {
+      context.missing(_promptMeta);
+    }
+    if (data.containsKey('current_run_id')) {
+      context.handle(
+          _currentRunIdMeta,
+          currentRunId.isAcceptableOrUnknown(
+              data['current_run_id']!, _currentRunIdMeta));
+    } else if (isInserting) {
+      context.missing(_currentRunIdMeta);
+    }
+    if (data.containsKey('depth')) {
+      context.handle(
+          _depthMeta, depth.isAcceptableOrUnknown(data['depth']!, _depthMeta));
+    } else if (isInserting) {
+      context.missing(_depthMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+        {parentRunId, spawnId},
+      ];
+  @override
+  AgentChildTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentChildTableData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      parentRunId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}parent_run_id'])!,
+      rootRunId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}root_run_id'])!,
+      spawnId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}spawn_id'])!,
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id'])!,
+      agentId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}agent_id'])!,
+      role: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}role'])!,
+      prompt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}prompt'])!,
+      currentRunId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}current_run_id'])!,
+      depth: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}depth'])!,
+    );
+  }
+
+  @override
+  $AgentChildTableTable createAlias(String alias) {
+    return $AgentChildTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentChildTableData extends DataClass
+    implements Insertable<AgentChildTableData> {
+  final String id;
+  final String parentRunId;
+  final String rootRunId;
+  final String spawnId;
+  final String sessionId;
+  final String agentId;
+  final String role;
+  final String prompt;
+  final String currentRunId;
+  final int depth;
+  const AgentChildTableData(
+      {required this.id,
+      required this.parentRunId,
+      required this.rootRunId,
+      required this.spawnId,
+      required this.sessionId,
+      required this.agentId,
+      required this.role,
+      required this.prompt,
+      required this.currentRunId,
+      required this.depth});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['parent_run_id'] = Variable<String>(parentRunId);
+    map['root_run_id'] = Variable<String>(rootRunId);
+    map['spawn_id'] = Variable<String>(spawnId);
+    map['session_id'] = Variable<String>(sessionId);
+    map['agent_id'] = Variable<String>(agentId);
+    map['role'] = Variable<String>(role);
+    map['prompt'] = Variable<String>(prompt);
+    map['current_run_id'] = Variable<String>(currentRunId);
+    map['depth'] = Variable<int>(depth);
+    return map;
+  }
+
+  AgentChildTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentChildTableCompanion(
+      id: Value(id),
+      parentRunId: Value(parentRunId),
+      rootRunId: Value(rootRunId),
+      spawnId: Value(spawnId),
+      sessionId: Value(sessionId),
+      agentId: Value(agentId),
+      role: Value(role),
+      prompt: Value(prompt),
+      currentRunId: Value(currentRunId),
+      depth: Value(depth),
+    );
+  }
+
+  factory AgentChildTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentChildTableData(
+      id: serializer.fromJson<String>(json['id']),
+      parentRunId: serializer.fromJson<String>(json['parentRunId']),
+      rootRunId: serializer.fromJson<String>(json['rootRunId']),
+      spawnId: serializer.fromJson<String>(json['spawnId']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      agentId: serializer.fromJson<String>(json['agentId']),
+      role: serializer.fromJson<String>(json['role']),
+      prompt: serializer.fromJson<String>(json['prompt']),
+      currentRunId: serializer.fromJson<String>(json['currentRunId']),
+      depth: serializer.fromJson<int>(json['depth']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'parentRunId': serializer.toJson<String>(parentRunId),
+      'rootRunId': serializer.toJson<String>(rootRunId),
+      'spawnId': serializer.toJson<String>(spawnId),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'agentId': serializer.toJson<String>(agentId),
+      'role': serializer.toJson<String>(role),
+      'prompt': serializer.toJson<String>(prompt),
+      'currentRunId': serializer.toJson<String>(currentRunId),
+      'depth': serializer.toJson<int>(depth),
+    };
+  }
+
+  AgentChildTableData copyWith(
+          {String? id,
+          String? parentRunId,
+          String? rootRunId,
+          String? spawnId,
+          String? sessionId,
+          String? agentId,
+          String? role,
+          String? prompt,
+          String? currentRunId,
+          int? depth}) =>
+      AgentChildTableData(
+        id: id ?? this.id,
+        parentRunId: parentRunId ?? this.parentRunId,
+        rootRunId: rootRunId ?? this.rootRunId,
+        spawnId: spawnId ?? this.spawnId,
+        sessionId: sessionId ?? this.sessionId,
+        agentId: agentId ?? this.agentId,
+        role: role ?? this.role,
+        prompt: prompt ?? this.prompt,
+        currentRunId: currentRunId ?? this.currentRunId,
+        depth: depth ?? this.depth,
+      );
+  AgentChildTableData copyWithCompanion(AgentChildTableCompanion data) {
+    return AgentChildTableData(
+      id: data.id.present ? data.id.value : this.id,
+      parentRunId:
+          data.parentRunId.present ? data.parentRunId.value : this.parentRunId,
+      rootRunId: data.rootRunId.present ? data.rootRunId.value : this.rootRunId,
+      spawnId: data.spawnId.present ? data.spawnId.value : this.spawnId,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      agentId: data.agentId.present ? data.agentId.value : this.agentId,
+      role: data.role.present ? data.role.value : this.role,
+      prompt: data.prompt.present ? data.prompt.value : this.prompt,
+      currentRunId: data.currentRunId.present
+          ? data.currentRunId.value
+          : this.currentRunId,
+      depth: data.depth.present ? data.depth.value : this.depth,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentChildTableData(')
+          ..write('id: $id, ')
+          ..write('parentRunId: $parentRunId, ')
+          ..write('rootRunId: $rootRunId, ')
+          ..write('spawnId: $spawnId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('agentId: $agentId, ')
+          ..write('role: $role, ')
+          ..write('prompt: $prompt, ')
+          ..write('currentRunId: $currentRunId, ')
+          ..write('depth: $depth')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, parentRunId, rootRunId, spawnId,
+      sessionId, agentId, role, prompt, currentRunId, depth);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentChildTableData &&
+          other.id == this.id &&
+          other.parentRunId == this.parentRunId &&
+          other.rootRunId == this.rootRunId &&
+          other.spawnId == this.spawnId &&
+          other.sessionId == this.sessionId &&
+          other.agentId == this.agentId &&
+          other.role == this.role &&
+          other.prompt == this.prompt &&
+          other.currentRunId == this.currentRunId &&
+          other.depth == this.depth);
+}
+
+class AgentChildTableCompanion extends UpdateCompanion<AgentChildTableData> {
+  final Value<String> id;
+  final Value<String> parentRunId;
+  final Value<String> rootRunId;
+  final Value<String> spawnId;
+  final Value<String> sessionId;
+  final Value<String> agentId;
+  final Value<String> role;
+  final Value<String> prompt;
+  final Value<String> currentRunId;
+  final Value<int> depth;
+  final Value<int> rowid;
+  const AgentChildTableCompanion({
+    this.id = const Value.absent(),
+    this.parentRunId = const Value.absent(),
+    this.rootRunId = const Value.absent(),
+    this.spawnId = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.agentId = const Value.absent(),
+    this.role = const Value.absent(),
+    this.prompt = const Value.absent(),
+    this.currentRunId = const Value.absent(),
+    this.depth = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentChildTableCompanion.insert({
+    required String id,
+    required String parentRunId,
+    required String rootRunId,
+    required String spawnId,
+    required String sessionId,
+    required String agentId,
+    required String role,
+    required String prompt,
+    required String currentRunId,
+    required int depth,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        parentRunId = Value(parentRunId),
+        rootRunId = Value(rootRunId),
+        spawnId = Value(spawnId),
+        sessionId = Value(sessionId),
+        agentId = Value(agentId),
+        role = Value(role),
+        prompt = Value(prompt),
+        currentRunId = Value(currentRunId),
+        depth = Value(depth);
+  static Insertable<AgentChildTableData> custom({
+    Expression<String>? id,
+    Expression<String>? parentRunId,
+    Expression<String>? rootRunId,
+    Expression<String>? spawnId,
+    Expression<String>? sessionId,
+    Expression<String>? agentId,
+    Expression<String>? role,
+    Expression<String>? prompt,
+    Expression<String>? currentRunId,
+    Expression<int>? depth,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (parentRunId != null) 'parent_run_id': parentRunId,
+      if (rootRunId != null) 'root_run_id': rootRunId,
+      if (spawnId != null) 'spawn_id': spawnId,
+      if (sessionId != null) 'session_id': sessionId,
+      if (agentId != null) 'agent_id': agentId,
+      if (role != null) 'role': role,
+      if (prompt != null) 'prompt': prompt,
+      if (currentRunId != null) 'current_run_id': currentRunId,
+      if (depth != null) 'depth': depth,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentChildTableCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? parentRunId,
+      Value<String>? rootRunId,
+      Value<String>? spawnId,
+      Value<String>? sessionId,
+      Value<String>? agentId,
+      Value<String>? role,
+      Value<String>? prompt,
+      Value<String>? currentRunId,
+      Value<int>? depth,
+      Value<int>? rowid}) {
+    return AgentChildTableCompanion(
+      id: id ?? this.id,
+      parentRunId: parentRunId ?? this.parentRunId,
+      rootRunId: rootRunId ?? this.rootRunId,
+      spawnId: spawnId ?? this.spawnId,
+      sessionId: sessionId ?? this.sessionId,
+      agentId: agentId ?? this.agentId,
+      role: role ?? this.role,
+      prompt: prompt ?? this.prompt,
+      currentRunId: currentRunId ?? this.currentRunId,
+      depth: depth ?? this.depth,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (parentRunId.present) {
+      map['parent_run_id'] = Variable<String>(parentRunId.value);
+    }
+    if (rootRunId.present) {
+      map['root_run_id'] = Variable<String>(rootRunId.value);
+    }
+    if (spawnId.present) {
+      map['spawn_id'] = Variable<String>(spawnId.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (agentId.present) {
+      map['agent_id'] = Variable<String>(agentId.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(role.value);
+    }
+    if (prompt.present) {
+      map['prompt'] = Variable<String>(prompt.value);
+    }
+    if (currentRunId.present) {
+      map['current_run_id'] = Variable<String>(currentRunId.value);
+    }
+    if (depth.present) {
+      map['depth'] = Variable<int>(depth.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentChildTableCompanion(')
+          ..write('id: $id, ')
+          ..write('parentRunId: $parentRunId, ')
+          ..write('rootRunId: $rootRunId, ')
+          ..write('spawnId: $spawnId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('agentId: $agentId, ')
+          ..write('role: $role, ')
+          ..write('prompt: $prompt, ')
+          ..write('currentRunId: $currentRunId, ')
+          ..write('depth: $depth, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentGoalTableTable extends AgentGoalTable
+    with TableInfo<$AgentGoalTableTable, AgentGoalTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentGoalTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _agentIdMeta =
+      const VerificationMeta('agentId');
+  @override
+  late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
+      'agent_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _workspaceIdMeta =
+      const VerificationMeta('workspaceId');
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+      'workspace_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _contractJsonMeta =
+      const VerificationMeta('contractJson');
+  @override
+  late final GeneratedColumn<String> contractJson = GeneratedColumn<String>(
+      'contract_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _planJsonMeta =
+      const VerificationMeta('planJson');
+  @override
+  late final GeneratedColumn<String> planJson = GeneratedColumn<String>(
+      'plan_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _budgetJsonMeta =
+      const VerificationMeta('budgetJson');
+  @override
+  late final GeneratedColumn<String> budgetJson = GeneratedColumn<String>(
+      'budget_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _checksJsonMeta =
+      const VerificationMeta('checksJson');
+  @override
+  late final GeneratedColumn<String> checksJson = GeneratedColumn<String>(
+      'checks_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _waitJsonMeta =
+      const VerificationMeta('waitJson');
+  @override
+  late final GeneratedColumn<String> waitJson = GeneratedColumn<String>(
+      'wait_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _activeRunIdMeta =
+      const VerificationMeta('activeRunId');
+  @override
+  late final GeneratedColumn<String> activeRunId = GeneratedColumn<String>(
+      'active_run_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _modelConfigJsonMeta =
+      const VerificationMeta('modelConfigJson');
+  @override
+  late final GeneratedColumn<String> modelConfigJson = GeneratedColumn<String>(
+      'model_config_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _revisionMeta =
+      const VerificationMeta('revision');
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+      'revision', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _attemptsMeta =
+      const VerificationMeta('attempts');
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+      'attempts', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        agentId,
+        sessionId,
+        workspaceId,
+        contractJson,
+        planJson,
+        budgetJson,
+        checksJson,
+        waitJson,
+        status,
+        activeRunId,
+        modelConfigJson,
+        revision,
+        attempts,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_goal_table';
+  @override
+  VerificationContext validateIntegrity(Insertable<AgentGoalTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('agent_id')) {
+      context.handle(_agentIdMeta,
+          agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta));
+    } else if (isInserting) {
+      context.missing(_agentIdMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+          _workspaceIdMeta,
+          workspaceId.isAcceptableOrUnknown(
+              data['workspace_id']!, _workspaceIdMeta));
+    }
+    if (data.containsKey('contract_json')) {
+      context.handle(
+          _contractJsonMeta,
+          contractJson.isAcceptableOrUnknown(
+              data['contract_json']!, _contractJsonMeta));
+    } else if (isInserting) {
+      context.missing(_contractJsonMeta);
+    }
+    if (data.containsKey('plan_json')) {
+      context.handle(_planJsonMeta,
+          planJson.isAcceptableOrUnknown(data['plan_json']!, _planJsonMeta));
+    } else if (isInserting) {
+      context.missing(_planJsonMeta);
+    }
+    if (data.containsKey('budget_json')) {
+      context.handle(
+          _budgetJsonMeta,
+          budgetJson.isAcceptableOrUnknown(
+              data['budget_json']!, _budgetJsonMeta));
+    } else if (isInserting) {
+      context.missing(_budgetJsonMeta);
+    }
+    if (data.containsKey('checks_json')) {
+      context.handle(
+          _checksJsonMeta,
+          checksJson.isAcceptableOrUnknown(
+              data['checks_json']!, _checksJsonMeta));
+    } else if (isInserting) {
+      context.missing(_checksJsonMeta);
+    }
+    if (data.containsKey('wait_json')) {
+      context.handle(_waitJsonMeta,
+          waitJson.isAcceptableOrUnknown(data['wait_json']!, _waitJsonMeta));
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('active_run_id')) {
+      context.handle(
+          _activeRunIdMeta,
+          activeRunId.isAcceptableOrUnknown(
+              data['active_run_id']!, _activeRunIdMeta));
+    }
+    if (data.containsKey('model_config_json')) {
+      context.handle(
+          _modelConfigJsonMeta,
+          modelConfigJson.isAcceptableOrUnknown(
+              data['model_config_json']!, _modelConfigJsonMeta));
+    } else if (isInserting) {
+      context.missing(_modelConfigJsonMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(_revisionMeta,
+          revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta));
+    }
+    if (data.containsKey('attempts')) {
+      context.handle(_attemptsMeta,
+          attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AgentGoalTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentGoalTableData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      agentId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}agent_id'])!,
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id'])!,
+      workspaceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}workspace_id']),
+      contractJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}contract_json'])!,
+      planJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}plan_json'])!,
+      budgetJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}budget_json'])!,
+      checksJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}checks_json'])!,
+      waitJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}wait_json']),
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      activeRunId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}active_run_id']),
+      modelConfigJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}model_config_json'])!,
+      revision: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}revision'])!,
+      attempts: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}attempts'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $AgentGoalTableTable createAlias(String alias) {
+    return $AgentGoalTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentGoalTableData extends DataClass
+    implements Insertable<AgentGoalTableData> {
+  final String id;
+  final String agentId;
+  final String sessionId;
+  final String? workspaceId;
+  final String contractJson;
+  final String planJson;
+  final String budgetJson;
+  final String checksJson;
+  final String? waitJson;
+  final String status;
+  final String? activeRunId;
+  final String modelConfigJson;
+  final int revision;
+  final int attempts;
+  final DateTime createdAt;
+  const AgentGoalTableData(
+      {required this.id,
+      required this.agentId,
+      required this.sessionId,
+      this.workspaceId,
+      required this.contractJson,
+      required this.planJson,
+      required this.budgetJson,
+      required this.checksJson,
+      this.waitJson,
+      required this.status,
+      this.activeRunId,
+      required this.modelConfigJson,
+      required this.revision,
+      required this.attempts,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['agent_id'] = Variable<String>(agentId);
+    map['session_id'] = Variable<String>(sessionId);
+    if (!nullToAbsent || workspaceId != null) {
+      map['workspace_id'] = Variable<String>(workspaceId);
+    }
+    map['contract_json'] = Variable<String>(contractJson);
+    map['plan_json'] = Variable<String>(planJson);
+    map['budget_json'] = Variable<String>(budgetJson);
+    map['checks_json'] = Variable<String>(checksJson);
+    if (!nullToAbsent || waitJson != null) {
+      map['wait_json'] = Variable<String>(waitJson);
+    }
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || activeRunId != null) {
+      map['active_run_id'] = Variable<String>(activeRunId);
+    }
+    map['model_config_json'] = Variable<String>(modelConfigJson);
+    map['revision'] = Variable<int>(revision);
+    map['attempts'] = Variable<int>(attempts);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AgentGoalTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentGoalTableCompanion(
+      id: Value(id),
+      agentId: Value(agentId),
+      sessionId: Value(sessionId),
+      workspaceId: workspaceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workspaceId),
+      contractJson: Value(contractJson),
+      planJson: Value(planJson),
+      budgetJson: Value(budgetJson),
+      checksJson: Value(checksJson),
+      waitJson: waitJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(waitJson),
+      status: Value(status),
+      activeRunId: activeRunId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(activeRunId),
+      modelConfigJson: Value(modelConfigJson),
+      revision: Value(revision),
+      attempts: Value(attempts),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AgentGoalTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentGoalTableData(
+      id: serializer.fromJson<String>(json['id']),
+      agentId: serializer.fromJson<String>(json['agentId']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      workspaceId: serializer.fromJson<String?>(json['workspaceId']),
+      contractJson: serializer.fromJson<String>(json['contractJson']),
+      planJson: serializer.fromJson<String>(json['planJson']),
+      budgetJson: serializer.fromJson<String>(json['budgetJson']),
+      checksJson: serializer.fromJson<String>(json['checksJson']),
+      waitJson: serializer.fromJson<String?>(json['waitJson']),
+      status: serializer.fromJson<String>(json['status']),
+      activeRunId: serializer.fromJson<String?>(json['activeRunId']),
+      modelConfigJson: serializer.fromJson<String>(json['modelConfigJson']),
+      revision: serializer.fromJson<int>(json['revision']),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'agentId': serializer.toJson<String>(agentId),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'workspaceId': serializer.toJson<String?>(workspaceId),
+      'contractJson': serializer.toJson<String>(contractJson),
+      'planJson': serializer.toJson<String>(planJson),
+      'budgetJson': serializer.toJson<String>(budgetJson),
+      'checksJson': serializer.toJson<String>(checksJson),
+      'waitJson': serializer.toJson<String?>(waitJson),
+      'status': serializer.toJson<String>(status),
+      'activeRunId': serializer.toJson<String?>(activeRunId),
+      'modelConfigJson': serializer.toJson<String>(modelConfigJson),
+      'revision': serializer.toJson<int>(revision),
+      'attempts': serializer.toJson<int>(attempts),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AgentGoalTableData copyWith(
+          {String? id,
+          String? agentId,
+          String? sessionId,
+          Value<String?> workspaceId = const Value.absent(),
+          String? contractJson,
+          String? planJson,
+          String? budgetJson,
+          String? checksJson,
+          Value<String?> waitJson = const Value.absent(),
+          String? status,
+          Value<String?> activeRunId = const Value.absent(),
+          String? modelConfigJson,
+          int? revision,
+          int? attempts,
+          DateTime? createdAt}) =>
+      AgentGoalTableData(
+        id: id ?? this.id,
+        agentId: agentId ?? this.agentId,
+        sessionId: sessionId ?? this.sessionId,
+        workspaceId: workspaceId.present ? workspaceId.value : this.workspaceId,
+        contractJson: contractJson ?? this.contractJson,
+        planJson: planJson ?? this.planJson,
+        budgetJson: budgetJson ?? this.budgetJson,
+        checksJson: checksJson ?? this.checksJson,
+        waitJson: waitJson.present ? waitJson.value : this.waitJson,
+        status: status ?? this.status,
+        activeRunId: activeRunId.present ? activeRunId.value : this.activeRunId,
+        modelConfigJson: modelConfigJson ?? this.modelConfigJson,
+        revision: revision ?? this.revision,
+        attempts: attempts ?? this.attempts,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  AgentGoalTableData copyWithCompanion(AgentGoalTableCompanion data) {
+    return AgentGoalTableData(
+      id: data.id.present ? data.id.value : this.id,
+      agentId: data.agentId.present ? data.agentId.value : this.agentId,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      workspaceId:
+          data.workspaceId.present ? data.workspaceId.value : this.workspaceId,
+      contractJson: data.contractJson.present
+          ? data.contractJson.value
+          : this.contractJson,
+      planJson: data.planJson.present ? data.planJson.value : this.planJson,
+      budgetJson:
+          data.budgetJson.present ? data.budgetJson.value : this.budgetJson,
+      checksJson:
+          data.checksJson.present ? data.checksJson.value : this.checksJson,
+      waitJson: data.waitJson.present ? data.waitJson.value : this.waitJson,
+      status: data.status.present ? data.status.value : this.status,
+      activeRunId:
+          data.activeRunId.present ? data.activeRunId.value : this.activeRunId,
+      modelConfigJson: data.modelConfigJson.present
+          ? data.modelConfigJson.value
+          : this.modelConfigJson,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentGoalTableData(')
+          ..write('id: $id, ')
+          ..write('agentId: $agentId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('contractJson: $contractJson, ')
+          ..write('planJson: $planJson, ')
+          ..write('budgetJson: $budgetJson, ')
+          ..write('checksJson: $checksJson, ')
+          ..write('waitJson: $waitJson, ')
+          ..write('status: $status, ')
+          ..write('activeRunId: $activeRunId, ')
+          ..write('modelConfigJson: $modelConfigJson, ')
+          ..write('revision: $revision, ')
+          ..write('attempts: $attempts, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      agentId,
+      sessionId,
+      workspaceId,
+      contractJson,
+      planJson,
+      budgetJson,
+      checksJson,
+      waitJson,
+      status,
+      activeRunId,
+      modelConfigJson,
+      revision,
+      attempts,
+      createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentGoalTableData &&
+          other.id == this.id &&
+          other.agentId == this.agentId &&
+          other.sessionId == this.sessionId &&
+          other.workspaceId == this.workspaceId &&
+          other.contractJson == this.contractJson &&
+          other.planJson == this.planJson &&
+          other.budgetJson == this.budgetJson &&
+          other.checksJson == this.checksJson &&
+          other.waitJson == this.waitJson &&
+          other.status == this.status &&
+          other.activeRunId == this.activeRunId &&
+          other.modelConfigJson == this.modelConfigJson &&
+          other.revision == this.revision &&
+          other.attempts == this.attempts &&
+          other.createdAt == this.createdAt);
+}
+
+class AgentGoalTableCompanion extends UpdateCompanion<AgentGoalTableData> {
+  final Value<String> id;
+  final Value<String> agentId;
+  final Value<String> sessionId;
+  final Value<String?> workspaceId;
+  final Value<String> contractJson;
+  final Value<String> planJson;
+  final Value<String> budgetJson;
+  final Value<String> checksJson;
+  final Value<String?> waitJson;
+  final Value<String> status;
+  final Value<String?> activeRunId;
+  final Value<String> modelConfigJson;
+  final Value<int> revision;
+  final Value<int> attempts;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const AgentGoalTableCompanion({
+    this.id = const Value.absent(),
+    this.agentId = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.contractJson = const Value.absent(),
+    this.planJson = const Value.absent(),
+    this.budgetJson = const Value.absent(),
+    this.checksJson = const Value.absent(),
+    this.waitJson = const Value.absent(),
+    this.status = const Value.absent(),
+    this.activeRunId = const Value.absent(),
+    this.modelConfigJson = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentGoalTableCompanion.insert({
+    required String id,
+    required String agentId,
+    required String sessionId,
+    this.workspaceId = const Value.absent(),
+    required String contractJson,
+    required String planJson,
+    required String budgetJson,
+    required String checksJson,
+    this.waitJson = const Value.absent(),
+    required String status,
+    this.activeRunId = const Value.absent(),
+    required String modelConfigJson,
+    this.revision = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        agentId = Value(agentId),
+        sessionId = Value(sessionId),
+        contractJson = Value(contractJson),
+        planJson = Value(planJson),
+        budgetJson = Value(budgetJson),
+        checksJson = Value(checksJson),
+        status = Value(status),
+        modelConfigJson = Value(modelConfigJson);
+  static Insertable<AgentGoalTableData> custom({
+    Expression<String>? id,
+    Expression<String>? agentId,
+    Expression<String>? sessionId,
+    Expression<String>? workspaceId,
+    Expression<String>? contractJson,
+    Expression<String>? planJson,
+    Expression<String>? budgetJson,
+    Expression<String>? checksJson,
+    Expression<String>? waitJson,
+    Expression<String>? status,
+    Expression<String>? activeRunId,
+    Expression<String>? modelConfigJson,
+    Expression<int>? revision,
+    Expression<int>? attempts,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (agentId != null) 'agent_id': agentId,
+      if (sessionId != null) 'session_id': sessionId,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (contractJson != null) 'contract_json': contractJson,
+      if (planJson != null) 'plan_json': planJson,
+      if (budgetJson != null) 'budget_json': budgetJson,
+      if (checksJson != null) 'checks_json': checksJson,
+      if (waitJson != null) 'wait_json': waitJson,
+      if (status != null) 'status': status,
+      if (activeRunId != null) 'active_run_id': activeRunId,
+      if (modelConfigJson != null) 'model_config_json': modelConfigJson,
+      if (revision != null) 'revision': revision,
+      if (attempts != null) 'attempts': attempts,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentGoalTableCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? agentId,
+      Value<String>? sessionId,
+      Value<String?>? workspaceId,
+      Value<String>? contractJson,
+      Value<String>? planJson,
+      Value<String>? budgetJson,
+      Value<String>? checksJson,
+      Value<String?>? waitJson,
+      Value<String>? status,
+      Value<String?>? activeRunId,
+      Value<String>? modelConfigJson,
+      Value<int>? revision,
+      Value<int>? attempts,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return AgentGoalTableCompanion(
+      id: id ?? this.id,
+      agentId: agentId ?? this.agentId,
+      sessionId: sessionId ?? this.sessionId,
+      workspaceId: workspaceId ?? this.workspaceId,
+      contractJson: contractJson ?? this.contractJson,
+      planJson: planJson ?? this.planJson,
+      budgetJson: budgetJson ?? this.budgetJson,
+      checksJson: checksJson ?? this.checksJson,
+      waitJson: waitJson ?? this.waitJson,
+      status: status ?? this.status,
+      activeRunId: activeRunId ?? this.activeRunId,
+      modelConfigJson: modelConfigJson ?? this.modelConfigJson,
+      revision: revision ?? this.revision,
+      attempts: attempts ?? this.attempts,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (agentId.present) {
+      map['agent_id'] = Variable<String>(agentId.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (contractJson.present) {
+      map['contract_json'] = Variable<String>(contractJson.value);
+    }
+    if (planJson.present) {
+      map['plan_json'] = Variable<String>(planJson.value);
+    }
+    if (budgetJson.present) {
+      map['budget_json'] = Variable<String>(budgetJson.value);
+    }
+    if (checksJson.present) {
+      map['checks_json'] = Variable<String>(checksJson.value);
+    }
+    if (waitJson.present) {
+      map['wait_json'] = Variable<String>(waitJson.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (activeRunId.present) {
+      map['active_run_id'] = Variable<String>(activeRunId.value);
+    }
+    if (modelConfigJson.present) {
+      map['model_config_json'] = Variable<String>(modelConfigJson.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentGoalTableCompanion(')
+          ..write('id: $id, ')
+          ..write('agentId: $agentId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('contractJson: $contractJson, ')
+          ..write('planJson: $planJson, ')
+          ..write('budgetJson: $budgetJson, ')
+          ..write('checksJson: $checksJson, ')
+          ..write('waitJson: $waitJson, ')
+          ..write('status: $status, ')
+          ..write('activeRunId: $activeRunId, ')
+          ..write('modelConfigJson: $modelConfigJson, ')
+          ..write('revision: $revision, ')
+          ..write('attempts: $attempts, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentKnowledgeTableTable extends AgentKnowledgeTable
+    with TableInfo<$AgentKnowledgeTableTable, AgentKnowledgeTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentKnowledgeTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _agentIdMeta =
+      const VerificationMeta('agentId');
+  @override
+  late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
+      'agent_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<String> scope = GeneratedColumn<String>(
+      'scope', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _revisionMeta =
+      const VerificationMeta('revision');
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+      'revision', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _payloadJsonMeta =
+      const VerificationMeta('payloadJson');
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+      'payload_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [agentId, id, kind, scope, revision, payloadJson, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_knowledge_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentKnowledgeTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('agent_id')) {
+      context.handle(_agentIdMeta,
+          agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta));
+    } else if (isInserting) {
+      context.missing(_agentIdMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('scope')) {
+      context.handle(
+          _scopeMeta, scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta));
+    } else if (isInserting) {
+      context.missing(_scopeMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(_revisionMeta,
+          revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta));
+    } else if (isInserting) {
+      context.missing(_revisionMeta);
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+          _payloadJsonMeta,
+          payloadJson.isAcceptableOrUnknown(
+              data['payload_json']!, _payloadJsonMeta));
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {agentId, id};
+  @override
+  AgentKnowledgeTableData map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentKnowledgeTableData(
+      agentId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}agent_id'])!,
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      scope: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}scope'])!,
+      revision: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}revision'])!,
+      payloadJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payload_json'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $AgentKnowledgeTableTable createAlias(String alias) {
+    return $AgentKnowledgeTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentKnowledgeTableData extends DataClass
+    implements Insertable<AgentKnowledgeTableData> {
+  final String agentId;
+  final String id;
+  final String kind;
+  final String scope;
+  final int revision;
+  final String payloadJson;
+  final DateTime updatedAt;
+  const AgentKnowledgeTableData(
+      {required this.agentId,
+      required this.id,
+      required this.kind,
+      required this.scope,
+      required this.revision,
+      required this.payloadJson,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['agent_id'] = Variable<String>(agentId);
+    map['id'] = Variable<String>(id);
+    map['kind'] = Variable<String>(kind);
+    map['scope'] = Variable<String>(scope);
+    map['revision'] = Variable<int>(revision);
+    map['payload_json'] = Variable<String>(payloadJson);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  AgentKnowledgeTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentKnowledgeTableCompanion(
+      agentId: Value(agentId),
+      id: Value(id),
+      kind: Value(kind),
+      scope: Value(scope),
+      revision: Value(revision),
+      payloadJson: Value(payloadJson),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory AgentKnowledgeTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentKnowledgeTableData(
+      agentId: serializer.fromJson<String>(json['agentId']),
+      id: serializer.fromJson<String>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      scope: serializer.fromJson<String>(json['scope']),
+      revision: serializer.fromJson<int>(json['revision']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'agentId': serializer.toJson<String>(agentId),
+      'id': serializer.toJson<String>(id),
+      'kind': serializer.toJson<String>(kind),
+      'scope': serializer.toJson<String>(scope),
+      'revision': serializer.toJson<int>(revision),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  AgentKnowledgeTableData copyWith(
+          {String? agentId,
+          String? id,
+          String? kind,
+          String? scope,
+          int? revision,
+          String? payloadJson,
+          DateTime? updatedAt}) =>
+      AgentKnowledgeTableData(
+        agentId: agentId ?? this.agentId,
+        id: id ?? this.id,
+        kind: kind ?? this.kind,
+        scope: scope ?? this.scope,
+        revision: revision ?? this.revision,
+        payloadJson: payloadJson ?? this.payloadJson,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  AgentKnowledgeTableData copyWithCompanion(AgentKnowledgeTableCompanion data) {
+    return AgentKnowledgeTableData(
+      agentId: data.agentId.present ? data.agentId.value : this.agentId,
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      payloadJson:
+          data.payloadJson.present ? data.payloadJson.value : this.payloadJson,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentKnowledgeTableData(')
+          ..write('agentId: $agentId, ')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('scope: $scope, ')
+          ..write('revision: $revision, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(agentId, id, kind, scope, revision, payloadJson, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentKnowledgeTableData &&
+          other.agentId == this.agentId &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.scope == this.scope &&
+          other.revision == this.revision &&
+          other.payloadJson == this.payloadJson &&
+          other.updatedAt == this.updatedAt);
+}
+
+class AgentKnowledgeTableCompanion
+    extends UpdateCompanion<AgentKnowledgeTableData> {
+  final Value<String> agentId;
+  final Value<String> id;
+  final Value<String> kind;
+  final Value<String> scope;
+  final Value<int> revision;
+  final Value<String> payloadJson;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const AgentKnowledgeTableCompanion({
+    this.agentId = const Value.absent(),
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentKnowledgeTableCompanion.insert({
+    required String agentId,
+    required String id,
+    required String kind,
+    required String scope,
+    required int revision,
+    required String payloadJson,
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : agentId = Value(agentId),
+        id = Value(id),
+        kind = Value(kind),
+        scope = Value(scope),
+        revision = Value(revision),
+        payloadJson = Value(payloadJson);
+  static Insertable<AgentKnowledgeTableData> custom({
+    Expression<String>? agentId,
+    Expression<String>? id,
+    Expression<String>? kind,
+    Expression<String>? scope,
+    Expression<int>? revision,
+    Expression<String>? payloadJson,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (agentId != null) 'agent_id': agentId,
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (scope != null) 'scope': scope,
+      if (revision != null) 'revision': revision,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentKnowledgeTableCompanion copyWith(
+      {Value<String>? agentId,
+      Value<String>? id,
+      Value<String>? kind,
+      Value<String>? scope,
+      Value<int>? revision,
+      Value<String>? payloadJson,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return AgentKnowledgeTableCompanion(
+      agentId: agentId ?? this.agentId,
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      scope: scope ?? this.scope,
+      revision: revision ?? this.revision,
+      payloadJson: payloadJson ?? this.payloadJson,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (agentId.present) {
+      map['agent_id'] = Variable<String>(agentId.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (scope.present) {
+      map['scope'] = Variable<String>(scope.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentKnowledgeTableCompanion(')
+          ..write('agentId: $agentId, ')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('scope: $scope, ')
+          ..write('revision: $revision, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentApprovalTableTable extends AgentApprovalTable
+    with TableInfo<$AgentApprovalTableTable, AgentApprovalTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentApprovalTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _runIdMeta = const VerificationMeta('runId');
+  @override
+  late final GeneratedColumn<String> runId = GeneratedColumn<String>(
+      'run_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _invocationIdMeta =
+      const VerificationMeta('invocationId');
+  @override
+  late final GeneratedColumn<String> invocationId = GeneratedColumn<String>(
+      'invocation_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _targetHashMeta =
+      const VerificationMeta('targetHash');
+  @override
+  late final GeneratedColumn<String> targetHash = GeneratedColumn<String>(
+      'target_hash', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _expiresAtMeta =
+      const VerificationMeta('expiresAt');
+  @override
+  late final GeneratedColumn<DateTime> expiresAt = GeneratedColumn<DateTime>(
+      'expires_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _consumedAtMeta =
+      const VerificationMeta('consumedAt');
+  @override
+  late final GeneratedColumn<DateTime> consumedAt = GeneratedColumn<DateTime>(
+      'consumed_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        runId,
+        invocationId,
+        sessionId,
+        targetHash,
+        status,
+        expiresAt,
+        consumedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_approval_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentApprovalTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('run_id')) {
+      context.handle(
+          _runIdMeta, runId.isAcceptableOrUnknown(data['run_id']!, _runIdMeta));
+    } else if (isInserting) {
+      context.missing(_runIdMeta);
+    }
+    if (data.containsKey('invocation_id')) {
+      context.handle(
+          _invocationIdMeta,
+          invocationId.isAcceptableOrUnknown(
+              data['invocation_id']!, _invocationIdMeta));
+    } else if (isInserting) {
+      context.missing(_invocationIdMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('target_hash')) {
+      context.handle(
+          _targetHashMeta,
+          targetHash.isAcceptableOrUnknown(
+              data['target_hash']!, _targetHashMeta));
+    } else if (isInserting) {
+      context.missing(_targetHashMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(_expiresAtMeta,
+          expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta));
+    } else if (isInserting) {
+      context.missing(_expiresAtMeta);
+    }
+    if (data.containsKey('consumed_at')) {
+      context.handle(
+          _consumedAtMeta,
+          consumedAt.isAcceptableOrUnknown(
+              data['consumed_at']!, _consumedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+        {runId, invocationId},
+      ];
+  @override
+  AgentApprovalTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentApprovalTableData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      runId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}run_id'])!,
+      invocationId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}invocation_id'])!,
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id'])!,
+      targetHash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}target_hash'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      expiresAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}expires_at'])!,
+      consumedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}consumed_at']),
+    );
+  }
+
+  @override
+  $AgentApprovalTableTable createAlias(String alias) {
+    return $AgentApprovalTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentApprovalTableData extends DataClass
+    implements Insertable<AgentApprovalTableData> {
+  final String id;
+  final String runId;
+  final String invocationId;
+  final String sessionId;
+  final String targetHash;
+  final String status;
+  final DateTime expiresAt;
+  final DateTime? consumedAt;
+  const AgentApprovalTableData(
+      {required this.id,
+      required this.runId,
+      required this.invocationId,
+      required this.sessionId,
+      required this.targetHash,
+      required this.status,
+      required this.expiresAt,
+      this.consumedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['run_id'] = Variable<String>(runId);
+    map['invocation_id'] = Variable<String>(invocationId);
+    map['session_id'] = Variable<String>(sessionId);
+    map['target_hash'] = Variable<String>(targetHash);
+    map['status'] = Variable<String>(status);
+    map['expires_at'] = Variable<DateTime>(expiresAt);
+    if (!nullToAbsent || consumedAt != null) {
+      map['consumed_at'] = Variable<DateTime>(consumedAt);
+    }
+    return map;
+  }
+
+  AgentApprovalTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentApprovalTableCompanion(
+      id: Value(id),
+      runId: Value(runId),
+      invocationId: Value(invocationId),
+      sessionId: Value(sessionId),
+      targetHash: Value(targetHash),
+      status: Value(status),
+      expiresAt: Value(expiresAt),
+      consumedAt: consumedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(consumedAt),
+    );
+  }
+
+  factory AgentApprovalTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentApprovalTableData(
+      id: serializer.fromJson<String>(json['id']),
+      runId: serializer.fromJson<String>(json['runId']),
+      invocationId: serializer.fromJson<String>(json['invocationId']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      targetHash: serializer.fromJson<String>(json['targetHash']),
+      status: serializer.fromJson<String>(json['status']),
+      expiresAt: serializer.fromJson<DateTime>(json['expiresAt']),
+      consumedAt: serializer.fromJson<DateTime?>(json['consumedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'runId': serializer.toJson<String>(runId),
+      'invocationId': serializer.toJson<String>(invocationId),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'targetHash': serializer.toJson<String>(targetHash),
+      'status': serializer.toJson<String>(status),
+      'expiresAt': serializer.toJson<DateTime>(expiresAt),
+      'consumedAt': serializer.toJson<DateTime?>(consumedAt),
+    };
+  }
+
+  AgentApprovalTableData copyWith(
+          {String? id,
+          String? runId,
+          String? invocationId,
+          String? sessionId,
+          String? targetHash,
+          String? status,
+          DateTime? expiresAt,
+          Value<DateTime?> consumedAt = const Value.absent()}) =>
+      AgentApprovalTableData(
+        id: id ?? this.id,
+        runId: runId ?? this.runId,
+        invocationId: invocationId ?? this.invocationId,
+        sessionId: sessionId ?? this.sessionId,
+        targetHash: targetHash ?? this.targetHash,
+        status: status ?? this.status,
+        expiresAt: expiresAt ?? this.expiresAt,
+        consumedAt: consumedAt.present ? consumedAt.value : this.consumedAt,
+      );
+  AgentApprovalTableData copyWithCompanion(AgentApprovalTableCompanion data) {
+    return AgentApprovalTableData(
+      id: data.id.present ? data.id.value : this.id,
+      runId: data.runId.present ? data.runId.value : this.runId,
+      invocationId: data.invocationId.present
+          ? data.invocationId.value
+          : this.invocationId,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      targetHash:
+          data.targetHash.present ? data.targetHash.value : this.targetHash,
+      status: data.status.present ? data.status.value : this.status,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      consumedAt:
+          data.consumedAt.present ? data.consumedAt.value : this.consumedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentApprovalTableData(')
+          ..write('id: $id, ')
+          ..write('runId: $runId, ')
+          ..write('invocationId: $invocationId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('targetHash: $targetHash, ')
+          ..write('status: $status, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('consumedAt: $consumedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, runId, invocationId, sessionId,
+      targetHash, status, expiresAt, consumedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentApprovalTableData &&
+          other.id == this.id &&
+          other.runId == this.runId &&
+          other.invocationId == this.invocationId &&
+          other.sessionId == this.sessionId &&
+          other.targetHash == this.targetHash &&
+          other.status == this.status &&
+          other.expiresAt == this.expiresAt &&
+          other.consumedAt == this.consumedAt);
+}
+
+class AgentApprovalTableCompanion
+    extends UpdateCompanion<AgentApprovalTableData> {
+  final Value<String> id;
+  final Value<String> runId;
+  final Value<String> invocationId;
+  final Value<String> sessionId;
+  final Value<String> targetHash;
+  final Value<String> status;
+  final Value<DateTime> expiresAt;
+  final Value<DateTime?> consumedAt;
+  final Value<int> rowid;
+  const AgentApprovalTableCompanion({
+    this.id = const Value.absent(),
+    this.runId = const Value.absent(),
+    this.invocationId = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.targetHash = const Value.absent(),
+    this.status = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.consumedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentApprovalTableCompanion.insert({
+    required String id,
+    required String runId,
+    required String invocationId,
+    required String sessionId,
+    required String targetHash,
+    required String status,
+    required DateTime expiresAt,
+    this.consumedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        runId = Value(runId),
+        invocationId = Value(invocationId),
+        sessionId = Value(sessionId),
+        targetHash = Value(targetHash),
+        status = Value(status),
+        expiresAt = Value(expiresAt);
+  static Insertable<AgentApprovalTableData> custom({
+    Expression<String>? id,
+    Expression<String>? runId,
+    Expression<String>? invocationId,
+    Expression<String>? sessionId,
+    Expression<String>? targetHash,
+    Expression<String>? status,
+    Expression<DateTime>? expiresAt,
+    Expression<DateTime>? consumedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (runId != null) 'run_id': runId,
+      if (invocationId != null) 'invocation_id': invocationId,
+      if (sessionId != null) 'session_id': sessionId,
+      if (targetHash != null) 'target_hash': targetHash,
+      if (status != null) 'status': status,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (consumedAt != null) 'consumed_at': consumedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentApprovalTableCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? runId,
+      Value<String>? invocationId,
+      Value<String>? sessionId,
+      Value<String>? targetHash,
+      Value<String>? status,
+      Value<DateTime>? expiresAt,
+      Value<DateTime?>? consumedAt,
+      Value<int>? rowid}) {
+    return AgentApprovalTableCompanion(
+      id: id ?? this.id,
+      runId: runId ?? this.runId,
+      invocationId: invocationId ?? this.invocationId,
+      sessionId: sessionId ?? this.sessionId,
+      targetHash: targetHash ?? this.targetHash,
+      status: status ?? this.status,
+      expiresAt: expiresAt ?? this.expiresAt,
+      consumedAt: consumedAt ?? this.consumedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (runId.present) {
+      map['run_id'] = Variable<String>(runId.value);
+    }
+    if (invocationId.present) {
+      map['invocation_id'] = Variable<String>(invocationId.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (targetHash.present) {
+      map['target_hash'] = Variable<String>(targetHash.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<DateTime>(expiresAt.value);
+    }
+    if (consumedAt.present) {
+      map['consumed_at'] = Variable<DateTime>(consumedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentApprovalTableCompanion(')
+          ..write('id: $id, ')
+          ..write('runId: $runId, ')
+          ..write('invocationId: $invocationId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('targetHash: $targetHash, ')
+          ..write('status: $status, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('consumedAt: $consumedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentInvocationTableTable extends AgentInvocationTable
+    with TableInfo<$AgentInvocationTableTable, AgentInvocationTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentInvocationTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _runIdMeta = const VerificationMeta('runId');
+  @override
+  late final GeneratedColumn<String> runId = GeneratedColumn<String>(
+      'run_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _invocationIdMeta =
+      const VerificationMeta('invocationId');
+  @override
+  late final GeneratedColumn<String> invocationId = GeneratedColumn<String>(
+      'invocation_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _ownerEpochMeta =
+      const VerificationMeta('ownerEpoch');
+  @override
+  late final GeneratedColumn<int> ownerEpoch = GeneratedColumn<int>(
+      'owner_epoch', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _toolNameMeta =
+      const VerificationMeta('toolName');
+  @override
+  late final GeneratedColumn<String> toolName = GeneratedColumn<String>(
+      'tool_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _argumentsMeta =
+      const VerificationMeta('arguments');
+  @override
+  late final GeneratedColumn<String> arguments = GeneratedColumn<String>(
+      'arguments', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _targetHashMeta =
+      const VerificationMeta('targetHash');
+  @override
+  late final GeneratedColumn<String> targetHash = GeneratedColumn<String>(
+      'target_hash', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _receiptJsonMeta =
+      const VerificationMeta('receiptJson');
+  @override
+  late final GeneratedColumn<String> receiptJson = GeneratedColumn<String>(
+      'receipt_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        runId,
+        invocationId,
+        sessionId,
+        ownerEpoch,
+        toolName,
+        arguments,
+        targetHash,
+        status,
+        receiptJson
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_invocation_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentInvocationTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('run_id')) {
+      context.handle(
+          _runIdMeta, runId.isAcceptableOrUnknown(data['run_id']!, _runIdMeta));
+    } else if (isInserting) {
+      context.missing(_runIdMeta);
+    }
+    if (data.containsKey('invocation_id')) {
+      context.handle(
+          _invocationIdMeta,
+          invocationId.isAcceptableOrUnknown(
+              data['invocation_id']!, _invocationIdMeta));
+    } else if (isInserting) {
+      context.missing(_invocationIdMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('owner_epoch')) {
+      context.handle(
+          _ownerEpochMeta,
+          ownerEpoch.isAcceptableOrUnknown(
+              data['owner_epoch']!, _ownerEpochMeta));
+    } else if (isInserting) {
+      context.missing(_ownerEpochMeta);
+    }
+    if (data.containsKey('tool_name')) {
+      context.handle(_toolNameMeta,
+          toolName.isAcceptableOrUnknown(data['tool_name']!, _toolNameMeta));
+    } else if (isInserting) {
+      context.missing(_toolNameMeta);
+    }
+    if (data.containsKey('arguments')) {
+      context.handle(_argumentsMeta,
+          arguments.isAcceptableOrUnknown(data['arguments']!, _argumentsMeta));
+    } else if (isInserting) {
+      context.missing(_argumentsMeta);
+    }
+    if (data.containsKey('target_hash')) {
+      context.handle(
+          _targetHashMeta,
+          targetHash.isAcceptableOrUnknown(
+              data['target_hash']!, _targetHashMeta));
+    } else if (isInserting) {
+      context.missing(_targetHashMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('receipt_json')) {
+      context.handle(
+          _receiptJsonMeta,
+          receiptJson.isAcceptableOrUnknown(
+              data['receipt_json']!, _receiptJsonMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {runId, invocationId};
+  @override
+  AgentInvocationTableData map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentInvocationTableData(
+      runId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}run_id'])!,
+      invocationId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}invocation_id'])!,
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id'])!,
+      ownerEpoch: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}owner_epoch'])!,
+      toolName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}tool_name'])!,
+      arguments: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}arguments'])!,
+      targetHash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}target_hash'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      receiptJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}receipt_json']),
+    );
+  }
+
+  @override
+  $AgentInvocationTableTable createAlias(String alias) {
+    return $AgentInvocationTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentInvocationTableData extends DataClass
+    implements Insertable<AgentInvocationTableData> {
+  final String runId;
+  final String invocationId;
+  final String sessionId;
+  final int ownerEpoch;
+  final String toolName;
+  final String arguments;
+  final String targetHash;
+  final String status;
+  final String? receiptJson;
+  const AgentInvocationTableData(
+      {required this.runId,
+      required this.invocationId,
+      required this.sessionId,
+      required this.ownerEpoch,
+      required this.toolName,
+      required this.arguments,
+      required this.targetHash,
+      required this.status,
+      this.receiptJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['run_id'] = Variable<String>(runId);
+    map['invocation_id'] = Variable<String>(invocationId);
+    map['session_id'] = Variable<String>(sessionId);
+    map['owner_epoch'] = Variable<int>(ownerEpoch);
+    map['tool_name'] = Variable<String>(toolName);
+    map['arguments'] = Variable<String>(arguments);
+    map['target_hash'] = Variable<String>(targetHash);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || receiptJson != null) {
+      map['receipt_json'] = Variable<String>(receiptJson);
+    }
+    return map;
+  }
+
+  AgentInvocationTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentInvocationTableCompanion(
+      runId: Value(runId),
+      invocationId: Value(invocationId),
+      sessionId: Value(sessionId),
+      ownerEpoch: Value(ownerEpoch),
+      toolName: Value(toolName),
+      arguments: Value(arguments),
+      targetHash: Value(targetHash),
+      status: Value(status),
+      receiptJson: receiptJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receiptJson),
+    );
+  }
+
+  factory AgentInvocationTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentInvocationTableData(
+      runId: serializer.fromJson<String>(json['runId']),
+      invocationId: serializer.fromJson<String>(json['invocationId']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      ownerEpoch: serializer.fromJson<int>(json['ownerEpoch']),
+      toolName: serializer.fromJson<String>(json['toolName']),
+      arguments: serializer.fromJson<String>(json['arguments']),
+      targetHash: serializer.fromJson<String>(json['targetHash']),
+      status: serializer.fromJson<String>(json['status']),
+      receiptJson: serializer.fromJson<String?>(json['receiptJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'runId': serializer.toJson<String>(runId),
+      'invocationId': serializer.toJson<String>(invocationId),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'ownerEpoch': serializer.toJson<int>(ownerEpoch),
+      'toolName': serializer.toJson<String>(toolName),
+      'arguments': serializer.toJson<String>(arguments),
+      'targetHash': serializer.toJson<String>(targetHash),
+      'status': serializer.toJson<String>(status),
+      'receiptJson': serializer.toJson<String?>(receiptJson),
+    };
+  }
+
+  AgentInvocationTableData copyWith(
+          {String? runId,
+          String? invocationId,
+          String? sessionId,
+          int? ownerEpoch,
+          String? toolName,
+          String? arguments,
+          String? targetHash,
+          String? status,
+          Value<String?> receiptJson = const Value.absent()}) =>
+      AgentInvocationTableData(
+        runId: runId ?? this.runId,
+        invocationId: invocationId ?? this.invocationId,
+        sessionId: sessionId ?? this.sessionId,
+        ownerEpoch: ownerEpoch ?? this.ownerEpoch,
+        toolName: toolName ?? this.toolName,
+        arguments: arguments ?? this.arguments,
+        targetHash: targetHash ?? this.targetHash,
+        status: status ?? this.status,
+        receiptJson: receiptJson.present ? receiptJson.value : this.receiptJson,
+      );
+  AgentInvocationTableData copyWithCompanion(
+      AgentInvocationTableCompanion data) {
+    return AgentInvocationTableData(
+      runId: data.runId.present ? data.runId.value : this.runId,
+      invocationId: data.invocationId.present
+          ? data.invocationId.value
+          : this.invocationId,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      ownerEpoch:
+          data.ownerEpoch.present ? data.ownerEpoch.value : this.ownerEpoch,
+      toolName: data.toolName.present ? data.toolName.value : this.toolName,
+      arguments: data.arguments.present ? data.arguments.value : this.arguments,
+      targetHash:
+          data.targetHash.present ? data.targetHash.value : this.targetHash,
+      status: data.status.present ? data.status.value : this.status,
+      receiptJson:
+          data.receiptJson.present ? data.receiptJson.value : this.receiptJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentInvocationTableData(')
+          ..write('runId: $runId, ')
+          ..write('invocationId: $invocationId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('ownerEpoch: $ownerEpoch, ')
+          ..write('toolName: $toolName, ')
+          ..write('arguments: $arguments, ')
+          ..write('targetHash: $targetHash, ')
+          ..write('status: $status, ')
+          ..write('receiptJson: $receiptJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(runId, invocationId, sessionId, ownerEpoch,
+      toolName, arguments, targetHash, status, receiptJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentInvocationTableData &&
+          other.runId == this.runId &&
+          other.invocationId == this.invocationId &&
+          other.sessionId == this.sessionId &&
+          other.ownerEpoch == this.ownerEpoch &&
+          other.toolName == this.toolName &&
+          other.arguments == this.arguments &&
+          other.targetHash == this.targetHash &&
+          other.status == this.status &&
+          other.receiptJson == this.receiptJson);
+}
+
+class AgentInvocationTableCompanion
+    extends UpdateCompanion<AgentInvocationTableData> {
+  final Value<String> runId;
+  final Value<String> invocationId;
+  final Value<String> sessionId;
+  final Value<int> ownerEpoch;
+  final Value<String> toolName;
+  final Value<String> arguments;
+  final Value<String> targetHash;
+  final Value<String> status;
+  final Value<String?> receiptJson;
+  final Value<int> rowid;
+  const AgentInvocationTableCompanion({
+    this.runId = const Value.absent(),
+    this.invocationId = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.ownerEpoch = const Value.absent(),
+    this.toolName = const Value.absent(),
+    this.arguments = const Value.absent(),
+    this.targetHash = const Value.absent(),
+    this.status = const Value.absent(),
+    this.receiptJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentInvocationTableCompanion.insert({
+    required String runId,
+    required String invocationId,
+    required String sessionId,
+    required int ownerEpoch,
+    required String toolName,
+    required String arguments,
+    required String targetHash,
+    required String status,
+    this.receiptJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : runId = Value(runId),
+        invocationId = Value(invocationId),
+        sessionId = Value(sessionId),
+        ownerEpoch = Value(ownerEpoch),
+        toolName = Value(toolName),
+        arguments = Value(arguments),
+        targetHash = Value(targetHash),
+        status = Value(status);
+  static Insertable<AgentInvocationTableData> custom({
+    Expression<String>? runId,
+    Expression<String>? invocationId,
+    Expression<String>? sessionId,
+    Expression<int>? ownerEpoch,
+    Expression<String>? toolName,
+    Expression<String>? arguments,
+    Expression<String>? targetHash,
+    Expression<String>? status,
+    Expression<String>? receiptJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (runId != null) 'run_id': runId,
+      if (invocationId != null) 'invocation_id': invocationId,
+      if (sessionId != null) 'session_id': sessionId,
+      if (ownerEpoch != null) 'owner_epoch': ownerEpoch,
+      if (toolName != null) 'tool_name': toolName,
+      if (arguments != null) 'arguments': arguments,
+      if (targetHash != null) 'target_hash': targetHash,
+      if (status != null) 'status': status,
+      if (receiptJson != null) 'receipt_json': receiptJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentInvocationTableCompanion copyWith(
+      {Value<String>? runId,
+      Value<String>? invocationId,
+      Value<String>? sessionId,
+      Value<int>? ownerEpoch,
+      Value<String>? toolName,
+      Value<String>? arguments,
+      Value<String>? targetHash,
+      Value<String>? status,
+      Value<String?>? receiptJson,
+      Value<int>? rowid}) {
+    return AgentInvocationTableCompanion(
+      runId: runId ?? this.runId,
+      invocationId: invocationId ?? this.invocationId,
+      sessionId: sessionId ?? this.sessionId,
+      ownerEpoch: ownerEpoch ?? this.ownerEpoch,
+      toolName: toolName ?? this.toolName,
+      arguments: arguments ?? this.arguments,
+      targetHash: targetHash ?? this.targetHash,
+      status: status ?? this.status,
+      receiptJson: receiptJson ?? this.receiptJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (runId.present) {
+      map['run_id'] = Variable<String>(runId.value);
+    }
+    if (invocationId.present) {
+      map['invocation_id'] = Variable<String>(invocationId.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (ownerEpoch.present) {
+      map['owner_epoch'] = Variable<int>(ownerEpoch.value);
+    }
+    if (toolName.present) {
+      map['tool_name'] = Variable<String>(toolName.value);
+    }
+    if (arguments.present) {
+      map['arguments'] = Variable<String>(arguments.value);
+    }
+    if (targetHash.present) {
+      map['target_hash'] = Variable<String>(targetHash.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (receiptJson.present) {
+      map['receipt_json'] = Variable<String>(receiptJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentInvocationTableCompanion(')
+          ..write('runId: $runId, ')
+          ..write('invocationId: $invocationId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('ownerEpoch: $ownerEpoch, ')
+          ..write('toolName: $toolName, ')
+          ..write('arguments: $arguments, ')
+          ..write('targetHash: $targetHash, ')
+          ..write('status: $status, ')
+          ..write('receiptJson: $receiptJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentWorkspaceTableTable extends AgentWorkspaceTable
+    with TableInfo<$AgentWorkspaceTableTable, AgentWorkspaceTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentWorkspaceTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _hostIdMeta = const VerificationMeta('hostId');
+  @override
+  late final GeneratedColumn<String> hostId = GeneratedColumn<String>(
+      'host_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _rootPathMeta =
+      const VerificationMeta('rootPath');
+  @override
+  late final GeneratedColumn<String> rootPath = GeneratedColumn<String>(
+      'root_path', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _cwdMeta = const VerificationMeta('cwd');
+  @override
+  late final GeneratedColumn<String> cwd = GeneratedColumn<String>(
+      'cwd', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _allowedRootsJsonMeta =
+      const VerificationMeta('allowedRootsJson');
+  @override
+  late final GeneratedColumn<String> allowedRootsJson = GeneratedColumn<String>(
+      'allowed_roots_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('[]'));
+  static const VerificationMeta _revisionMeta =
+      const VerificationMeta('revision');
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+      'revision', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, hostId, rootPath, cwd, allowedRootsJson, revision];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_workspace_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentWorkspaceTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('host_id')) {
+      context.handle(_hostIdMeta,
+          hostId.isAcceptableOrUnknown(data['host_id']!, _hostIdMeta));
+    } else if (isInserting) {
+      context.missing(_hostIdMeta);
+    }
+    if (data.containsKey('root_path')) {
+      context.handle(_rootPathMeta,
+          rootPath.isAcceptableOrUnknown(data['root_path']!, _rootPathMeta));
+    } else if (isInserting) {
+      context.missing(_rootPathMeta);
+    }
+    if (data.containsKey('cwd')) {
+      context.handle(
+          _cwdMeta, cwd.isAcceptableOrUnknown(data['cwd']!, _cwdMeta));
+    } else if (isInserting) {
+      context.missing(_cwdMeta);
+    }
+    if (data.containsKey('allowed_roots_json')) {
+      context.handle(
+          _allowedRootsJsonMeta,
+          allowedRootsJson.isAcceptableOrUnknown(
+              data['allowed_roots_json']!, _allowedRootsJsonMeta));
+    }
+    if (data.containsKey('revision')) {
+      context.handle(_revisionMeta,
+          revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AgentWorkspaceTableData map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentWorkspaceTableData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      hostId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}host_id'])!,
+      rootPath: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}root_path'])!,
+      cwd: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}cwd'])!,
+      allowedRootsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}allowed_roots_json'])!,
+      revision: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}revision'])!,
+    );
+  }
+
+  @override
+  $AgentWorkspaceTableTable createAlias(String alias) {
+    return $AgentWorkspaceTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentWorkspaceTableData extends DataClass
+    implements Insertable<AgentWorkspaceTableData> {
+  final String id;
+  final String hostId;
+  final String rootPath;
+  final String cwd;
+  final String allowedRootsJson;
+  final int revision;
+  const AgentWorkspaceTableData(
+      {required this.id,
+      required this.hostId,
+      required this.rootPath,
+      required this.cwd,
+      required this.allowedRootsJson,
+      required this.revision});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['host_id'] = Variable<String>(hostId);
+    map['root_path'] = Variable<String>(rootPath);
+    map['cwd'] = Variable<String>(cwd);
+    map['allowed_roots_json'] = Variable<String>(allowedRootsJson);
+    map['revision'] = Variable<int>(revision);
+    return map;
+  }
+
+  AgentWorkspaceTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentWorkspaceTableCompanion(
+      id: Value(id),
+      hostId: Value(hostId),
+      rootPath: Value(rootPath),
+      cwd: Value(cwd),
+      allowedRootsJson: Value(allowedRootsJson),
+      revision: Value(revision),
+    );
+  }
+
+  factory AgentWorkspaceTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentWorkspaceTableData(
+      id: serializer.fromJson<String>(json['id']),
+      hostId: serializer.fromJson<String>(json['hostId']),
+      rootPath: serializer.fromJson<String>(json['rootPath']),
+      cwd: serializer.fromJson<String>(json['cwd']),
+      allowedRootsJson: serializer.fromJson<String>(json['allowedRootsJson']),
+      revision: serializer.fromJson<int>(json['revision']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'hostId': serializer.toJson<String>(hostId),
+      'rootPath': serializer.toJson<String>(rootPath),
+      'cwd': serializer.toJson<String>(cwd),
+      'allowedRootsJson': serializer.toJson<String>(allowedRootsJson),
+      'revision': serializer.toJson<int>(revision),
+    };
+  }
+
+  AgentWorkspaceTableData copyWith(
+          {String? id,
+          String? hostId,
+          String? rootPath,
+          String? cwd,
+          String? allowedRootsJson,
+          int? revision}) =>
+      AgentWorkspaceTableData(
+        id: id ?? this.id,
+        hostId: hostId ?? this.hostId,
+        rootPath: rootPath ?? this.rootPath,
+        cwd: cwd ?? this.cwd,
+        allowedRootsJson: allowedRootsJson ?? this.allowedRootsJson,
+        revision: revision ?? this.revision,
+      );
+  AgentWorkspaceTableData copyWithCompanion(AgentWorkspaceTableCompanion data) {
+    return AgentWorkspaceTableData(
+      id: data.id.present ? data.id.value : this.id,
+      hostId: data.hostId.present ? data.hostId.value : this.hostId,
+      rootPath: data.rootPath.present ? data.rootPath.value : this.rootPath,
+      cwd: data.cwd.present ? data.cwd.value : this.cwd,
+      allowedRootsJson: data.allowedRootsJson.present
+          ? data.allowedRootsJson.value
+          : this.allowedRootsJson,
+      revision: data.revision.present ? data.revision.value : this.revision,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentWorkspaceTableData(')
+          ..write('id: $id, ')
+          ..write('hostId: $hostId, ')
+          ..write('rootPath: $rootPath, ')
+          ..write('cwd: $cwd, ')
+          ..write('allowedRootsJson: $allowedRootsJson, ')
+          ..write('revision: $revision')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, hostId, rootPath, cwd, allowedRootsJson, revision);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentWorkspaceTableData &&
+          other.id == this.id &&
+          other.hostId == this.hostId &&
+          other.rootPath == this.rootPath &&
+          other.cwd == this.cwd &&
+          other.allowedRootsJson == this.allowedRootsJson &&
+          other.revision == this.revision);
+}
+
+class AgentWorkspaceTableCompanion
+    extends UpdateCompanion<AgentWorkspaceTableData> {
+  final Value<String> id;
+  final Value<String> hostId;
+  final Value<String> rootPath;
+  final Value<String> cwd;
+  final Value<String> allowedRootsJson;
+  final Value<int> revision;
+  final Value<int> rowid;
+  const AgentWorkspaceTableCompanion({
+    this.id = const Value.absent(),
+    this.hostId = const Value.absent(),
+    this.rootPath = const Value.absent(),
+    this.cwd = const Value.absent(),
+    this.allowedRootsJson = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentWorkspaceTableCompanion.insert({
+    required String id,
+    required String hostId,
+    required String rootPath,
+    required String cwd,
+    this.allowedRootsJson = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        hostId = Value(hostId),
+        rootPath = Value(rootPath),
+        cwd = Value(cwd);
+  static Insertable<AgentWorkspaceTableData> custom({
+    Expression<String>? id,
+    Expression<String>? hostId,
+    Expression<String>? rootPath,
+    Expression<String>? cwd,
+    Expression<String>? allowedRootsJson,
+    Expression<int>? revision,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (hostId != null) 'host_id': hostId,
+      if (rootPath != null) 'root_path': rootPath,
+      if (cwd != null) 'cwd': cwd,
+      if (allowedRootsJson != null) 'allowed_roots_json': allowedRootsJson,
+      if (revision != null) 'revision': revision,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentWorkspaceTableCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? hostId,
+      Value<String>? rootPath,
+      Value<String>? cwd,
+      Value<String>? allowedRootsJson,
+      Value<int>? revision,
+      Value<int>? rowid}) {
+    return AgentWorkspaceTableCompanion(
+      id: id ?? this.id,
+      hostId: hostId ?? this.hostId,
+      rootPath: rootPath ?? this.rootPath,
+      cwd: cwd ?? this.cwd,
+      allowedRootsJson: allowedRootsJson ?? this.allowedRootsJson,
+      revision: revision ?? this.revision,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (hostId.present) {
+      map['host_id'] = Variable<String>(hostId.value);
+    }
+    if (rootPath.present) {
+      map['root_path'] = Variable<String>(rootPath.value);
+    }
+    if (cwd.present) {
+      map['cwd'] = Variable<String>(cwd.value);
+    }
+    if (allowedRootsJson.present) {
+      map['allowed_roots_json'] = Variable<String>(allowedRootsJson.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentWorkspaceTableCompanion(')
+          ..write('id: $id, ')
+          ..write('hostId: $hostId, ')
+          ..write('rootPath: $rootPath, ')
+          ..write('cwd: $cwd, ')
+          ..write('allowedRootsJson: $allowedRootsJson, ')
+          ..write('revision: $revision, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentWorkspaceBindingTableTable extends AgentWorkspaceBindingTable
+    with
+        TableInfo<$AgentWorkspaceBindingTableTable,
+            AgentWorkspaceBindingTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentWorkspaceBindingTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _agentIdMeta =
+      const VerificationMeta('agentId');
+  @override
+  late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
+      'agent_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _workspaceIdMeta =
+      const VerificationMeta('workspaceId');
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+      'workspace_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES agent_workspace_table (id)'));
+  static const VerificationMeta _grantVersionMeta =
+      const VerificationMeta('grantVersion');
+  @override
+  late final GeneratedColumn<String> grantVersion = GeneratedColumn<String>(
+      'grant_version', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _retainSessionJobsMeta =
+      const VerificationMeta('retainSessionJobs');
+  @override
+  late final GeneratedColumn<bool> retainSessionJobs = GeneratedColumn<bool>(
+      'retain_session_jobs', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("retain_session_jobs" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [sessionId, agentId, workspaceId, grantVersion, retainSessionJobs];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_workspace_binding_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentWorkspaceBindingTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('agent_id')) {
+      context.handle(_agentIdMeta,
+          agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta));
+    } else if (isInserting) {
+      context.missing(_agentIdMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+          _workspaceIdMeta,
+          workspaceId.isAcceptableOrUnknown(
+              data['workspace_id']!, _workspaceIdMeta));
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('grant_version')) {
+      context.handle(
+          _grantVersionMeta,
+          grantVersion.isAcceptableOrUnknown(
+              data['grant_version']!, _grantVersionMeta));
+    } else if (isInserting) {
+      context.missing(_grantVersionMeta);
+    }
+    if (data.containsKey('retain_session_jobs')) {
+      context.handle(
+          _retainSessionJobsMeta,
+          retainSessionJobs.isAcceptableOrUnknown(
+              data['retain_session_jobs']!, _retainSessionJobsMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId, agentId};
+  @override
+  AgentWorkspaceBindingTableData map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentWorkspaceBindingTableData(
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id'])!,
+      agentId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}agent_id'])!,
+      workspaceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}workspace_id'])!,
+      grantVersion: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}grant_version'])!,
+      retainSessionJobs: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}retain_session_jobs'])!,
+    );
+  }
+
+  @override
+  $AgentWorkspaceBindingTableTable createAlias(String alias) {
+    return $AgentWorkspaceBindingTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentWorkspaceBindingTableData extends DataClass
+    implements Insertable<AgentWorkspaceBindingTableData> {
+  final String sessionId;
+  final String agentId;
+  final String workspaceId;
+  final String grantVersion;
+  final bool retainSessionJobs;
+  const AgentWorkspaceBindingTableData(
+      {required this.sessionId,
+      required this.agentId,
+      required this.workspaceId,
+      required this.grantVersion,
+      required this.retainSessionJobs});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    map['agent_id'] = Variable<String>(agentId);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    map['grant_version'] = Variable<String>(grantVersion);
+    map['retain_session_jobs'] = Variable<bool>(retainSessionJobs);
+    return map;
+  }
+
+  AgentWorkspaceBindingTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentWorkspaceBindingTableCompanion(
+      sessionId: Value(sessionId),
+      agentId: Value(agentId),
+      workspaceId: Value(workspaceId),
+      grantVersion: Value(grantVersion),
+      retainSessionJobs: Value(retainSessionJobs),
+    );
+  }
+
+  factory AgentWorkspaceBindingTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentWorkspaceBindingTableData(
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      agentId: serializer.fromJson<String>(json['agentId']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      grantVersion: serializer.fromJson<String>(json['grantVersion']),
+      retainSessionJobs: serializer.fromJson<bool>(json['retainSessionJobs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sessionId': serializer.toJson<String>(sessionId),
+      'agentId': serializer.toJson<String>(agentId),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'grantVersion': serializer.toJson<String>(grantVersion),
+      'retainSessionJobs': serializer.toJson<bool>(retainSessionJobs),
+    };
+  }
+
+  AgentWorkspaceBindingTableData copyWith(
+          {String? sessionId,
+          String? agentId,
+          String? workspaceId,
+          String? grantVersion,
+          bool? retainSessionJobs}) =>
+      AgentWorkspaceBindingTableData(
+        sessionId: sessionId ?? this.sessionId,
+        agentId: agentId ?? this.agentId,
+        workspaceId: workspaceId ?? this.workspaceId,
+        grantVersion: grantVersion ?? this.grantVersion,
+        retainSessionJobs: retainSessionJobs ?? this.retainSessionJobs,
+      );
+  AgentWorkspaceBindingTableData copyWithCompanion(
+      AgentWorkspaceBindingTableCompanion data) {
+    return AgentWorkspaceBindingTableData(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      agentId: data.agentId.present ? data.agentId.value : this.agentId,
+      workspaceId:
+          data.workspaceId.present ? data.workspaceId.value : this.workspaceId,
+      grantVersion: data.grantVersion.present
+          ? data.grantVersion.value
+          : this.grantVersion,
+      retainSessionJobs: data.retainSessionJobs.present
+          ? data.retainSessionJobs.value
+          : this.retainSessionJobs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentWorkspaceBindingTableData(')
+          ..write('sessionId: $sessionId, ')
+          ..write('agentId: $agentId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('grantVersion: $grantVersion, ')
+          ..write('retainSessionJobs: $retainSessionJobs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      sessionId, agentId, workspaceId, grantVersion, retainSessionJobs);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentWorkspaceBindingTableData &&
+          other.sessionId == this.sessionId &&
+          other.agentId == this.agentId &&
+          other.workspaceId == this.workspaceId &&
+          other.grantVersion == this.grantVersion &&
+          other.retainSessionJobs == this.retainSessionJobs);
+}
+
+class AgentWorkspaceBindingTableCompanion
+    extends UpdateCompanion<AgentWorkspaceBindingTableData> {
+  final Value<String> sessionId;
+  final Value<String> agentId;
+  final Value<String> workspaceId;
+  final Value<String> grantVersion;
+  final Value<bool> retainSessionJobs;
+  final Value<int> rowid;
+  const AgentWorkspaceBindingTableCompanion({
+    this.sessionId = const Value.absent(),
+    this.agentId = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.grantVersion = const Value.absent(),
+    this.retainSessionJobs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentWorkspaceBindingTableCompanion.insert({
+    required String sessionId,
+    required String agentId,
+    required String workspaceId,
+    required String grantVersion,
+    this.retainSessionJobs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : sessionId = Value(sessionId),
+        agentId = Value(agentId),
+        workspaceId = Value(workspaceId),
+        grantVersion = Value(grantVersion);
+  static Insertable<AgentWorkspaceBindingTableData> custom({
+    Expression<String>? sessionId,
+    Expression<String>? agentId,
+    Expression<String>? workspaceId,
+    Expression<String>? grantVersion,
+    Expression<bool>? retainSessionJobs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (agentId != null) 'agent_id': agentId,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (grantVersion != null) 'grant_version': grantVersion,
+      if (retainSessionJobs != null) 'retain_session_jobs': retainSessionJobs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentWorkspaceBindingTableCompanion copyWith(
+      {Value<String>? sessionId,
+      Value<String>? agentId,
+      Value<String>? workspaceId,
+      Value<String>? grantVersion,
+      Value<bool>? retainSessionJobs,
+      Value<int>? rowid}) {
+    return AgentWorkspaceBindingTableCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      agentId: agentId ?? this.agentId,
+      workspaceId: workspaceId ?? this.workspaceId,
+      grantVersion: grantVersion ?? this.grantVersion,
+      retainSessionJobs: retainSessionJobs ?? this.retainSessionJobs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (agentId.present) {
+      map['agent_id'] = Variable<String>(agentId.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (grantVersion.present) {
+      map['grant_version'] = Variable<String>(grantVersion.value);
+    }
+    if (retainSessionJobs.present) {
+      map['retain_session_jobs'] = Variable<bool>(retainSessionJobs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentWorkspaceBindingTableCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('agentId: $agentId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('grantVersion: $grantVersion, ')
+          ..write('retainSessionJobs: $retainSessionJobs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentArtifactTableTable extends AgentArtifactTable
+    with TableInfo<$AgentArtifactTableTable, AgentArtifactTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentArtifactTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _agentIdMeta =
+      const VerificationMeta('agentId');
+  @override
+  late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
+      'agent_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _workspaceIdMeta =
+      const VerificationMeta('workspaceId');
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+      'workspace_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _hostIdMeta = const VerificationMeta('hostId');
+  @override
+  late final GeneratedColumn<String> hostId = GeneratedColumn<String>(
+      'host_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _runIdMeta = const VerificationMeta('runId');
+  @override
+  late final GeneratedColumn<String> runId = GeneratedColumn<String>(
+      'run_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+      'task_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _invocationIdMeta =
+      const VerificationMeta('invocationId');
+  @override
+  late final GeneratedColumn<String> invocationId = GeneratedColumn<String>(
+      'invocation_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _mediaTypeMeta =
+      const VerificationMeta('mediaType');
+  @override
+  late final GeneratedColumn<String> mediaType = GeneratedColumn<String>(
+      'media_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sizeBytesMeta =
+      const VerificationMeta('sizeBytes');
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+      'size_bytes', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _contentHashMeta =
+      const VerificationMeta('contentHash');
+  @override
+  late final GeneratedColumn<String> contentHash = GeneratedColumn<String>(
+      'content_hash', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        agentId,
+        sessionId,
+        workspaceId,
+        hostId,
+        runId,
+        taskId,
+        invocationId,
+        name,
+        mediaType,
+        sizeBytes,
+        contentHash,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_artifact_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentArtifactTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('agent_id')) {
+      context.handle(_agentIdMeta,
+          agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta));
+    } else if (isInserting) {
+      context.missing(_agentIdMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+          _workspaceIdMeta,
+          workspaceId.isAcceptableOrUnknown(
+              data['workspace_id']!, _workspaceIdMeta));
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('host_id')) {
+      context.handle(_hostIdMeta,
+          hostId.isAcceptableOrUnknown(data['host_id']!, _hostIdMeta));
+    } else if (isInserting) {
+      context.missing(_hostIdMeta);
+    }
+    if (data.containsKey('run_id')) {
+      context.handle(
+          _runIdMeta, runId.isAcceptableOrUnknown(data['run_id']!, _runIdMeta));
+    } else if (isInserting) {
+      context.missing(_runIdMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(_taskIdMeta,
+          taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta));
+    }
+    if (data.containsKey('invocation_id')) {
+      context.handle(
+          _invocationIdMeta,
+          invocationId.isAcceptableOrUnknown(
+              data['invocation_id']!, _invocationIdMeta));
+    } else if (isInserting) {
+      context.missing(_invocationIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('media_type')) {
+      context.handle(_mediaTypeMeta,
+          mediaType.isAcceptableOrUnknown(data['media_type']!, _mediaTypeMeta));
+    } else if (isInserting) {
+      context.missing(_mediaTypeMeta);
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(_sizeBytesMeta,
+          sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta));
+    } else if (isInserting) {
+      context.missing(_sizeBytesMeta);
+    }
+    if (data.containsKey('content_hash')) {
+      context.handle(
+          _contentHashMeta,
+          contentHash.isAcceptableOrUnknown(
+              data['content_hash']!, _contentHashMeta));
+    } else if (isInserting) {
+      context.missing(_contentHashMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AgentArtifactTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentArtifactTableData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      agentId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}agent_id'])!,
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id'])!,
+      workspaceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}workspace_id'])!,
+      hostId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}host_id'])!,
+      runId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}run_id'])!,
+      taskId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}task_id']),
+      invocationId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}invocation_id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      mediaType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}media_type'])!,
+      sizeBytes: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}size_bytes'])!,
+      contentHash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}content_hash'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $AgentArtifactTableTable createAlias(String alias) {
+    return $AgentArtifactTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentArtifactTableData extends DataClass
+    implements Insertable<AgentArtifactTableData> {
+  final String id;
+  final String agentId;
+  final String sessionId;
+  final String workspaceId;
+  final String hostId;
+  final String runId;
+  final String? taskId;
+  final String invocationId;
+  final String name;
+  final String mediaType;
+  final int sizeBytes;
+  final String contentHash;
+  final DateTime createdAt;
+  const AgentArtifactTableData(
+      {required this.id,
+      required this.agentId,
+      required this.sessionId,
+      required this.workspaceId,
+      required this.hostId,
+      required this.runId,
+      this.taskId,
+      required this.invocationId,
+      required this.name,
+      required this.mediaType,
+      required this.sizeBytes,
+      required this.contentHash,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['agent_id'] = Variable<String>(agentId);
+    map['session_id'] = Variable<String>(sessionId);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    map['host_id'] = Variable<String>(hostId);
+    map['run_id'] = Variable<String>(runId);
+    if (!nullToAbsent || taskId != null) {
+      map['task_id'] = Variable<String>(taskId);
+    }
+    map['invocation_id'] = Variable<String>(invocationId);
+    map['name'] = Variable<String>(name);
+    map['media_type'] = Variable<String>(mediaType);
+    map['size_bytes'] = Variable<int>(sizeBytes);
+    map['content_hash'] = Variable<String>(contentHash);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AgentArtifactTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentArtifactTableCompanion(
+      id: Value(id),
+      agentId: Value(agentId),
+      sessionId: Value(sessionId),
+      workspaceId: Value(workspaceId),
+      hostId: Value(hostId),
+      runId: Value(runId),
+      taskId:
+          taskId == null && nullToAbsent ? const Value.absent() : Value(taskId),
+      invocationId: Value(invocationId),
+      name: Value(name),
+      mediaType: Value(mediaType),
+      sizeBytes: Value(sizeBytes),
+      contentHash: Value(contentHash),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AgentArtifactTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentArtifactTableData(
+      id: serializer.fromJson<String>(json['id']),
+      agentId: serializer.fromJson<String>(json['agentId']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      hostId: serializer.fromJson<String>(json['hostId']),
+      runId: serializer.fromJson<String>(json['runId']),
+      taskId: serializer.fromJson<String?>(json['taskId']),
+      invocationId: serializer.fromJson<String>(json['invocationId']),
+      name: serializer.fromJson<String>(json['name']),
+      mediaType: serializer.fromJson<String>(json['mediaType']),
+      sizeBytes: serializer.fromJson<int>(json['sizeBytes']),
+      contentHash: serializer.fromJson<String>(json['contentHash']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'agentId': serializer.toJson<String>(agentId),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'hostId': serializer.toJson<String>(hostId),
+      'runId': serializer.toJson<String>(runId),
+      'taskId': serializer.toJson<String?>(taskId),
+      'invocationId': serializer.toJson<String>(invocationId),
+      'name': serializer.toJson<String>(name),
+      'mediaType': serializer.toJson<String>(mediaType),
+      'sizeBytes': serializer.toJson<int>(sizeBytes),
+      'contentHash': serializer.toJson<String>(contentHash),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AgentArtifactTableData copyWith(
+          {String? id,
+          String? agentId,
+          String? sessionId,
+          String? workspaceId,
+          String? hostId,
+          String? runId,
+          Value<String?> taskId = const Value.absent(),
+          String? invocationId,
+          String? name,
+          String? mediaType,
+          int? sizeBytes,
+          String? contentHash,
+          DateTime? createdAt}) =>
+      AgentArtifactTableData(
+        id: id ?? this.id,
+        agentId: agentId ?? this.agentId,
+        sessionId: sessionId ?? this.sessionId,
+        workspaceId: workspaceId ?? this.workspaceId,
+        hostId: hostId ?? this.hostId,
+        runId: runId ?? this.runId,
+        taskId: taskId.present ? taskId.value : this.taskId,
+        invocationId: invocationId ?? this.invocationId,
+        name: name ?? this.name,
+        mediaType: mediaType ?? this.mediaType,
+        sizeBytes: sizeBytes ?? this.sizeBytes,
+        contentHash: contentHash ?? this.contentHash,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  AgentArtifactTableData copyWithCompanion(AgentArtifactTableCompanion data) {
+    return AgentArtifactTableData(
+      id: data.id.present ? data.id.value : this.id,
+      agentId: data.agentId.present ? data.agentId.value : this.agentId,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      workspaceId:
+          data.workspaceId.present ? data.workspaceId.value : this.workspaceId,
+      hostId: data.hostId.present ? data.hostId.value : this.hostId,
+      runId: data.runId.present ? data.runId.value : this.runId,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      invocationId: data.invocationId.present
+          ? data.invocationId.value
+          : this.invocationId,
+      name: data.name.present ? data.name.value : this.name,
+      mediaType: data.mediaType.present ? data.mediaType.value : this.mediaType,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      contentHash:
+          data.contentHash.present ? data.contentHash.value : this.contentHash,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentArtifactTableData(')
+          ..write('id: $id, ')
+          ..write('agentId: $agentId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('hostId: $hostId, ')
+          ..write('runId: $runId, ')
+          ..write('taskId: $taskId, ')
+          ..write('invocationId: $invocationId, ')
+          ..write('name: $name, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('contentHash: $contentHash, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      agentId,
+      sessionId,
+      workspaceId,
+      hostId,
+      runId,
+      taskId,
+      invocationId,
+      name,
+      mediaType,
+      sizeBytes,
+      contentHash,
+      createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentArtifactTableData &&
+          other.id == this.id &&
+          other.agentId == this.agentId &&
+          other.sessionId == this.sessionId &&
+          other.workspaceId == this.workspaceId &&
+          other.hostId == this.hostId &&
+          other.runId == this.runId &&
+          other.taskId == this.taskId &&
+          other.invocationId == this.invocationId &&
+          other.name == this.name &&
+          other.mediaType == this.mediaType &&
+          other.sizeBytes == this.sizeBytes &&
+          other.contentHash == this.contentHash &&
+          other.createdAt == this.createdAt);
+}
+
+class AgentArtifactTableCompanion
+    extends UpdateCompanion<AgentArtifactTableData> {
+  final Value<String> id;
+  final Value<String> agentId;
+  final Value<String> sessionId;
+  final Value<String> workspaceId;
+  final Value<String> hostId;
+  final Value<String> runId;
+  final Value<String?> taskId;
+  final Value<String> invocationId;
+  final Value<String> name;
+  final Value<String> mediaType;
+  final Value<int> sizeBytes;
+  final Value<String> contentHash;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const AgentArtifactTableCompanion({
+    this.id = const Value.absent(),
+    this.agentId = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.hostId = const Value.absent(),
+    this.runId = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.invocationId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.mediaType = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.contentHash = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentArtifactTableCompanion.insert({
+    required String id,
+    required String agentId,
+    required String sessionId,
+    required String workspaceId,
+    required String hostId,
+    required String runId,
+    this.taskId = const Value.absent(),
+    required String invocationId,
+    required String name,
+    required String mediaType,
+    required int sizeBytes,
+    required String contentHash,
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        agentId = Value(agentId),
+        sessionId = Value(sessionId),
+        workspaceId = Value(workspaceId),
+        hostId = Value(hostId),
+        runId = Value(runId),
+        invocationId = Value(invocationId),
+        name = Value(name),
+        mediaType = Value(mediaType),
+        sizeBytes = Value(sizeBytes),
+        contentHash = Value(contentHash);
+  static Insertable<AgentArtifactTableData> custom({
+    Expression<String>? id,
+    Expression<String>? agentId,
+    Expression<String>? sessionId,
+    Expression<String>? workspaceId,
+    Expression<String>? hostId,
+    Expression<String>? runId,
+    Expression<String>? taskId,
+    Expression<String>? invocationId,
+    Expression<String>? name,
+    Expression<String>? mediaType,
+    Expression<int>? sizeBytes,
+    Expression<String>? contentHash,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (agentId != null) 'agent_id': agentId,
+      if (sessionId != null) 'session_id': sessionId,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (hostId != null) 'host_id': hostId,
+      if (runId != null) 'run_id': runId,
+      if (taskId != null) 'task_id': taskId,
+      if (invocationId != null) 'invocation_id': invocationId,
+      if (name != null) 'name': name,
+      if (mediaType != null) 'media_type': mediaType,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (contentHash != null) 'content_hash': contentHash,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentArtifactTableCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? agentId,
+      Value<String>? sessionId,
+      Value<String>? workspaceId,
+      Value<String>? hostId,
+      Value<String>? runId,
+      Value<String?>? taskId,
+      Value<String>? invocationId,
+      Value<String>? name,
+      Value<String>? mediaType,
+      Value<int>? sizeBytes,
+      Value<String>? contentHash,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return AgentArtifactTableCompanion(
+      id: id ?? this.id,
+      agentId: agentId ?? this.agentId,
+      sessionId: sessionId ?? this.sessionId,
+      workspaceId: workspaceId ?? this.workspaceId,
+      hostId: hostId ?? this.hostId,
+      runId: runId ?? this.runId,
+      taskId: taskId ?? this.taskId,
+      invocationId: invocationId ?? this.invocationId,
+      name: name ?? this.name,
+      mediaType: mediaType ?? this.mediaType,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      contentHash: contentHash ?? this.contentHash,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (agentId.present) {
+      map['agent_id'] = Variable<String>(agentId.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (hostId.present) {
+      map['host_id'] = Variable<String>(hostId.value);
+    }
+    if (runId.present) {
+      map['run_id'] = Variable<String>(runId.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (invocationId.present) {
+      map['invocation_id'] = Variable<String>(invocationId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (mediaType.present) {
+      map['media_type'] = Variable<String>(mediaType.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (contentHash.present) {
+      map['content_hash'] = Variable<String>(contentHash.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentArtifactTableCompanion(')
+          ..write('id: $id, ')
+          ..write('agentId: $agentId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('hostId: $hostId, ')
+          ..write('runId: $runId, ')
+          ..write('taskId: $taskId, ')
+          ..write('invocationId: $invocationId, ')
+          ..write('name: $name, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('contentHash: $contentHash, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentShellJobTableTable extends AgentShellJobTable
+    with TableInfo<$AgentShellJobTableTable, AgentShellJobTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentShellJobTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _agentIdMeta =
+      const VerificationMeta('agentId');
+  @override
+  late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
+      'agent_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _workspaceIdMeta =
+      const VerificationMeta('workspaceId');
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+      'workspace_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _grantVersionMeta =
+      const VerificationMeta('grantVersion');
+  @override
+  late final GeneratedColumn<String> grantVersion = GeneratedColumn<String>(
+      'grant_version', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _hostIdMeta = const VerificationMeta('hostId');
+  @override
+  late final GeneratedColumn<String> hostId = GeneratedColumn<String>(
+      'host_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _runIdMeta = const VerificationMeta('runId');
+  @override
+  late final GeneratedColumn<String> runId = GeneratedColumn<String>(
+      'run_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+      'task_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _invocationIdMeta =
+      const VerificationMeta('invocationId');
+  @override
+  late final GeneratedColumn<String> invocationId = GeneratedColumn<String>(
+      'invocation_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _lifetimeMeta =
+      const VerificationMeta('lifetime');
+  @override
+  late final GeneratedColumn<String> lifetime = GeneratedColumn<String>(
+      'lifetime', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _commandMeta =
+      const VerificationMeta('command');
+  @override
+  late final GeneratedColumn<String> command = GeneratedColumn<String>(
+      'command', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _cwdMeta = const VerificationMeta('cwd');
+  @override
+  late final GeneratedColumn<String> cwd = GeneratedColumn<String>(
+      'cwd', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _exitCodeMeta =
+      const VerificationMeta('exitCode');
+  @override
+  late final GeneratedColumn<int> exitCode = GeneratedColumn<int>(
+      'exit_code', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _failureMeta =
+      const VerificationMeta('failure');
+  @override
+  late final GeneratedColumn<String> failure = GeneratedColumn<String>(
+      'failure', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _startedAtMeta =
+      const VerificationMeta('startedAt');
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+      'started_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  static const VerificationMeta _finishedAtMeta =
+      const VerificationMeta('finishedAt');
+  @override
+  late final GeneratedColumn<DateTime> finishedAt = GeneratedColumn<DateTime>(
+      'finished_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        agentId,
+        sessionId,
+        workspaceId,
+        grantVersion,
+        hostId,
+        runId,
+        taskId,
+        invocationId,
+        lifetime,
+        command,
+        cwd,
+        status,
+        exitCode,
+        failure,
+        startedAt,
+        finishedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_shell_job_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentShellJobTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('agent_id')) {
+      context.handle(_agentIdMeta,
+          agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta));
+    } else if (isInserting) {
+      context.missing(_agentIdMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+          _workspaceIdMeta,
+          workspaceId.isAcceptableOrUnknown(
+              data['workspace_id']!, _workspaceIdMeta));
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('grant_version')) {
+      context.handle(
+          _grantVersionMeta,
+          grantVersion.isAcceptableOrUnknown(
+              data['grant_version']!, _grantVersionMeta));
+    } else if (isInserting) {
+      context.missing(_grantVersionMeta);
+    }
+    if (data.containsKey('host_id')) {
+      context.handle(_hostIdMeta,
+          hostId.isAcceptableOrUnknown(data['host_id']!, _hostIdMeta));
+    } else if (isInserting) {
+      context.missing(_hostIdMeta);
+    }
+    if (data.containsKey('run_id')) {
+      context.handle(
+          _runIdMeta, runId.isAcceptableOrUnknown(data['run_id']!, _runIdMeta));
+    } else if (isInserting) {
+      context.missing(_runIdMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(_taskIdMeta,
+          taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta));
+    }
+    if (data.containsKey('invocation_id')) {
+      context.handle(
+          _invocationIdMeta,
+          invocationId.isAcceptableOrUnknown(
+              data['invocation_id']!, _invocationIdMeta));
+    } else if (isInserting) {
+      context.missing(_invocationIdMeta);
+    }
+    if (data.containsKey('lifetime')) {
+      context.handle(_lifetimeMeta,
+          lifetime.isAcceptableOrUnknown(data['lifetime']!, _lifetimeMeta));
+    } else if (isInserting) {
+      context.missing(_lifetimeMeta);
+    }
+    if (data.containsKey('command')) {
+      context.handle(_commandMeta,
+          command.isAcceptableOrUnknown(data['command']!, _commandMeta));
+    } else if (isInserting) {
+      context.missing(_commandMeta);
+    }
+    if (data.containsKey('cwd')) {
+      context.handle(
+          _cwdMeta, cwd.isAcceptableOrUnknown(data['cwd']!, _cwdMeta));
+    } else if (isInserting) {
+      context.missing(_cwdMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('exit_code')) {
+      context.handle(_exitCodeMeta,
+          exitCode.isAcceptableOrUnknown(data['exit_code']!, _exitCodeMeta));
+    }
+    if (data.containsKey('failure')) {
+      context.handle(_failureMeta,
+          failure.isAcceptableOrUnknown(data['failure']!, _failureMeta));
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(_startedAtMeta,
+          startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta));
+    }
+    if (data.containsKey('finished_at')) {
+      context.handle(
+          _finishedAtMeta,
+          finishedAt.isAcceptableOrUnknown(
+              data['finished_at']!, _finishedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+        {runId, invocationId},
+      ];
+  @override
+  AgentShellJobTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentShellJobTableData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      agentId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}agent_id'])!,
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id'])!,
+      workspaceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}workspace_id'])!,
+      grantVersion: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}grant_version'])!,
+      hostId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}host_id'])!,
+      runId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}run_id'])!,
+      taskId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}task_id']),
+      invocationId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}invocation_id'])!,
+      lifetime: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}lifetime'])!,
+      command: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}command'])!,
+      cwd: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}cwd'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      exitCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}exit_code']),
+      failure: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}failure']),
+      startedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}started_at'])!,
+      finishedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}finished_at']),
+    );
+  }
+
+  @override
+  $AgentShellJobTableTable createAlias(String alias) {
+    return $AgentShellJobTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentShellJobTableData extends DataClass
+    implements Insertable<AgentShellJobTableData> {
+  final String id;
+  final String agentId;
+  final String sessionId;
+  final String workspaceId;
+  final String grantVersion;
+  final String hostId;
+  final String runId;
+  final String? taskId;
+  final String invocationId;
+  final String lifetime;
+  final String command;
+  final String cwd;
+  final String status;
+  final int? exitCode;
+  final String? failure;
+  final DateTime startedAt;
+  final DateTime? finishedAt;
+  const AgentShellJobTableData(
+      {required this.id,
+      required this.agentId,
+      required this.sessionId,
+      required this.workspaceId,
+      required this.grantVersion,
+      required this.hostId,
+      required this.runId,
+      this.taskId,
+      required this.invocationId,
+      required this.lifetime,
+      required this.command,
+      required this.cwd,
+      required this.status,
+      this.exitCode,
+      this.failure,
+      required this.startedAt,
+      this.finishedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['agent_id'] = Variable<String>(agentId);
+    map['session_id'] = Variable<String>(sessionId);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    map['grant_version'] = Variable<String>(grantVersion);
+    map['host_id'] = Variable<String>(hostId);
+    map['run_id'] = Variable<String>(runId);
+    if (!nullToAbsent || taskId != null) {
+      map['task_id'] = Variable<String>(taskId);
+    }
+    map['invocation_id'] = Variable<String>(invocationId);
+    map['lifetime'] = Variable<String>(lifetime);
+    map['command'] = Variable<String>(command);
+    map['cwd'] = Variable<String>(cwd);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || exitCode != null) {
+      map['exit_code'] = Variable<int>(exitCode);
+    }
+    if (!nullToAbsent || failure != null) {
+      map['failure'] = Variable<String>(failure);
+    }
+    map['started_at'] = Variable<DateTime>(startedAt);
+    if (!nullToAbsent || finishedAt != null) {
+      map['finished_at'] = Variable<DateTime>(finishedAt);
+    }
+    return map;
+  }
+
+  AgentShellJobTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentShellJobTableCompanion(
+      id: Value(id),
+      agentId: Value(agentId),
+      sessionId: Value(sessionId),
+      workspaceId: Value(workspaceId),
+      grantVersion: Value(grantVersion),
+      hostId: Value(hostId),
+      runId: Value(runId),
+      taskId:
+          taskId == null && nullToAbsent ? const Value.absent() : Value(taskId),
+      invocationId: Value(invocationId),
+      lifetime: Value(lifetime),
+      command: Value(command),
+      cwd: Value(cwd),
+      status: Value(status),
+      exitCode: exitCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(exitCode),
+      failure: failure == null && nullToAbsent
+          ? const Value.absent()
+          : Value(failure),
+      startedAt: Value(startedAt),
+      finishedAt: finishedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(finishedAt),
+    );
+  }
+
+  factory AgentShellJobTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentShellJobTableData(
+      id: serializer.fromJson<String>(json['id']),
+      agentId: serializer.fromJson<String>(json['agentId']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      grantVersion: serializer.fromJson<String>(json['grantVersion']),
+      hostId: serializer.fromJson<String>(json['hostId']),
+      runId: serializer.fromJson<String>(json['runId']),
+      taskId: serializer.fromJson<String?>(json['taskId']),
+      invocationId: serializer.fromJson<String>(json['invocationId']),
+      lifetime: serializer.fromJson<String>(json['lifetime']),
+      command: serializer.fromJson<String>(json['command']),
+      cwd: serializer.fromJson<String>(json['cwd']),
+      status: serializer.fromJson<String>(json['status']),
+      exitCode: serializer.fromJson<int?>(json['exitCode']),
+      failure: serializer.fromJson<String?>(json['failure']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      finishedAt: serializer.fromJson<DateTime?>(json['finishedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'agentId': serializer.toJson<String>(agentId),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'grantVersion': serializer.toJson<String>(grantVersion),
+      'hostId': serializer.toJson<String>(hostId),
+      'runId': serializer.toJson<String>(runId),
+      'taskId': serializer.toJson<String?>(taskId),
+      'invocationId': serializer.toJson<String>(invocationId),
+      'lifetime': serializer.toJson<String>(lifetime),
+      'command': serializer.toJson<String>(command),
+      'cwd': serializer.toJson<String>(cwd),
+      'status': serializer.toJson<String>(status),
+      'exitCode': serializer.toJson<int?>(exitCode),
+      'failure': serializer.toJson<String?>(failure),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'finishedAt': serializer.toJson<DateTime?>(finishedAt),
+    };
+  }
+
+  AgentShellJobTableData copyWith(
+          {String? id,
+          String? agentId,
+          String? sessionId,
+          String? workspaceId,
+          String? grantVersion,
+          String? hostId,
+          String? runId,
+          Value<String?> taskId = const Value.absent(),
+          String? invocationId,
+          String? lifetime,
+          String? command,
+          String? cwd,
+          String? status,
+          Value<int?> exitCode = const Value.absent(),
+          Value<String?> failure = const Value.absent(),
+          DateTime? startedAt,
+          Value<DateTime?> finishedAt = const Value.absent()}) =>
+      AgentShellJobTableData(
+        id: id ?? this.id,
+        agentId: agentId ?? this.agentId,
+        sessionId: sessionId ?? this.sessionId,
+        workspaceId: workspaceId ?? this.workspaceId,
+        grantVersion: grantVersion ?? this.grantVersion,
+        hostId: hostId ?? this.hostId,
+        runId: runId ?? this.runId,
+        taskId: taskId.present ? taskId.value : this.taskId,
+        invocationId: invocationId ?? this.invocationId,
+        lifetime: lifetime ?? this.lifetime,
+        command: command ?? this.command,
+        cwd: cwd ?? this.cwd,
+        status: status ?? this.status,
+        exitCode: exitCode.present ? exitCode.value : this.exitCode,
+        failure: failure.present ? failure.value : this.failure,
+        startedAt: startedAt ?? this.startedAt,
+        finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
+      );
+  AgentShellJobTableData copyWithCompanion(AgentShellJobTableCompanion data) {
+    return AgentShellJobTableData(
+      id: data.id.present ? data.id.value : this.id,
+      agentId: data.agentId.present ? data.agentId.value : this.agentId,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      workspaceId:
+          data.workspaceId.present ? data.workspaceId.value : this.workspaceId,
+      grantVersion: data.grantVersion.present
+          ? data.grantVersion.value
+          : this.grantVersion,
+      hostId: data.hostId.present ? data.hostId.value : this.hostId,
+      runId: data.runId.present ? data.runId.value : this.runId,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      invocationId: data.invocationId.present
+          ? data.invocationId.value
+          : this.invocationId,
+      lifetime: data.lifetime.present ? data.lifetime.value : this.lifetime,
+      command: data.command.present ? data.command.value : this.command,
+      cwd: data.cwd.present ? data.cwd.value : this.cwd,
+      status: data.status.present ? data.status.value : this.status,
+      exitCode: data.exitCode.present ? data.exitCode.value : this.exitCode,
+      failure: data.failure.present ? data.failure.value : this.failure,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      finishedAt:
+          data.finishedAt.present ? data.finishedAt.value : this.finishedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentShellJobTableData(')
+          ..write('id: $id, ')
+          ..write('agentId: $agentId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('grantVersion: $grantVersion, ')
+          ..write('hostId: $hostId, ')
+          ..write('runId: $runId, ')
+          ..write('taskId: $taskId, ')
+          ..write('invocationId: $invocationId, ')
+          ..write('lifetime: $lifetime, ')
+          ..write('command: $command, ')
+          ..write('cwd: $cwd, ')
+          ..write('status: $status, ')
+          ..write('exitCode: $exitCode, ')
+          ..write('failure: $failure, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('finishedAt: $finishedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      agentId,
+      sessionId,
+      workspaceId,
+      grantVersion,
+      hostId,
+      runId,
+      taskId,
+      invocationId,
+      lifetime,
+      command,
+      cwd,
+      status,
+      exitCode,
+      failure,
+      startedAt,
+      finishedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentShellJobTableData &&
+          other.id == this.id &&
+          other.agentId == this.agentId &&
+          other.sessionId == this.sessionId &&
+          other.workspaceId == this.workspaceId &&
+          other.grantVersion == this.grantVersion &&
+          other.hostId == this.hostId &&
+          other.runId == this.runId &&
+          other.taskId == this.taskId &&
+          other.invocationId == this.invocationId &&
+          other.lifetime == this.lifetime &&
+          other.command == this.command &&
+          other.cwd == this.cwd &&
+          other.status == this.status &&
+          other.exitCode == this.exitCode &&
+          other.failure == this.failure &&
+          other.startedAt == this.startedAt &&
+          other.finishedAt == this.finishedAt);
+}
+
+class AgentShellJobTableCompanion
+    extends UpdateCompanion<AgentShellJobTableData> {
+  final Value<String> id;
+  final Value<String> agentId;
+  final Value<String> sessionId;
+  final Value<String> workspaceId;
+  final Value<String> grantVersion;
+  final Value<String> hostId;
+  final Value<String> runId;
+  final Value<String?> taskId;
+  final Value<String> invocationId;
+  final Value<String> lifetime;
+  final Value<String> command;
+  final Value<String> cwd;
+  final Value<String> status;
+  final Value<int?> exitCode;
+  final Value<String?> failure;
+  final Value<DateTime> startedAt;
+  final Value<DateTime?> finishedAt;
+  final Value<int> rowid;
+  const AgentShellJobTableCompanion({
+    this.id = const Value.absent(),
+    this.agentId = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.grantVersion = const Value.absent(),
+    this.hostId = const Value.absent(),
+    this.runId = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.invocationId = const Value.absent(),
+    this.lifetime = const Value.absent(),
+    this.command = const Value.absent(),
+    this.cwd = const Value.absent(),
+    this.status = const Value.absent(),
+    this.exitCode = const Value.absent(),
+    this.failure = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentShellJobTableCompanion.insert({
+    required String id,
+    required String agentId,
+    required String sessionId,
+    required String workspaceId,
+    required String grantVersion,
+    required String hostId,
+    required String runId,
+    this.taskId = const Value.absent(),
+    required String invocationId,
+    required String lifetime,
+    required String command,
+    required String cwd,
+    required String status,
+    this.exitCode = const Value.absent(),
+    this.failure = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        agentId = Value(agentId),
+        sessionId = Value(sessionId),
+        workspaceId = Value(workspaceId),
+        grantVersion = Value(grantVersion),
+        hostId = Value(hostId),
+        runId = Value(runId),
+        invocationId = Value(invocationId),
+        lifetime = Value(lifetime),
+        command = Value(command),
+        cwd = Value(cwd),
+        status = Value(status);
+  static Insertable<AgentShellJobTableData> custom({
+    Expression<String>? id,
+    Expression<String>? agentId,
+    Expression<String>? sessionId,
+    Expression<String>? workspaceId,
+    Expression<String>? grantVersion,
+    Expression<String>? hostId,
+    Expression<String>? runId,
+    Expression<String>? taskId,
+    Expression<String>? invocationId,
+    Expression<String>? lifetime,
+    Expression<String>? command,
+    Expression<String>? cwd,
+    Expression<String>? status,
+    Expression<int>? exitCode,
+    Expression<String>? failure,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? finishedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (agentId != null) 'agent_id': agentId,
+      if (sessionId != null) 'session_id': sessionId,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (grantVersion != null) 'grant_version': grantVersion,
+      if (hostId != null) 'host_id': hostId,
+      if (runId != null) 'run_id': runId,
+      if (taskId != null) 'task_id': taskId,
+      if (invocationId != null) 'invocation_id': invocationId,
+      if (lifetime != null) 'lifetime': lifetime,
+      if (command != null) 'command': command,
+      if (cwd != null) 'cwd': cwd,
+      if (status != null) 'status': status,
+      if (exitCode != null) 'exit_code': exitCode,
+      if (failure != null) 'failure': failure,
+      if (startedAt != null) 'started_at': startedAt,
+      if (finishedAt != null) 'finished_at': finishedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentShellJobTableCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? agentId,
+      Value<String>? sessionId,
+      Value<String>? workspaceId,
+      Value<String>? grantVersion,
+      Value<String>? hostId,
+      Value<String>? runId,
+      Value<String?>? taskId,
+      Value<String>? invocationId,
+      Value<String>? lifetime,
+      Value<String>? command,
+      Value<String>? cwd,
+      Value<String>? status,
+      Value<int?>? exitCode,
+      Value<String?>? failure,
+      Value<DateTime>? startedAt,
+      Value<DateTime?>? finishedAt,
+      Value<int>? rowid}) {
+    return AgentShellJobTableCompanion(
+      id: id ?? this.id,
+      agentId: agentId ?? this.agentId,
+      sessionId: sessionId ?? this.sessionId,
+      workspaceId: workspaceId ?? this.workspaceId,
+      grantVersion: grantVersion ?? this.grantVersion,
+      hostId: hostId ?? this.hostId,
+      runId: runId ?? this.runId,
+      taskId: taskId ?? this.taskId,
+      invocationId: invocationId ?? this.invocationId,
+      lifetime: lifetime ?? this.lifetime,
+      command: command ?? this.command,
+      cwd: cwd ?? this.cwd,
+      status: status ?? this.status,
+      exitCode: exitCode ?? this.exitCode,
+      failure: failure ?? this.failure,
+      startedAt: startedAt ?? this.startedAt,
+      finishedAt: finishedAt ?? this.finishedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (agentId.present) {
+      map['agent_id'] = Variable<String>(agentId.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (grantVersion.present) {
+      map['grant_version'] = Variable<String>(grantVersion.value);
+    }
+    if (hostId.present) {
+      map['host_id'] = Variable<String>(hostId.value);
+    }
+    if (runId.present) {
+      map['run_id'] = Variable<String>(runId.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (invocationId.present) {
+      map['invocation_id'] = Variable<String>(invocationId.value);
+    }
+    if (lifetime.present) {
+      map['lifetime'] = Variable<String>(lifetime.value);
+    }
+    if (command.present) {
+      map['command'] = Variable<String>(command.value);
+    }
+    if (cwd.present) {
+      map['cwd'] = Variable<String>(cwd.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (exitCode.present) {
+      map['exit_code'] = Variable<int>(exitCode.value);
+    }
+    if (failure.present) {
+      map['failure'] = Variable<String>(failure.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (finishedAt.present) {
+      map['finished_at'] = Variable<DateTime>(finishedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentShellJobTableCompanion(')
+          ..write('id: $id, ')
+          ..write('agentId: $agentId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('grantVersion: $grantVersion, ')
+          ..write('hostId: $hostId, ')
+          ..write('runId: $runId, ')
+          ..write('taskId: $taskId, ')
+          ..write('invocationId: $invocationId, ')
+          ..write('lifetime: $lifetime, ')
+          ..write('command: $command, ')
+          ..write('cwd: $cwd, ')
+          ..write('status: $status, ')
+          ..write('exitCode: $exitCode, ')
+          ..write('failure: $failure, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentShellLogTableTable extends AgentShellLogTable
+    with TableInfo<$AgentShellLogTableTable, AgentShellLogTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentShellLogTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _cursorMeta = const VerificationMeta('cursor');
+  @override
+  late final GeneratedColumn<int> cursor = GeneratedColumn<int>(
+      'cursor', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _jobIdMeta = const VerificationMeta('jobId');
+  @override
+  late final GeneratedColumn<String> jobId = GeneratedColumn<String>(
+      'job_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES agent_shell_job_table (id)'));
+  static const VerificationMeta _channelMeta =
+      const VerificationMeta('channel');
+  @override
+  late final GeneratedColumn<String> channel = GeneratedColumn<String>(
+      'channel', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<Uint8List> bytes = GeneratedColumn<Uint8List>(
+      'bytes', aliasedName, false,
+      type: DriftSqlType.blob, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [cursor, jobId, channel, bytes];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_shell_log_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentShellLogTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('cursor')) {
+      context.handle(_cursorMeta,
+          cursor.isAcceptableOrUnknown(data['cursor']!, _cursorMeta));
+    }
+    if (data.containsKey('job_id')) {
+      context.handle(
+          _jobIdMeta, jobId.isAcceptableOrUnknown(data['job_id']!, _jobIdMeta));
+    } else if (isInserting) {
+      context.missing(_jobIdMeta);
+    }
+    if (data.containsKey('channel')) {
+      context.handle(_channelMeta,
+          channel.isAcceptableOrUnknown(data['channel']!, _channelMeta));
+    } else if (isInserting) {
+      context.missing(_channelMeta);
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+          _bytesMeta, bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta));
+    } else if (isInserting) {
+      context.missing(_bytesMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {cursor};
+  @override
+  AgentShellLogTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentShellLogTableData(
+      cursor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}cursor'])!,
+      jobId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}job_id'])!,
+      channel: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}channel'])!,
+      bytes: attachedDatabase.typeMapping
+          .read(DriftSqlType.blob, data['${effectivePrefix}bytes'])!,
+    );
+  }
+
+  @override
+  $AgentShellLogTableTable createAlias(String alias) {
+    return $AgentShellLogTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentShellLogTableData extends DataClass
+    implements Insertable<AgentShellLogTableData> {
+  final int cursor;
+  final String jobId;
+  final String channel;
+  final Uint8List bytes;
+  const AgentShellLogTableData(
+      {required this.cursor,
+      required this.jobId,
+      required this.channel,
+      required this.bytes});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['cursor'] = Variable<int>(cursor);
+    map['job_id'] = Variable<String>(jobId);
+    map['channel'] = Variable<String>(channel);
+    map['bytes'] = Variable<Uint8List>(bytes);
+    return map;
+  }
+
+  AgentShellLogTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentShellLogTableCompanion(
+      cursor: Value(cursor),
+      jobId: Value(jobId),
+      channel: Value(channel),
+      bytes: Value(bytes),
+    );
+  }
+
+  factory AgentShellLogTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentShellLogTableData(
+      cursor: serializer.fromJson<int>(json['cursor']),
+      jobId: serializer.fromJson<String>(json['jobId']),
+      channel: serializer.fromJson<String>(json['channel']),
+      bytes: serializer.fromJson<Uint8List>(json['bytes']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'cursor': serializer.toJson<int>(cursor),
+      'jobId': serializer.toJson<String>(jobId),
+      'channel': serializer.toJson<String>(channel),
+      'bytes': serializer.toJson<Uint8List>(bytes),
+    };
+  }
+
+  AgentShellLogTableData copyWith(
+          {int? cursor, String? jobId, String? channel, Uint8List? bytes}) =>
+      AgentShellLogTableData(
+        cursor: cursor ?? this.cursor,
+        jobId: jobId ?? this.jobId,
+        channel: channel ?? this.channel,
+        bytes: bytes ?? this.bytes,
+      );
+  AgentShellLogTableData copyWithCompanion(AgentShellLogTableCompanion data) {
+    return AgentShellLogTableData(
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+      jobId: data.jobId.present ? data.jobId.value : this.jobId,
+      channel: data.channel.present ? data.channel.value : this.channel,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentShellLogTableData(')
+          ..write('cursor: $cursor, ')
+          ..write('jobId: $jobId, ')
+          ..write('channel: $channel, ')
+          ..write('bytes: $bytes')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(cursor, jobId, channel, $driftBlobEquality.hash(bytes));
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentShellLogTableData &&
+          other.cursor == this.cursor &&
+          other.jobId == this.jobId &&
+          other.channel == this.channel &&
+          $driftBlobEquality.equals(other.bytes, this.bytes));
+}
+
+class AgentShellLogTableCompanion
+    extends UpdateCompanion<AgentShellLogTableData> {
+  final Value<int> cursor;
+  final Value<String> jobId;
+  final Value<String> channel;
+  final Value<Uint8List> bytes;
+  const AgentShellLogTableCompanion({
+    this.cursor = const Value.absent(),
+    this.jobId = const Value.absent(),
+    this.channel = const Value.absent(),
+    this.bytes = const Value.absent(),
+  });
+  AgentShellLogTableCompanion.insert({
+    this.cursor = const Value.absent(),
+    required String jobId,
+    required String channel,
+    required Uint8List bytes,
+  })  : jobId = Value(jobId),
+        channel = Value(channel),
+        bytes = Value(bytes);
+  static Insertable<AgentShellLogTableData> custom({
+    Expression<int>? cursor,
+    Expression<String>? jobId,
+    Expression<String>? channel,
+    Expression<Uint8List>? bytes,
+  }) {
+    return RawValuesInsertable({
+      if (cursor != null) 'cursor': cursor,
+      if (jobId != null) 'job_id': jobId,
+      if (channel != null) 'channel': channel,
+      if (bytes != null) 'bytes': bytes,
+    });
+  }
+
+  AgentShellLogTableCompanion copyWith(
+      {Value<int>? cursor,
+      Value<String>? jobId,
+      Value<String>? channel,
+      Value<Uint8List>? bytes}) {
+    return AgentShellLogTableCompanion(
+      cursor: cursor ?? this.cursor,
+      jobId: jobId ?? this.jobId,
+      channel: channel ?? this.channel,
+      bytes: bytes ?? this.bytes,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (cursor.present) {
+      map['cursor'] = Variable<int>(cursor.value);
+    }
+    if (jobId.present) {
+      map['job_id'] = Variable<String>(jobId.value);
+    }
+    if (channel.present) {
+      map['channel'] = Variable<String>(channel.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<Uint8List>(bytes.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentShellLogTableCompanion(')
+          ..write('cursor: $cursor, ')
+          ..write('jobId: $jobId, ')
+          ..write('channel: $channel, ')
+          ..write('bytes: $bytes')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AgentSessionStateTableTable extends AgentSessionStateTable
     with TableInfo<$AgentSessionStateTableTable, AgentSessionStateTableData> {
   @override
@@ -11610,6 +17957,30 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $AgentDefinitionTableTable(this);
   late final $AgentMemoryTableTable agentMemoryTable =
       $AgentMemoryTableTable(this);
+  late final $AgentRunTableTable agentRunTable = $AgentRunTableTable(this);
+  late final $AgentRunEventTableTable agentRunEventTable =
+      $AgentRunEventTableTable(this);
+  late final $AgentCommandTableTable agentCommandTable =
+      $AgentCommandTableTable(this);
+  late final $AgentChildTableTable agentChildTable =
+      $AgentChildTableTable(this);
+  late final $AgentGoalTableTable agentGoalTable = $AgentGoalTableTable(this);
+  late final $AgentKnowledgeTableTable agentKnowledgeTable =
+      $AgentKnowledgeTableTable(this);
+  late final $AgentApprovalTableTable agentApprovalTable =
+      $AgentApprovalTableTable(this);
+  late final $AgentInvocationTableTable agentInvocationTable =
+      $AgentInvocationTableTable(this);
+  late final $AgentWorkspaceTableTable agentWorkspaceTable =
+      $AgentWorkspaceTableTable(this);
+  late final $AgentWorkspaceBindingTableTable agentWorkspaceBindingTable =
+      $AgentWorkspaceBindingTableTable(this);
+  late final $AgentArtifactTableTable agentArtifactTable =
+      $AgentArtifactTableTable(this);
+  late final $AgentShellJobTableTable agentShellJobTable =
+      $AgentShellJobTableTable(this);
+  late final $AgentShellLogTableTable agentShellLogTable =
+      $AgentShellLogTableTable(this);
   late final $AgentSessionStateTableTable agentSessionStateTable =
       $AgentSessionStateTableTable(this);
   late final $ChatMessageTableTable chatMessageTable =
@@ -11637,6 +18008,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SshHostsTable sshHosts = $SshHostsTable(this);
   late final $ShellProfilesTable shellProfiles = $ShellProfilesTable(this);
   late final $VncHostsTable vncHosts = $VncHostsTable(this);
+  late final Index agentKnowledgeKind = Index('agent_knowledge_kind',
+      'CREATE INDEX agent_knowledge_kind ON agent_knowledge_table (agent_id, kind, scope)');
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -11648,6 +18021,19 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         chatConversationTable,
         agentDefinitionTable,
         agentMemoryTable,
+        agentRunTable,
+        agentRunEventTable,
+        agentCommandTable,
+        agentChildTable,
+        agentGoalTable,
+        agentKnowledgeTable,
+        agentApprovalTable,
+        agentInvocationTable,
+        agentWorkspaceTable,
+        agentWorkspaceBindingTable,
+        agentArtifactTable,
+        agentShellJobTable,
+        agentShellLogTable,
         agentSessionStateTable,
         chatMessageTable,
         chatSettingsTable,
@@ -11662,7 +18048,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         sshKeys,
         sshHosts,
         shellProfiles,
-        vncHosts
+        vncHosts,
+        agentKnowledgeKind
       ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(
@@ -13183,6 +19570,3755 @@ typedef $$AgentMemoryTableTableProcessedTableManager = ProcessedTableManager<
     ),
     AgentMemoryTableData,
     PrefetchHooks Function()>;
+typedef $$AgentRunTableTableCreateCompanionBuilder = AgentRunTableCompanion
+    Function({
+  Value<int> sequence,
+  Value<String?> goalId,
+  Value<String?> instanceId,
+  Value<String?> parentRunId,
+  required String runId,
+  required String sessionId,
+  required String agentId,
+  required String requestHash,
+  required String requestJson,
+  required String status,
+  Value<bool> stopRequested,
+  Value<int> ownerEpoch,
+  Value<int> revision,
+});
+typedef $$AgentRunTableTableUpdateCompanionBuilder = AgentRunTableCompanion
+    Function({
+  Value<int> sequence,
+  Value<String?> goalId,
+  Value<String?> instanceId,
+  Value<String?> parentRunId,
+  Value<String> runId,
+  Value<String> sessionId,
+  Value<String> agentId,
+  Value<String> requestHash,
+  Value<String> requestJson,
+  Value<String> status,
+  Value<bool> stopRequested,
+  Value<int> ownerEpoch,
+  Value<int> revision,
+});
+
+final class $$AgentRunTableTableReferences extends BaseReferences<_$AppDatabase,
+    $AgentRunTableTable, AgentRunTableData> {
+  $$AgentRunTableTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$AgentRunEventTableTable,
+      List<AgentRunEventTableData>> _agentRunEventTableRefsTable(
+          _$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.agentRunEventTable,
+          aliasName: 'agent_run_table__run_id__agent_run_event_table__run_id');
+
+  $$AgentRunEventTableTableProcessedTableManager get agentRunEventTableRefs {
+    final manager = $$AgentRunEventTableTableTableManager(
+            $_db, $_db.agentRunEventTable)
+        .filter(
+            (f) => f.runId.runId.sqlEquals($_itemColumn<String>('run_id')!));
+
+    final cache =
+        $_typedResult.readTableOrNull(_agentRunEventTableRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$AgentRunTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentRunTableTable> {
+  $$AgentRunTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get sequence => $composableBuilder(
+      column: $table.sequence, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get goalId => $composableBuilder(
+      column: $table.goalId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get instanceId => $composableBuilder(
+      column: $table.instanceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get parentRunId => $composableBuilder(
+      column: $table.parentRunId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get runId => $composableBuilder(
+      column: $table.runId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get requestHash => $composableBuilder(
+      column: $table.requestHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get requestJson => $composableBuilder(
+      column: $table.requestJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get stopRequested => $composableBuilder(
+      column: $table.stopRequested, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get ownerEpoch => $composableBuilder(
+      column: $table.ownerEpoch, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get revision => $composableBuilder(
+      column: $table.revision, builder: (column) => ColumnFilters(column));
+
+  Expression<bool> agentRunEventTableRefs(
+      Expression<bool> Function($$AgentRunEventTableTableFilterComposer f) f) {
+    final $$AgentRunEventTableTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.runId,
+        referencedTable: $db.agentRunEventTable,
+        getReferencedColumn: (t) => t.runId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AgentRunEventTableTableFilterComposer(
+              $db: $db,
+              $table: $db.agentRunEventTable,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$AgentRunTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentRunTableTable> {
+  $$AgentRunTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get sequence => $composableBuilder(
+      column: $table.sequence, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get goalId => $composableBuilder(
+      column: $table.goalId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get instanceId => $composableBuilder(
+      column: $table.instanceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get parentRunId => $composableBuilder(
+      column: $table.parentRunId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get runId => $composableBuilder(
+      column: $table.runId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get requestHash => $composableBuilder(
+      column: $table.requestHash, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get requestJson => $composableBuilder(
+      column: $table.requestJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get stopRequested => $composableBuilder(
+      column: $table.stopRequested,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get ownerEpoch => $composableBuilder(
+      column: $table.ownerEpoch, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+      column: $table.revision, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentRunTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentRunTableTable> {
+  $$AgentRunTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<String> get goalId =>
+      $composableBuilder(column: $table.goalId, builder: (column) => column);
+
+  GeneratedColumn<String> get instanceId => $composableBuilder(
+      column: $table.instanceId, builder: (column) => column);
+
+  GeneratedColumn<String> get parentRunId => $composableBuilder(
+      column: $table.parentRunId, builder: (column) => column);
+
+  GeneratedColumn<String> get runId =>
+      $composableBuilder(column: $table.runId, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get agentId =>
+      $composableBuilder(column: $table.agentId, builder: (column) => column);
+
+  GeneratedColumn<String> get requestHash => $composableBuilder(
+      column: $table.requestHash, builder: (column) => column);
+
+  GeneratedColumn<String> get requestJson => $composableBuilder(
+      column: $table.requestJson, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<bool> get stopRequested => $composableBuilder(
+      column: $table.stopRequested, builder: (column) => column);
+
+  GeneratedColumn<int> get ownerEpoch => $composableBuilder(
+      column: $table.ownerEpoch, builder: (column) => column);
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  Expression<T> agentRunEventTableRefs<T extends Object>(
+      Expression<T> Function($$AgentRunEventTableTableAnnotationComposer a) f) {
+    final $$AgentRunEventTableTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.runId,
+            referencedTable: $db.agentRunEventTable,
+            getReferencedColumn: (t) => t.runId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$AgentRunEventTableTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.agentRunEventTable,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
+}
+
+class $$AgentRunTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentRunTableTable,
+    AgentRunTableData,
+    $$AgentRunTableTableFilterComposer,
+    $$AgentRunTableTableOrderingComposer,
+    $$AgentRunTableTableAnnotationComposer,
+    $$AgentRunTableTableCreateCompanionBuilder,
+    $$AgentRunTableTableUpdateCompanionBuilder,
+    (AgentRunTableData, $$AgentRunTableTableReferences),
+    AgentRunTableData,
+    PrefetchHooks Function({bool agentRunEventTableRefs})> {
+  $$AgentRunTableTableTableManager(_$AppDatabase db, $AgentRunTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentRunTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentRunTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentRunTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> sequence = const Value.absent(),
+            Value<String?> goalId = const Value.absent(),
+            Value<String?> instanceId = const Value.absent(),
+            Value<String?> parentRunId = const Value.absent(),
+            Value<String> runId = const Value.absent(),
+            Value<String> sessionId = const Value.absent(),
+            Value<String> agentId = const Value.absent(),
+            Value<String> requestHash = const Value.absent(),
+            Value<String> requestJson = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<bool> stopRequested = const Value.absent(),
+            Value<int> ownerEpoch = const Value.absent(),
+            Value<int> revision = const Value.absent(),
+          }) =>
+              AgentRunTableCompanion(
+            sequence: sequence,
+            goalId: goalId,
+            instanceId: instanceId,
+            parentRunId: parentRunId,
+            runId: runId,
+            sessionId: sessionId,
+            agentId: agentId,
+            requestHash: requestHash,
+            requestJson: requestJson,
+            status: status,
+            stopRequested: stopRequested,
+            ownerEpoch: ownerEpoch,
+            revision: revision,
+          ),
+          createCompanionCallback: ({
+            Value<int> sequence = const Value.absent(),
+            Value<String?> goalId = const Value.absent(),
+            Value<String?> instanceId = const Value.absent(),
+            Value<String?> parentRunId = const Value.absent(),
+            required String runId,
+            required String sessionId,
+            required String agentId,
+            required String requestHash,
+            required String requestJson,
+            required String status,
+            Value<bool> stopRequested = const Value.absent(),
+            Value<int> ownerEpoch = const Value.absent(),
+            Value<int> revision = const Value.absent(),
+          }) =>
+              AgentRunTableCompanion.insert(
+            sequence: sequence,
+            goalId: goalId,
+            instanceId: instanceId,
+            parentRunId: parentRunId,
+            runId: runId,
+            sessionId: sessionId,
+            agentId: agentId,
+            requestHash: requestHash,
+            requestJson: requestJson,
+            status: status,
+            stopRequested: stopRequested,
+            ownerEpoch: ownerEpoch,
+            revision: revision,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentRunTableTable, AgentRunTableData>(table),
+                    $$AgentRunTableTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({agentRunEventTableRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (agentRunEventTableRefs) db.agentRunEventTable
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (agentRunEventTableRefs)
+                    await $_getPrefetchedDataByColumns<
+                            AgentRunTableData,
+                            $AgentRunTableTable,
+                            AgentRunEventTableData,
+                            $AgentRunEventTableTable>(
+                        currentTable: table,
+                        referencedTable: $$AgentRunTableTableReferences
+                            ._agentRunEventTableRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$AgentRunTableTableReferences(db, table, p0)
+                                .agentRunEventTableRefs,
+                        currentColumn: 'run_id',
+                        referencedColumn: 'run_id',
+                        typedResults: items)
+                ];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$AgentRunTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentRunTableTable,
+    AgentRunTableData,
+    $$AgentRunTableTableFilterComposer,
+    $$AgentRunTableTableOrderingComposer,
+    $$AgentRunTableTableAnnotationComposer,
+    $$AgentRunTableTableCreateCompanionBuilder,
+    $$AgentRunTableTableUpdateCompanionBuilder,
+    (AgentRunTableData, $$AgentRunTableTableReferences),
+    AgentRunTableData,
+    PrefetchHooks Function({bool agentRunEventTableRefs})>;
+typedef $$AgentRunEventTableTableCreateCompanionBuilder
+    = AgentRunEventTableCompanion Function({
+  Value<int> cursor,
+  required String runId,
+  required int revision,
+  required int ownerEpoch,
+  required String eventJson,
+});
+typedef $$AgentRunEventTableTableUpdateCompanionBuilder
+    = AgentRunEventTableCompanion Function({
+  Value<int> cursor,
+  Value<String> runId,
+  Value<int> revision,
+  Value<int> ownerEpoch,
+  Value<String> eventJson,
+});
+
+final class $$AgentRunEventTableTableReferences extends BaseReferences<
+    _$AppDatabase, $AgentRunEventTableTable, AgentRunEventTableData> {
+  $$AgentRunEventTableTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $AgentRunTableTable _runIdTable(_$AppDatabase db) => db.agentRunTable
+      .createAlias('agent_run_event_table__run_id__agent_run_table__run_id');
+
+  $$AgentRunTableTableProcessedTableManager get runId {
+    final $_column = $_itemColumn<String>('run_id')!;
+
+    final manager = $$AgentRunTableTableTableManager($_db, $_db.agentRunTable)
+        .filter((f) => f.runId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_runIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$AgentRunEventTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentRunEventTableTable> {
+  $$AgentRunEventTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get cursor => $composableBuilder(
+      column: $table.cursor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get revision => $composableBuilder(
+      column: $table.revision, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get ownerEpoch => $composableBuilder(
+      column: $table.ownerEpoch, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get eventJson => $composableBuilder(
+      column: $table.eventJson, builder: (column) => ColumnFilters(column));
+
+  $$AgentRunTableTableFilterComposer get runId {
+    final $$AgentRunTableTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.runId,
+        referencedTable: $db.agentRunTable,
+        getReferencedColumn: (t) => t.runId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AgentRunTableTableFilterComposer(
+              $db: $db,
+              $table: $db.agentRunTable,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$AgentRunEventTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentRunEventTableTable> {
+  $$AgentRunEventTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get cursor => $composableBuilder(
+      column: $table.cursor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+      column: $table.revision, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get ownerEpoch => $composableBuilder(
+      column: $table.ownerEpoch, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get eventJson => $composableBuilder(
+      column: $table.eventJson, builder: (column) => ColumnOrderings(column));
+
+  $$AgentRunTableTableOrderingComposer get runId {
+    final $$AgentRunTableTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.runId,
+        referencedTable: $db.agentRunTable,
+        getReferencedColumn: (t) => t.runId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AgentRunTableTableOrderingComposer(
+              $db: $db,
+              $table: $db.agentRunTable,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$AgentRunEventTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentRunEventTableTable> {
+  $$AgentRunEventTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get cursor =>
+      $composableBuilder(column: $table.cursor, builder: (column) => column);
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<int> get ownerEpoch => $composableBuilder(
+      column: $table.ownerEpoch, builder: (column) => column);
+
+  GeneratedColumn<String> get eventJson =>
+      $composableBuilder(column: $table.eventJson, builder: (column) => column);
+
+  $$AgentRunTableTableAnnotationComposer get runId {
+    final $$AgentRunTableTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.runId,
+        referencedTable: $db.agentRunTable,
+        getReferencedColumn: (t) => t.runId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AgentRunTableTableAnnotationComposer(
+              $db: $db,
+              $table: $db.agentRunTable,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$AgentRunEventTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentRunEventTableTable,
+    AgentRunEventTableData,
+    $$AgentRunEventTableTableFilterComposer,
+    $$AgentRunEventTableTableOrderingComposer,
+    $$AgentRunEventTableTableAnnotationComposer,
+    $$AgentRunEventTableTableCreateCompanionBuilder,
+    $$AgentRunEventTableTableUpdateCompanionBuilder,
+    (AgentRunEventTableData, $$AgentRunEventTableTableReferences),
+    AgentRunEventTableData,
+    PrefetchHooks Function({bool runId})> {
+  $$AgentRunEventTableTableTableManager(
+      _$AppDatabase db, $AgentRunEventTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentRunEventTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentRunEventTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentRunEventTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> cursor = const Value.absent(),
+            Value<String> runId = const Value.absent(),
+            Value<int> revision = const Value.absent(),
+            Value<int> ownerEpoch = const Value.absent(),
+            Value<String> eventJson = const Value.absent(),
+          }) =>
+              AgentRunEventTableCompanion(
+            cursor: cursor,
+            runId: runId,
+            revision: revision,
+            ownerEpoch: ownerEpoch,
+            eventJson: eventJson,
+          ),
+          createCompanionCallback: ({
+            Value<int> cursor = const Value.absent(),
+            required String runId,
+            required int revision,
+            required int ownerEpoch,
+            required String eventJson,
+          }) =>
+              AgentRunEventTableCompanion.insert(
+            cursor: cursor,
+            runId: runId,
+            revision: revision,
+            ownerEpoch: ownerEpoch,
+            eventJson: eventJson,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentRunEventTableTable,
+                        AgentRunEventTableData>(table),
+                    $$AgentRunEventTableTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({runId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (runId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.runId,
+                    referencedTable:
+                        $$AgentRunEventTableTableReferences._runIdTable(db),
+                    referencedColumn: $$AgentRunEventTableTableReferences
+                        ._runIdTable(db)
+                        .runId,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$AgentRunEventTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentRunEventTableTable,
+    AgentRunEventTableData,
+    $$AgentRunEventTableTableFilterComposer,
+    $$AgentRunEventTableTableOrderingComposer,
+    $$AgentRunEventTableTableAnnotationComposer,
+    $$AgentRunEventTableTableCreateCompanionBuilder,
+    $$AgentRunEventTableTableUpdateCompanionBuilder,
+    (AgentRunEventTableData, $$AgentRunEventTableTableReferences),
+    AgentRunEventTableData,
+    PrefetchHooks Function({bool runId})>;
+typedef $$AgentCommandTableTableCreateCompanionBuilder
+    = AgentCommandTableCompanion Function({
+  Value<int> sequence,
+  required String commandId,
+  required String goalId,
+  Value<String?> appliedRunId,
+  required String caller,
+  required String kind,
+  required String payloadJson,
+  required String status,
+});
+typedef $$AgentCommandTableTableUpdateCompanionBuilder
+    = AgentCommandTableCompanion Function({
+  Value<int> sequence,
+  Value<String> commandId,
+  Value<String> goalId,
+  Value<String?> appliedRunId,
+  Value<String> caller,
+  Value<String> kind,
+  Value<String> payloadJson,
+  Value<String> status,
+});
+
+class $$AgentCommandTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentCommandTableTable> {
+  $$AgentCommandTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get sequence => $composableBuilder(
+      column: $table.sequence, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get commandId => $composableBuilder(
+      column: $table.commandId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get goalId => $composableBuilder(
+      column: $table.goalId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get appliedRunId => $composableBuilder(
+      column: $table.appliedRunId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get caller => $composableBuilder(
+      column: $table.caller, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+}
+
+class $$AgentCommandTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentCommandTableTable> {
+  $$AgentCommandTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get sequence => $composableBuilder(
+      column: $table.sequence, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get commandId => $composableBuilder(
+      column: $table.commandId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get goalId => $composableBuilder(
+      column: $table.goalId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get appliedRunId => $composableBuilder(
+      column: $table.appliedRunId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get caller => $composableBuilder(
+      column: $table.caller, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentCommandTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentCommandTableTable> {
+  $$AgentCommandTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<String> get commandId =>
+      $composableBuilder(column: $table.commandId, builder: (column) => column);
+
+  GeneratedColumn<String> get goalId =>
+      $composableBuilder(column: $table.goalId, builder: (column) => column);
+
+  GeneratedColumn<String> get appliedRunId => $composableBuilder(
+      column: $table.appliedRunId, builder: (column) => column);
+
+  GeneratedColumn<String> get caller =>
+      $composableBuilder(column: $table.caller, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+}
+
+class $$AgentCommandTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentCommandTableTable,
+    AgentCommandTableData,
+    $$AgentCommandTableTableFilterComposer,
+    $$AgentCommandTableTableOrderingComposer,
+    $$AgentCommandTableTableAnnotationComposer,
+    $$AgentCommandTableTableCreateCompanionBuilder,
+    $$AgentCommandTableTableUpdateCompanionBuilder,
+    (
+      AgentCommandTableData,
+      BaseReferences<_$AppDatabase, $AgentCommandTableTable,
+          AgentCommandTableData>
+    ),
+    AgentCommandTableData,
+    PrefetchHooks Function()> {
+  $$AgentCommandTableTableTableManager(
+      _$AppDatabase db, $AgentCommandTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentCommandTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentCommandTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentCommandTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> sequence = const Value.absent(),
+            Value<String> commandId = const Value.absent(),
+            Value<String> goalId = const Value.absent(),
+            Value<String?> appliedRunId = const Value.absent(),
+            Value<String> caller = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<String> payloadJson = const Value.absent(),
+            Value<String> status = const Value.absent(),
+          }) =>
+              AgentCommandTableCompanion(
+            sequence: sequence,
+            commandId: commandId,
+            goalId: goalId,
+            appliedRunId: appliedRunId,
+            caller: caller,
+            kind: kind,
+            payloadJson: payloadJson,
+            status: status,
+          ),
+          createCompanionCallback: ({
+            Value<int> sequence = const Value.absent(),
+            required String commandId,
+            required String goalId,
+            Value<String?> appliedRunId = const Value.absent(),
+            required String caller,
+            required String kind,
+            required String payloadJson,
+            required String status,
+          }) =>
+              AgentCommandTableCompanion.insert(
+            sequence: sequence,
+            commandId: commandId,
+            goalId: goalId,
+            appliedRunId: appliedRunId,
+            caller: caller,
+            kind: kind,
+            payloadJson: payloadJson,
+            status: status,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentCommandTableTable, AgentCommandTableData>(
+                        table),
+                    BaseReferences<_$AppDatabase, $AgentCommandTableTable,
+                        AgentCommandTableData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AgentCommandTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentCommandTableTable,
+    AgentCommandTableData,
+    $$AgentCommandTableTableFilterComposer,
+    $$AgentCommandTableTableOrderingComposer,
+    $$AgentCommandTableTableAnnotationComposer,
+    $$AgentCommandTableTableCreateCompanionBuilder,
+    $$AgentCommandTableTableUpdateCompanionBuilder,
+    (
+      AgentCommandTableData,
+      BaseReferences<_$AppDatabase, $AgentCommandTableTable,
+          AgentCommandTableData>
+    ),
+    AgentCommandTableData,
+    PrefetchHooks Function()>;
+typedef $$AgentChildTableTableCreateCompanionBuilder = AgentChildTableCompanion
+    Function({
+  required String id,
+  required String parentRunId,
+  required String rootRunId,
+  required String spawnId,
+  required String sessionId,
+  required String agentId,
+  required String role,
+  required String prompt,
+  required String currentRunId,
+  required int depth,
+  Value<int> rowid,
+});
+typedef $$AgentChildTableTableUpdateCompanionBuilder = AgentChildTableCompanion
+    Function({
+  Value<String> id,
+  Value<String> parentRunId,
+  Value<String> rootRunId,
+  Value<String> spawnId,
+  Value<String> sessionId,
+  Value<String> agentId,
+  Value<String> role,
+  Value<String> prompt,
+  Value<String> currentRunId,
+  Value<int> depth,
+  Value<int> rowid,
+});
+
+class $$AgentChildTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentChildTableTable> {
+  $$AgentChildTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get parentRunId => $composableBuilder(
+      column: $table.parentRunId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get rootRunId => $composableBuilder(
+      column: $table.rootRunId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get spawnId => $composableBuilder(
+      column: $table.spawnId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get role => $composableBuilder(
+      column: $table.role, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get prompt => $composableBuilder(
+      column: $table.prompt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get currentRunId => $composableBuilder(
+      column: $table.currentRunId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get depth => $composableBuilder(
+      column: $table.depth, builder: (column) => ColumnFilters(column));
+}
+
+class $$AgentChildTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentChildTableTable> {
+  $$AgentChildTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get parentRunId => $composableBuilder(
+      column: $table.parentRunId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get rootRunId => $composableBuilder(
+      column: $table.rootRunId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get spawnId => $composableBuilder(
+      column: $table.spawnId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get role => $composableBuilder(
+      column: $table.role, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get prompt => $composableBuilder(
+      column: $table.prompt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get currentRunId => $composableBuilder(
+      column: $table.currentRunId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get depth => $composableBuilder(
+      column: $table.depth, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentChildTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentChildTableTable> {
+  $$AgentChildTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get parentRunId => $composableBuilder(
+      column: $table.parentRunId, builder: (column) => column);
+
+  GeneratedColumn<String> get rootRunId =>
+      $composableBuilder(column: $table.rootRunId, builder: (column) => column);
+
+  GeneratedColumn<String> get spawnId =>
+      $composableBuilder(column: $table.spawnId, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get agentId =>
+      $composableBuilder(column: $table.agentId, builder: (column) => column);
+
+  GeneratedColumn<String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<String> get prompt =>
+      $composableBuilder(column: $table.prompt, builder: (column) => column);
+
+  GeneratedColumn<String> get currentRunId => $composableBuilder(
+      column: $table.currentRunId, builder: (column) => column);
+
+  GeneratedColumn<int> get depth =>
+      $composableBuilder(column: $table.depth, builder: (column) => column);
+}
+
+class $$AgentChildTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentChildTableTable,
+    AgentChildTableData,
+    $$AgentChildTableTableFilterComposer,
+    $$AgentChildTableTableOrderingComposer,
+    $$AgentChildTableTableAnnotationComposer,
+    $$AgentChildTableTableCreateCompanionBuilder,
+    $$AgentChildTableTableUpdateCompanionBuilder,
+    (
+      AgentChildTableData,
+      BaseReferences<_$AppDatabase, $AgentChildTableTable, AgentChildTableData>
+    ),
+    AgentChildTableData,
+    PrefetchHooks Function()> {
+  $$AgentChildTableTableTableManager(
+      _$AppDatabase db, $AgentChildTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentChildTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentChildTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentChildTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> parentRunId = const Value.absent(),
+            Value<String> rootRunId = const Value.absent(),
+            Value<String> spawnId = const Value.absent(),
+            Value<String> sessionId = const Value.absent(),
+            Value<String> agentId = const Value.absent(),
+            Value<String> role = const Value.absent(),
+            Value<String> prompt = const Value.absent(),
+            Value<String> currentRunId = const Value.absent(),
+            Value<int> depth = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentChildTableCompanion(
+            id: id,
+            parentRunId: parentRunId,
+            rootRunId: rootRunId,
+            spawnId: spawnId,
+            sessionId: sessionId,
+            agentId: agentId,
+            role: role,
+            prompt: prompt,
+            currentRunId: currentRunId,
+            depth: depth,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String parentRunId,
+            required String rootRunId,
+            required String spawnId,
+            required String sessionId,
+            required String agentId,
+            required String role,
+            required String prompt,
+            required String currentRunId,
+            required int depth,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentChildTableCompanion.insert(
+            id: id,
+            parentRunId: parentRunId,
+            rootRunId: rootRunId,
+            spawnId: spawnId,
+            sessionId: sessionId,
+            agentId: agentId,
+            role: role,
+            prompt: prompt,
+            currentRunId: currentRunId,
+            depth: depth,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentChildTableTable, AgentChildTableData>(
+                        table),
+                    BaseReferences<_$AppDatabase, $AgentChildTableTable,
+                        AgentChildTableData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AgentChildTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentChildTableTable,
+    AgentChildTableData,
+    $$AgentChildTableTableFilterComposer,
+    $$AgentChildTableTableOrderingComposer,
+    $$AgentChildTableTableAnnotationComposer,
+    $$AgentChildTableTableCreateCompanionBuilder,
+    $$AgentChildTableTableUpdateCompanionBuilder,
+    (
+      AgentChildTableData,
+      BaseReferences<_$AppDatabase, $AgentChildTableTable, AgentChildTableData>
+    ),
+    AgentChildTableData,
+    PrefetchHooks Function()>;
+typedef $$AgentGoalTableTableCreateCompanionBuilder = AgentGoalTableCompanion
+    Function({
+  required String id,
+  required String agentId,
+  required String sessionId,
+  Value<String?> workspaceId,
+  required String contractJson,
+  required String planJson,
+  required String budgetJson,
+  required String checksJson,
+  Value<String?> waitJson,
+  required String status,
+  Value<String?> activeRunId,
+  required String modelConfigJson,
+  Value<int> revision,
+  Value<int> attempts,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+typedef $$AgentGoalTableTableUpdateCompanionBuilder = AgentGoalTableCompanion
+    Function({
+  Value<String> id,
+  Value<String> agentId,
+  Value<String> sessionId,
+  Value<String?> workspaceId,
+  Value<String> contractJson,
+  Value<String> planJson,
+  Value<String> budgetJson,
+  Value<String> checksJson,
+  Value<String?> waitJson,
+  Value<String> status,
+  Value<String?> activeRunId,
+  Value<String> modelConfigJson,
+  Value<int> revision,
+  Value<int> attempts,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$AgentGoalTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentGoalTableTable> {
+  $$AgentGoalTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+      column: $table.workspaceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get contractJson => $composableBuilder(
+      column: $table.contractJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get planJson => $composableBuilder(
+      column: $table.planJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get budgetJson => $composableBuilder(
+      column: $table.budgetJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get checksJson => $composableBuilder(
+      column: $table.checksJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get waitJson => $composableBuilder(
+      column: $table.waitJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get activeRunId => $composableBuilder(
+      column: $table.activeRunId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get modelConfigJson => $composableBuilder(
+      column: $table.modelConfigJson,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get revision => $composableBuilder(
+      column: $table.revision, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+      column: $table.attempts, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$AgentGoalTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentGoalTableTable> {
+  $$AgentGoalTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+      column: $table.workspaceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get contractJson => $composableBuilder(
+      column: $table.contractJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get planJson => $composableBuilder(
+      column: $table.planJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get budgetJson => $composableBuilder(
+      column: $table.budgetJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get checksJson => $composableBuilder(
+      column: $table.checksJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get waitJson => $composableBuilder(
+      column: $table.waitJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get activeRunId => $composableBuilder(
+      column: $table.activeRunId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get modelConfigJson => $composableBuilder(
+      column: $table.modelConfigJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+      column: $table.revision, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+      column: $table.attempts, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentGoalTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentGoalTableTable> {
+  $$AgentGoalTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get agentId =>
+      $composableBuilder(column: $table.agentId, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+      column: $table.workspaceId, builder: (column) => column);
+
+  GeneratedColumn<String> get contractJson => $composableBuilder(
+      column: $table.contractJson, builder: (column) => column);
+
+  GeneratedColumn<String> get planJson =>
+      $composableBuilder(column: $table.planJson, builder: (column) => column);
+
+  GeneratedColumn<String> get budgetJson => $composableBuilder(
+      column: $table.budgetJson, builder: (column) => column);
+
+  GeneratedColumn<String> get checksJson => $composableBuilder(
+      column: $table.checksJson, builder: (column) => column);
+
+  GeneratedColumn<String> get waitJson =>
+      $composableBuilder(column: $table.waitJson, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get activeRunId => $composableBuilder(
+      column: $table.activeRunId, builder: (column) => column);
+
+  GeneratedColumn<String> get modelConfigJson => $composableBuilder(
+      column: $table.modelConfigJson, builder: (column) => column);
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$AgentGoalTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentGoalTableTable,
+    AgentGoalTableData,
+    $$AgentGoalTableTableFilterComposer,
+    $$AgentGoalTableTableOrderingComposer,
+    $$AgentGoalTableTableAnnotationComposer,
+    $$AgentGoalTableTableCreateCompanionBuilder,
+    $$AgentGoalTableTableUpdateCompanionBuilder,
+    (
+      AgentGoalTableData,
+      BaseReferences<_$AppDatabase, $AgentGoalTableTable, AgentGoalTableData>
+    ),
+    AgentGoalTableData,
+    PrefetchHooks Function()> {
+  $$AgentGoalTableTableTableManager(
+      _$AppDatabase db, $AgentGoalTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentGoalTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentGoalTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentGoalTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> agentId = const Value.absent(),
+            Value<String> sessionId = const Value.absent(),
+            Value<String?> workspaceId = const Value.absent(),
+            Value<String> contractJson = const Value.absent(),
+            Value<String> planJson = const Value.absent(),
+            Value<String> budgetJson = const Value.absent(),
+            Value<String> checksJson = const Value.absent(),
+            Value<String?> waitJson = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<String?> activeRunId = const Value.absent(),
+            Value<String> modelConfigJson = const Value.absent(),
+            Value<int> revision = const Value.absent(),
+            Value<int> attempts = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentGoalTableCompanion(
+            id: id,
+            agentId: agentId,
+            sessionId: sessionId,
+            workspaceId: workspaceId,
+            contractJson: contractJson,
+            planJson: planJson,
+            budgetJson: budgetJson,
+            checksJson: checksJson,
+            waitJson: waitJson,
+            status: status,
+            activeRunId: activeRunId,
+            modelConfigJson: modelConfigJson,
+            revision: revision,
+            attempts: attempts,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String agentId,
+            required String sessionId,
+            Value<String?> workspaceId = const Value.absent(),
+            required String contractJson,
+            required String planJson,
+            required String budgetJson,
+            required String checksJson,
+            Value<String?> waitJson = const Value.absent(),
+            required String status,
+            Value<String?> activeRunId = const Value.absent(),
+            required String modelConfigJson,
+            Value<int> revision = const Value.absent(),
+            Value<int> attempts = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentGoalTableCompanion.insert(
+            id: id,
+            agentId: agentId,
+            sessionId: sessionId,
+            workspaceId: workspaceId,
+            contractJson: contractJson,
+            planJson: planJson,
+            budgetJson: budgetJson,
+            checksJson: checksJson,
+            waitJson: waitJson,
+            status: status,
+            activeRunId: activeRunId,
+            modelConfigJson: modelConfigJson,
+            revision: revision,
+            attempts: attempts,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentGoalTableTable, AgentGoalTableData>(
+                        table),
+                    BaseReferences<_$AppDatabase, $AgentGoalTableTable,
+                        AgentGoalTableData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AgentGoalTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentGoalTableTable,
+    AgentGoalTableData,
+    $$AgentGoalTableTableFilterComposer,
+    $$AgentGoalTableTableOrderingComposer,
+    $$AgentGoalTableTableAnnotationComposer,
+    $$AgentGoalTableTableCreateCompanionBuilder,
+    $$AgentGoalTableTableUpdateCompanionBuilder,
+    (
+      AgentGoalTableData,
+      BaseReferences<_$AppDatabase, $AgentGoalTableTable, AgentGoalTableData>
+    ),
+    AgentGoalTableData,
+    PrefetchHooks Function()>;
+typedef $$AgentKnowledgeTableTableCreateCompanionBuilder
+    = AgentKnowledgeTableCompanion Function({
+  required String agentId,
+  required String id,
+  required String kind,
+  required String scope,
+  required int revision,
+  required String payloadJson,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+typedef $$AgentKnowledgeTableTableUpdateCompanionBuilder
+    = AgentKnowledgeTableCompanion Function({
+  Value<String> agentId,
+  Value<String> id,
+  Value<String> kind,
+  Value<String> scope,
+  Value<int> revision,
+  Value<String> payloadJson,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$AgentKnowledgeTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentKnowledgeTableTable> {
+  $$AgentKnowledgeTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get scope => $composableBuilder(
+      column: $table.scope, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get revision => $composableBuilder(
+      column: $table.revision, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$AgentKnowledgeTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentKnowledgeTableTable> {
+  $$AgentKnowledgeTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get scope => $composableBuilder(
+      column: $table.scope, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+      column: $table.revision, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentKnowledgeTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentKnowledgeTableTable> {
+  $$AgentKnowledgeTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get agentId =>
+      $composableBuilder(column: $table.agentId, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$AgentKnowledgeTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentKnowledgeTableTable,
+    AgentKnowledgeTableData,
+    $$AgentKnowledgeTableTableFilterComposer,
+    $$AgentKnowledgeTableTableOrderingComposer,
+    $$AgentKnowledgeTableTableAnnotationComposer,
+    $$AgentKnowledgeTableTableCreateCompanionBuilder,
+    $$AgentKnowledgeTableTableUpdateCompanionBuilder,
+    (
+      AgentKnowledgeTableData,
+      BaseReferences<_$AppDatabase, $AgentKnowledgeTableTable,
+          AgentKnowledgeTableData>
+    ),
+    AgentKnowledgeTableData,
+    PrefetchHooks Function()> {
+  $$AgentKnowledgeTableTableTableManager(
+      _$AppDatabase db, $AgentKnowledgeTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentKnowledgeTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentKnowledgeTableTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentKnowledgeTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> agentId = const Value.absent(),
+            Value<String> id = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<String> scope = const Value.absent(),
+            Value<int> revision = const Value.absent(),
+            Value<String> payloadJson = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentKnowledgeTableCompanion(
+            agentId: agentId,
+            id: id,
+            kind: kind,
+            scope: scope,
+            revision: revision,
+            payloadJson: payloadJson,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String agentId,
+            required String id,
+            required String kind,
+            required String scope,
+            required int revision,
+            required String payloadJson,
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentKnowledgeTableCompanion.insert(
+            agentId: agentId,
+            id: id,
+            kind: kind,
+            scope: scope,
+            revision: revision,
+            payloadJson: payloadJson,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentKnowledgeTableTable,
+                        AgentKnowledgeTableData>(table),
+                    BaseReferences<_$AppDatabase, $AgentKnowledgeTableTable,
+                        AgentKnowledgeTableData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AgentKnowledgeTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentKnowledgeTableTable,
+    AgentKnowledgeTableData,
+    $$AgentKnowledgeTableTableFilterComposer,
+    $$AgentKnowledgeTableTableOrderingComposer,
+    $$AgentKnowledgeTableTableAnnotationComposer,
+    $$AgentKnowledgeTableTableCreateCompanionBuilder,
+    $$AgentKnowledgeTableTableUpdateCompanionBuilder,
+    (
+      AgentKnowledgeTableData,
+      BaseReferences<_$AppDatabase, $AgentKnowledgeTableTable,
+          AgentKnowledgeTableData>
+    ),
+    AgentKnowledgeTableData,
+    PrefetchHooks Function()>;
+typedef $$AgentApprovalTableTableCreateCompanionBuilder
+    = AgentApprovalTableCompanion Function({
+  required String id,
+  required String runId,
+  required String invocationId,
+  required String sessionId,
+  required String targetHash,
+  required String status,
+  required DateTime expiresAt,
+  Value<DateTime?> consumedAt,
+  Value<int> rowid,
+});
+typedef $$AgentApprovalTableTableUpdateCompanionBuilder
+    = AgentApprovalTableCompanion Function({
+  Value<String> id,
+  Value<String> runId,
+  Value<String> invocationId,
+  Value<String> sessionId,
+  Value<String> targetHash,
+  Value<String> status,
+  Value<DateTime> expiresAt,
+  Value<DateTime?> consumedAt,
+  Value<int> rowid,
+});
+
+class $$AgentApprovalTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentApprovalTableTable> {
+  $$AgentApprovalTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get runId => $composableBuilder(
+      column: $table.runId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get invocationId => $composableBuilder(
+      column: $table.invocationId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get targetHash => $composableBuilder(
+      column: $table.targetHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get expiresAt => $composableBuilder(
+      column: $table.expiresAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get consumedAt => $composableBuilder(
+      column: $table.consumedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$AgentApprovalTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentApprovalTableTable> {
+  $$AgentApprovalTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get runId => $composableBuilder(
+      column: $table.runId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get invocationId => $composableBuilder(
+      column: $table.invocationId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get targetHash => $composableBuilder(
+      column: $table.targetHash, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get expiresAt => $composableBuilder(
+      column: $table.expiresAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get consumedAt => $composableBuilder(
+      column: $table.consumedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentApprovalTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentApprovalTableTable> {
+  $$AgentApprovalTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get runId =>
+      $composableBuilder(column: $table.runId, builder: (column) => column);
+
+  GeneratedColumn<String> get invocationId => $composableBuilder(
+      column: $table.invocationId, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get targetHash => $composableBuilder(
+      column: $table.targetHash, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get consumedAt => $composableBuilder(
+      column: $table.consumedAt, builder: (column) => column);
+}
+
+class $$AgentApprovalTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentApprovalTableTable,
+    AgentApprovalTableData,
+    $$AgentApprovalTableTableFilterComposer,
+    $$AgentApprovalTableTableOrderingComposer,
+    $$AgentApprovalTableTableAnnotationComposer,
+    $$AgentApprovalTableTableCreateCompanionBuilder,
+    $$AgentApprovalTableTableUpdateCompanionBuilder,
+    (
+      AgentApprovalTableData,
+      BaseReferences<_$AppDatabase, $AgentApprovalTableTable,
+          AgentApprovalTableData>
+    ),
+    AgentApprovalTableData,
+    PrefetchHooks Function()> {
+  $$AgentApprovalTableTableTableManager(
+      _$AppDatabase db, $AgentApprovalTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentApprovalTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentApprovalTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentApprovalTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> runId = const Value.absent(),
+            Value<String> invocationId = const Value.absent(),
+            Value<String> sessionId = const Value.absent(),
+            Value<String> targetHash = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<DateTime> expiresAt = const Value.absent(),
+            Value<DateTime?> consumedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentApprovalTableCompanion(
+            id: id,
+            runId: runId,
+            invocationId: invocationId,
+            sessionId: sessionId,
+            targetHash: targetHash,
+            status: status,
+            expiresAt: expiresAt,
+            consumedAt: consumedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String runId,
+            required String invocationId,
+            required String sessionId,
+            required String targetHash,
+            required String status,
+            required DateTime expiresAt,
+            Value<DateTime?> consumedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentApprovalTableCompanion.insert(
+            id: id,
+            runId: runId,
+            invocationId: invocationId,
+            sessionId: sessionId,
+            targetHash: targetHash,
+            status: status,
+            expiresAt: expiresAt,
+            consumedAt: consumedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentApprovalTableTable,
+                        AgentApprovalTableData>(table),
+                    BaseReferences<_$AppDatabase, $AgentApprovalTableTable,
+                        AgentApprovalTableData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AgentApprovalTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentApprovalTableTable,
+    AgentApprovalTableData,
+    $$AgentApprovalTableTableFilterComposer,
+    $$AgentApprovalTableTableOrderingComposer,
+    $$AgentApprovalTableTableAnnotationComposer,
+    $$AgentApprovalTableTableCreateCompanionBuilder,
+    $$AgentApprovalTableTableUpdateCompanionBuilder,
+    (
+      AgentApprovalTableData,
+      BaseReferences<_$AppDatabase, $AgentApprovalTableTable,
+          AgentApprovalTableData>
+    ),
+    AgentApprovalTableData,
+    PrefetchHooks Function()>;
+typedef $$AgentInvocationTableTableCreateCompanionBuilder
+    = AgentInvocationTableCompanion Function({
+  required String runId,
+  required String invocationId,
+  required String sessionId,
+  required int ownerEpoch,
+  required String toolName,
+  required String arguments,
+  required String targetHash,
+  required String status,
+  Value<String?> receiptJson,
+  Value<int> rowid,
+});
+typedef $$AgentInvocationTableTableUpdateCompanionBuilder
+    = AgentInvocationTableCompanion Function({
+  Value<String> runId,
+  Value<String> invocationId,
+  Value<String> sessionId,
+  Value<int> ownerEpoch,
+  Value<String> toolName,
+  Value<String> arguments,
+  Value<String> targetHash,
+  Value<String> status,
+  Value<String?> receiptJson,
+  Value<int> rowid,
+});
+
+class $$AgentInvocationTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentInvocationTableTable> {
+  $$AgentInvocationTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get runId => $composableBuilder(
+      column: $table.runId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get invocationId => $composableBuilder(
+      column: $table.invocationId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get ownerEpoch => $composableBuilder(
+      column: $table.ownerEpoch, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get toolName => $composableBuilder(
+      column: $table.toolName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get arguments => $composableBuilder(
+      column: $table.arguments, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get targetHash => $composableBuilder(
+      column: $table.targetHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get receiptJson => $composableBuilder(
+      column: $table.receiptJson, builder: (column) => ColumnFilters(column));
+}
+
+class $$AgentInvocationTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentInvocationTableTable> {
+  $$AgentInvocationTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get runId => $composableBuilder(
+      column: $table.runId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get invocationId => $composableBuilder(
+      column: $table.invocationId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get ownerEpoch => $composableBuilder(
+      column: $table.ownerEpoch, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get toolName => $composableBuilder(
+      column: $table.toolName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get arguments => $composableBuilder(
+      column: $table.arguments, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get targetHash => $composableBuilder(
+      column: $table.targetHash, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get receiptJson => $composableBuilder(
+      column: $table.receiptJson, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentInvocationTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentInvocationTableTable> {
+  $$AgentInvocationTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get runId =>
+      $composableBuilder(column: $table.runId, builder: (column) => column);
+
+  GeneratedColumn<String> get invocationId => $composableBuilder(
+      column: $table.invocationId, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<int> get ownerEpoch => $composableBuilder(
+      column: $table.ownerEpoch, builder: (column) => column);
+
+  GeneratedColumn<String> get toolName =>
+      $composableBuilder(column: $table.toolName, builder: (column) => column);
+
+  GeneratedColumn<String> get arguments =>
+      $composableBuilder(column: $table.arguments, builder: (column) => column);
+
+  GeneratedColumn<String> get targetHash => $composableBuilder(
+      column: $table.targetHash, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get receiptJson => $composableBuilder(
+      column: $table.receiptJson, builder: (column) => column);
+}
+
+class $$AgentInvocationTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentInvocationTableTable,
+    AgentInvocationTableData,
+    $$AgentInvocationTableTableFilterComposer,
+    $$AgentInvocationTableTableOrderingComposer,
+    $$AgentInvocationTableTableAnnotationComposer,
+    $$AgentInvocationTableTableCreateCompanionBuilder,
+    $$AgentInvocationTableTableUpdateCompanionBuilder,
+    (
+      AgentInvocationTableData,
+      BaseReferences<_$AppDatabase, $AgentInvocationTableTable,
+          AgentInvocationTableData>
+    ),
+    AgentInvocationTableData,
+    PrefetchHooks Function()> {
+  $$AgentInvocationTableTableTableManager(
+      _$AppDatabase db, $AgentInvocationTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentInvocationTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentInvocationTableTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentInvocationTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> runId = const Value.absent(),
+            Value<String> invocationId = const Value.absent(),
+            Value<String> sessionId = const Value.absent(),
+            Value<int> ownerEpoch = const Value.absent(),
+            Value<String> toolName = const Value.absent(),
+            Value<String> arguments = const Value.absent(),
+            Value<String> targetHash = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<String?> receiptJson = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentInvocationTableCompanion(
+            runId: runId,
+            invocationId: invocationId,
+            sessionId: sessionId,
+            ownerEpoch: ownerEpoch,
+            toolName: toolName,
+            arguments: arguments,
+            targetHash: targetHash,
+            status: status,
+            receiptJson: receiptJson,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String runId,
+            required String invocationId,
+            required String sessionId,
+            required int ownerEpoch,
+            required String toolName,
+            required String arguments,
+            required String targetHash,
+            required String status,
+            Value<String?> receiptJson = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentInvocationTableCompanion.insert(
+            runId: runId,
+            invocationId: invocationId,
+            sessionId: sessionId,
+            ownerEpoch: ownerEpoch,
+            toolName: toolName,
+            arguments: arguments,
+            targetHash: targetHash,
+            status: status,
+            receiptJson: receiptJson,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentInvocationTableTable,
+                        AgentInvocationTableData>(table),
+                    BaseReferences<_$AppDatabase, $AgentInvocationTableTable,
+                        AgentInvocationTableData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AgentInvocationTableTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $AgentInvocationTableTable,
+        AgentInvocationTableData,
+        $$AgentInvocationTableTableFilterComposer,
+        $$AgentInvocationTableTableOrderingComposer,
+        $$AgentInvocationTableTableAnnotationComposer,
+        $$AgentInvocationTableTableCreateCompanionBuilder,
+        $$AgentInvocationTableTableUpdateCompanionBuilder,
+        (
+          AgentInvocationTableData,
+          BaseReferences<_$AppDatabase, $AgentInvocationTableTable,
+              AgentInvocationTableData>
+        ),
+        AgentInvocationTableData,
+        PrefetchHooks Function()>;
+typedef $$AgentWorkspaceTableTableCreateCompanionBuilder
+    = AgentWorkspaceTableCompanion Function({
+  required String id,
+  required String hostId,
+  required String rootPath,
+  required String cwd,
+  Value<String> allowedRootsJson,
+  Value<int> revision,
+  Value<int> rowid,
+});
+typedef $$AgentWorkspaceTableTableUpdateCompanionBuilder
+    = AgentWorkspaceTableCompanion Function({
+  Value<String> id,
+  Value<String> hostId,
+  Value<String> rootPath,
+  Value<String> cwd,
+  Value<String> allowedRootsJson,
+  Value<int> revision,
+  Value<int> rowid,
+});
+
+final class $$AgentWorkspaceTableTableReferences extends BaseReferences<
+    _$AppDatabase, $AgentWorkspaceTableTable, AgentWorkspaceTableData> {
+  $$AgentWorkspaceTableTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$AgentWorkspaceBindingTableTable,
+      List<AgentWorkspaceBindingTableData>> _agentWorkspaceBindingTableRefsTable(
+          _$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.agentWorkspaceBindingTable,
+          aliasName:
+              'agent_workspace_table__id__agent_workspace_binding_table__workspace_id');
+
+  $$AgentWorkspaceBindingTableTableProcessedTableManager
+      get agentWorkspaceBindingTableRefs {
+    final manager = $$AgentWorkspaceBindingTableTableTableManager(
+            $_db, $_db.agentWorkspaceBindingTable)
+        .filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult
+        .readTableOrNull(_agentWorkspaceBindingTableRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$AgentWorkspaceTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentWorkspaceTableTable> {
+  $$AgentWorkspaceTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get hostId => $composableBuilder(
+      column: $table.hostId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get rootPath => $composableBuilder(
+      column: $table.rootPath, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get cwd => $composableBuilder(
+      column: $table.cwd, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get allowedRootsJson => $composableBuilder(
+      column: $table.allowedRootsJson,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get revision => $composableBuilder(
+      column: $table.revision, builder: (column) => ColumnFilters(column));
+
+  Expression<bool> agentWorkspaceBindingTableRefs(
+      Expression<bool> Function(
+              $$AgentWorkspaceBindingTableTableFilterComposer f)
+          f) {
+    final $$AgentWorkspaceBindingTableTableFilterComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $db.agentWorkspaceBindingTable,
+            getReferencedColumn: (t) => t.workspaceId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$AgentWorkspaceBindingTableTableFilterComposer(
+                  $db: $db,
+                  $table: $db.agentWorkspaceBindingTable,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
+}
+
+class $$AgentWorkspaceTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentWorkspaceTableTable> {
+  $$AgentWorkspaceTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get hostId => $composableBuilder(
+      column: $table.hostId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get rootPath => $composableBuilder(
+      column: $table.rootPath, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get cwd => $composableBuilder(
+      column: $table.cwd, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get allowedRootsJson => $composableBuilder(
+      column: $table.allowedRootsJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+      column: $table.revision, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentWorkspaceTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentWorkspaceTableTable> {
+  $$AgentWorkspaceTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get hostId =>
+      $composableBuilder(column: $table.hostId, builder: (column) => column);
+
+  GeneratedColumn<String> get rootPath =>
+      $composableBuilder(column: $table.rootPath, builder: (column) => column);
+
+  GeneratedColumn<String> get cwd =>
+      $composableBuilder(column: $table.cwd, builder: (column) => column);
+
+  GeneratedColumn<String> get allowedRootsJson => $composableBuilder(
+      column: $table.allowedRootsJson, builder: (column) => column);
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  Expression<T> agentWorkspaceBindingTableRefs<T extends Object>(
+      Expression<T> Function(
+              $$AgentWorkspaceBindingTableTableAnnotationComposer a)
+          f) {
+    final $$AgentWorkspaceBindingTableTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $db.agentWorkspaceBindingTable,
+            getReferencedColumn: (t) => t.workspaceId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$AgentWorkspaceBindingTableTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.agentWorkspaceBindingTable,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
+}
+
+class $$AgentWorkspaceTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentWorkspaceTableTable,
+    AgentWorkspaceTableData,
+    $$AgentWorkspaceTableTableFilterComposer,
+    $$AgentWorkspaceTableTableOrderingComposer,
+    $$AgentWorkspaceTableTableAnnotationComposer,
+    $$AgentWorkspaceTableTableCreateCompanionBuilder,
+    $$AgentWorkspaceTableTableUpdateCompanionBuilder,
+    (AgentWorkspaceTableData, $$AgentWorkspaceTableTableReferences),
+    AgentWorkspaceTableData,
+    PrefetchHooks Function({bool agentWorkspaceBindingTableRefs})> {
+  $$AgentWorkspaceTableTableTableManager(
+      _$AppDatabase db, $AgentWorkspaceTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentWorkspaceTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentWorkspaceTableTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentWorkspaceTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> hostId = const Value.absent(),
+            Value<String> rootPath = const Value.absent(),
+            Value<String> cwd = const Value.absent(),
+            Value<String> allowedRootsJson = const Value.absent(),
+            Value<int> revision = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentWorkspaceTableCompanion(
+            id: id,
+            hostId: hostId,
+            rootPath: rootPath,
+            cwd: cwd,
+            allowedRootsJson: allowedRootsJson,
+            revision: revision,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String hostId,
+            required String rootPath,
+            required String cwd,
+            Value<String> allowedRootsJson = const Value.absent(),
+            Value<int> revision = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentWorkspaceTableCompanion.insert(
+            id: id,
+            hostId: hostId,
+            rootPath: rootPath,
+            cwd: cwd,
+            allowedRootsJson: allowedRootsJson,
+            revision: revision,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentWorkspaceTableTable,
+                        AgentWorkspaceTableData>(table),
+                    $$AgentWorkspaceTableTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({agentWorkspaceBindingTableRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (agentWorkspaceBindingTableRefs)
+                  db.agentWorkspaceBindingTable
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (agentWorkspaceBindingTableRefs)
+                    await $_getPrefetchedDataByColumns<
+                            AgentWorkspaceTableData,
+                            $AgentWorkspaceTableTable,
+                            AgentWorkspaceBindingTableData,
+                            $AgentWorkspaceBindingTableTable>(
+                        currentTable: table,
+                        referencedTable: $$AgentWorkspaceTableTableReferences
+                            ._agentWorkspaceBindingTableRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$AgentWorkspaceTableTableReferences(db, table, p0)
+                                .agentWorkspaceBindingTableRefs,
+                        currentColumn: 'id',
+                        referencedColumn: 'workspace_id',
+                        typedResults: items)
+                ];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$AgentWorkspaceTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentWorkspaceTableTable,
+    AgentWorkspaceTableData,
+    $$AgentWorkspaceTableTableFilterComposer,
+    $$AgentWorkspaceTableTableOrderingComposer,
+    $$AgentWorkspaceTableTableAnnotationComposer,
+    $$AgentWorkspaceTableTableCreateCompanionBuilder,
+    $$AgentWorkspaceTableTableUpdateCompanionBuilder,
+    (AgentWorkspaceTableData, $$AgentWorkspaceTableTableReferences),
+    AgentWorkspaceTableData,
+    PrefetchHooks Function({bool agentWorkspaceBindingTableRefs})>;
+typedef $$AgentWorkspaceBindingTableTableCreateCompanionBuilder
+    = AgentWorkspaceBindingTableCompanion Function({
+  required String sessionId,
+  required String agentId,
+  required String workspaceId,
+  required String grantVersion,
+  Value<bool> retainSessionJobs,
+  Value<int> rowid,
+});
+typedef $$AgentWorkspaceBindingTableTableUpdateCompanionBuilder
+    = AgentWorkspaceBindingTableCompanion Function({
+  Value<String> sessionId,
+  Value<String> agentId,
+  Value<String> workspaceId,
+  Value<String> grantVersion,
+  Value<bool> retainSessionJobs,
+  Value<int> rowid,
+});
+
+final class $$AgentWorkspaceBindingTableTableReferences extends BaseReferences<
+    _$AppDatabase,
+    $AgentWorkspaceBindingTableTable,
+    AgentWorkspaceBindingTableData> {
+  $$AgentWorkspaceBindingTableTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $AgentWorkspaceTableTable _workspaceIdTable(_$AppDatabase db) =>
+      db.agentWorkspaceTable.createAlias(
+          'agent_workspace_binding_table__workspace_id__agent_workspace_table__id');
+
+  $$AgentWorkspaceTableTableProcessedTableManager get workspaceId {
+    final $_column = $_itemColumn<String>('workspace_id')!;
+
+    final manager =
+        $$AgentWorkspaceTableTableTableManager($_db, $_db.agentWorkspaceTable)
+            .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$AgentWorkspaceBindingTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentWorkspaceBindingTableTable> {
+  $$AgentWorkspaceBindingTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get grantVersion => $composableBuilder(
+      column: $table.grantVersion, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get retainSessionJobs => $composableBuilder(
+      column: $table.retainSessionJobs,
+      builder: (column) => ColumnFilters(column));
+
+  $$AgentWorkspaceTableTableFilterComposer get workspaceId {
+    final $$AgentWorkspaceTableTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.workspaceId,
+        referencedTable: $db.agentWorkspaceTable,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AgentWorkspaceTableTableFilterComposer(
+              $db: $db,
+              $table: $db.agentWorkspaceTable,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$AgentWorkspaceBindingTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentWorkspaceBindingTableTable> {
+  $$AgentWorkspaceBindingTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get grantVersion => $composableBuilder(
+      column: $table.grantVersion,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get retainSessionJobs => $composableBuilder(
+      column: $table.retainSessionJobs,
+      builder: (column) => ColumnOrderings(column));
+
+  $$AgentWorkspaceTableTableOrderingComposer get workspaceId {
+    final $$AgentWorkspaceTableTableOrderingComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.workspaceId,
+            referencedTable: $db.agentWorkspaceTable,
+            getReferencedColumn: (t) => t.id,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$AgentWorkspaceTableTableOrderingComposer(
+                  $db: $db,
+                  $table: $db.agentWorkspaceTable,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return composer;
+  }
+}
+
+class $$AgentWorkspaceBindingTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentWorkspaceBindingTableTable> {
+  $$AgentWorkspaceBindingTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get agentId =>
+      $composableBuilder(column: $table.agentId, builder: (column) => column);
+
+  GeneratedColumn<String> get grantVersion => $composableBuilder(
+      column: $table.grantVersion, builder: (column) => column);
+
+  GeneratedColumn<bool> get retainSessionJobs => $composableBuilder(
+      column: $table.retainSessionJobs, builder: (column) => column);
+
+  $$AgentWorkspaceTableTableAnnotationComposer get workspaceId {
+    final $$AgentWorkspaceTableTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.workspaceId,
+            referencedTable: $db.agentWorkspaceTable,
+            getReferencedColumn: (t) => t.id,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$AgentWorkspaceTableTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.agentWorkspaceTable,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return composer;
+  }
+}
+
+class $$AgentWorkspaceBindingTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentWorkspaceBindingTableTable,
+    AgentWorkspaceBindingTableData,
+    $$AgentWorkspaceBindingTableTableFilterComposer,
+    $$AgentWorkspaceBindingTableTableOrderingComposer,
+    $$AgentWorkspaceBindingTableTableAnnotationComposer,
+    $$AgentWorkspaceBindingTableTableCreateCompanionBuilder,
+    $$AgentWorkspaceBindingTableTableUpdateCompanionBuilder,
+    (
+      AgentWorkspaceBindingTableData,
+      $$AgentWorkspaceBindingTableTableReferences
+    ),
+    AgentWorkspaceBindingTableData,
+    PrefetchHooks Function({bool workspaceId})> {
+  $$AgentWorkspaceBindingTableTableTableManager(
+      _$AppDatabase db, $AgentWorkspaceBindingTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentWorkspaceBindingTableTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentWorkspaceBindingTableTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentWorkspaceBindingTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> sessionId = const Value.absent(),
+            Value<String> agentId = const Value.absent(),
+            Value<String> workspaceId = const Value.absent(),
+            Value<String> grantVersion = const Value.absent(),
+            Value<bool> retainSessionJobs = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentWorkspaceBindingTableCompanion(
+            sessionId: sessionId,
+            agentId: agentId,
+            workspaceId: workspaceId,
+            grantVersion: grantVersion,
+            retainSessionJobs: retainSessionJobs,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String sessionId,
+            required String agentId,
+            required String workspaceId,
+            required String grantVersion,
+            Value<bool> retainSessionJobs = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentWorkspaceBindingTableCompanion.insert(
+            sessionId: sessionId,
+            agentId: agentId,
+            workspaceId: workspaceId,
+            grantVersion: grantVersion,
+            retainSessionJobs: retainSessionJobs,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentWorkspaceBindingTableTable,
+                        AgentWorkspaceBindingTableData>(table),
+                    $$AgentWorkspaceBindingTableTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({workspaceId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (workspaceId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.workspaceId,
+                    referencedTable: $$AgentWorkspaceBindingTableTableReferences
+                        ._workspaceIdTable(db),
+                    referencedColumn:
+                        $$AgentWorkspaceBindingTableTableReferences
+                            ._workspaceIdTable(db)
+                            .id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$AgentWorkspaceBindingTableTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $AgentWorkspaceBindingTableTable,
+        AgentWorkspaceBindingTableData,
+        $$AgentWorkspaceBindingTableTableFilterComposer,
+        $$AgentWorkspaceBindingTableTableOrderingComposer,
+        $$AgentWorkspaceBindingTableTableAnnotationComposer,
+        $$AgentWorkspaceBindingTableTableCreateCompanionBuilder,
+        $$AgentWorkspaceBindingTableTableUpdateCompanionBuilder,
+        (
+          AgentWorkspaceBindingTableData,
+          $$AgentWorkspaceBindingTableTableReferences
+        ),
+        AgentWorkspaceBindingTableData,
+        PrefetchHooks Function({bool workspaceId})>;
+typedef $$AgentArtifactTableTableCreateCompanionBuilder
+    = AgentArtifactTableCompanion Function({
+  required String id,
+  required String agentId,
+  required String sessionId,
+  required String workspaceId,
+  required String hostId,
+  required String runId,
+  Value<String?> taskId,
+  required String invocationId,
+  required String name,
+  required String mediaType,
+  required int sizeBytes,
+  required String contentHash,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+typedef $$AgentArtifactTableTableUpdateCompanionBuilder
+    = AgentArtifactTableCompanion Function({
+  Value<String> id,
+  Value<String> agentId,
+  Value<String> sessionId,
+  Value<String> workspaceId,
+  Value<String> hostId,
+  Value<String> runId,
+  Value<String?> taskId,
+  Value<String> invocationId,
+  Value<String> name,
+  Value<String> mediaType,
+  Value<int> sizeBytes,
+  Value<String> contentHash,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$AgentArtifactTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentArtifactTableTable> {
+  $$AgentArtifactTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+      column: $table.workspaceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get hostId => $composableBuilder(
+      column: $table.hostId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get runId => $composableBuilder(
+      column: $table.runId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get taskId => $composableBuilder(
+      column: $table.taskId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get invocationId => $composableBuilder(
+      column: $table.invocationId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get mediaType => $composableBuilder(
+      column: $table.mediaType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sizeBytes => $composableBuilder(
+      column: $table.sizeBytes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get contentHash => $composableBuilder(
+      column: $table.contentHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$AgentArtifactTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentArtifactTableTable> {
+  $$AgentArtifactTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+      column: $table.workspaceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get hostId => $composableBuilder(
+      column: $table.hostId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get runId => $composableBuilder(
+      column: $table.runId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get taskId => $composableBuilder(
+      column: $table.taskId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get invocationId => $composableBuilder(
+      column: $table.invocationId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get mediaType => $composableBuilder(
+      column: $table.mediaType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sizeBytes => $composableBuilder(
+      column: $table.sizeBytes, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get contentHash => $composableBuilder(
+      column: $table.contentHash, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentArtifactTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentArtifactTableTable> {
+  $$AgentArtifactTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get agentId =>
+      $composableBuilder(column: $table.agentId, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+      column: $table.workspaceId, builder: (column) => column);
+
+  GeneratedColumn<String> get hostId =>
+      $composableBuilder(column: $table.hostId, builder: (column) => column);
+
+  GeneratedColumn<String> get runId =>
+      $composableBuilder(column: $table.runId, builder: (column) => column);
+
+  GeneratedColumn<String> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<String> get invocationId => $composableBuilder(
+      column: $table.invocationId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get mediaType =>
+      $composableBuilder(column: $table.mediaType, builder: (column) => column);
+
+  GeneratedColumn<int> get sizeBytes =>
+      $composableBuilder(column: $table.sizeBytes, builder: (column) => column);
+
+  GeneratedColumn<String> get contentHash => $composableBuilder(
+      column: $table.contentHash, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$AgentArtifactTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentArtifactTableTable,
+    AgentArtifactTableData,
+    $$AgentArtifactTableTableFilterComposer,
+    $$AgentArtifactTableTableOrderingComposer,
+    $$AgentArtifactTableTableAnnotationComposer,
+    $$AgentArtifactTableTableCreateCompanionBuilder,
+    $$AgentArtifactTableTableUpdateCompanionBuilder,
+    (
+      AgentArtifactTableData,
+      BaseReferences<_$AppDatabase, $AgentArtifactTableTable,
+          AgentArtifactTableData>
+    ),
+    AgentArtifactTableData,
+    PrefetchHooks Function()> {
+  $$AgentArtifactTableTableTableManager(
+      _$AppDatabase db, $AgentArtifactTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentArtifactTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentArtifactTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentArtifactTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> agentId = const Value.absent(),
+            Value<String> sessionId = const Value.absent(),
+            Value<String> workspaceId = const Value.absent(),
+            Value<String> hostId = const Value.absent(),
+            Value<String> runId = const Value.absent(),
+            Value<String?> taskId = const Value.absent(),
+            Value<String> invocationId = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> mediaType = const Value.absent(),
+            Value<int> sizeBytes = const Value.absent(),
+            Value<String> contentHash = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentArtifactTableCompanion(
+            id: id,
+            agentId: agentId,
+            sessionId: sessionId,
+            workspaceId: workspaceId,
+            hostId: hostId,
+            runId: runId,
+            taskId: taskId,
+            invocationId: invocationId,
+            name: name,
+            mediaType: mediaType,
+            sizeBytes: sizeBytes,
+            contentHash: contentHash,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String agentId,
+            required String sessionId,
+            required String workspaceId,
+            required String hostId,
+            required String runId,
+            Value<String?> taskId = const Value.absent(),
+            required String invocationId,
+            required String name,
+            required String mediaType,
+            required int sizeBytes,
+            required String contentHash,
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentArtifactTableCompanion.insert(
+            id: id,
+            agentId: agentId,
+            sessionId: sessionId,
+            workspaceId: workspaceId,
+            hostId: hostId,
+            runId: runId,
+            taskId: taskId,
+            invocationId: invocationId,
+            name: name,
+            mediaType: mediaType,
+            sizeBytes: sizeBytes,
+            contentHash: contentHash,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentArtifactTableTable,
+                        AgentArtifactTableData>(table),
+                    BaseReferences<_$AppDatabase, $AgentArtifactTableTable,
+                        AgentArtifactTableData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AgentArtifactTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentArtifactTableTable,
+    AgentArtifactTableData,
+    $$AgentArtifactTableTableFilterComposer,
+    $$AgentArtifactTableTableOrderingComposer,
+    $$AgentArtifactTableTableAnnotationComposer,
+    $$AgentArtifactTableTableCreateCompanionBuilder,
+    $$AgentArtifactTableTableUpdateCompanionBuilder,
+    (
+      AgentArtifactTableData,
+      BaseReferences<_$AppDatabase, $AgentArtifactTableTable,
+          AgentArtifactTableData>
+    ),
+    AgentArtifactTableData,
+    PrefetchHooks Function()>;
+typedef $$AgentShellJobTableTableCreateCompanionBuilder
+    = AgentShellJobTableCompanion Function({
+  required String id,
+  required String agentId,
+  required String sessionId,
+  required String workspaceId,
+  required String grantVersion,
+  required String hostId,
+  required String runId,
+  Value<String?> taskId,
+  required String invocationId,
+  required String lifetime,
+  required String command,
+  required String cwd,
+  required String status,
+  Value<int?> exitCode,
+  Value<String?> failure,
+  Value<DateTime> startedAt,
+  Value<DateTime?> finishedAt,
+  Value<int> rowid,
+});
+typedef $$AgentShellJobTableTableUpdateCompanionBuilder
+    = AgentShellJobTableCompanion Function({
+  Value<String> id,
+  Value<String> agentId,
+  Value<String> sessionId,
+  Value<String> workspaceId,
+  Value<String> grantVersion,
+  Value<String> hostId,
+  Value<String> runId,
+  Value<String?> taskId,
+  Value<String> invocationId,
+  Value<String> lifetime,
+  Value<String> command,
+  Value<String> cwd,
+  Value<String> status,
+  Value<int?> exitCode,
+  Value<String?> failure,
+  Value<DateTime> startedAt,
+  Value<DateTime?> finishedAt,
+  Value<int> rowid,
+});
+
+final class $$AgentShellJobTableTableReferences extends BaseReferences<
+    _$AppDatabase, $AgentShellJobTableTable, AgentShellJobTableData> {
+  $$AgentShellJobTableTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$AgentShellLogTableTable,
+      List<AgentShellLogTableData>> _agentShellLogTableRefsTable(
+          _$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.agentShellLogTable,
+          aliasName:
+              'agent_shell_job_table__id__agent_shell_log_table__job_id');
+
+  $$AgentShellLogTableTableProcessedTableManager get agentShellLogTableRefs {
+    final manager =
+        $$AgentShellLogTableTableTableManager($_db, $_db.agentShellLogTable)
+            .filter((f) => f.jobId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache =
+        $_typedResult.readTableOrNull(_agentShellLogTableRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$AgentShellJobTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentShellJobTableTable> {
+  $$AgentShellJobTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+      column: $table.workspaceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get grantVersion => $composableBuilder(
+      column: $table.grantVersion, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get hostId => $composableBuilder(
+      column: $table.hostId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get runId => $composableBuilder(
+      column: $table.runId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get taskId => $composableBuilder(
+      column: $table.taskId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get invocationId => $composableBuilder(
+      column: $table.invocationId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get lifetime => $composableBuilder(
+      column: $table.lifetime, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get command => $composableBuilder(
+      column: $table.command, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get cwd => $composableBuilder(
+      column: $table.cwd, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get exitCode => $composableBuilder(
+      column: $table.exitCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get failure => $composableBuilder(
+      column: $table.failure, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+      column: $table.startedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get finishedAt => $composableBuilder(
+      column: $table.finishedAt, builder: (column) => ColumnFilters(column));
+
+  Expression<bool> agentShellLogTableRefs(
+      Expression<bool> Function($$AgentShellLogTableTableFilterComposer f) f) {
+    final $$AgentShellLogTableTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.agentShellLogTable,
+        getReferencedColumn: (t) => t.jobId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AgentShellLogTableTableFilterComposer(
+              $db: $db,
+              $table: $db.agentShellLogTable,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$AgentShellJobTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentShellJobTableTable> {
+  $$AgentShellJobTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get agentId => $composableBuilder(
+      column: $table.agentId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+      column: $table.workspaceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get grantVersion => $composableBuilder(
+      column: $table.grantVersion,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get hostId => $composableBuilder(
+      column: $table.hostId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get runId => $composableBuilder(
+      column: $table.runId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get taskId => $composableBuilder(
+      column: $table.taskId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get invocationId => $composableBuilder(
+      column: $table.invocationId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get lifetime => $composableBuilder(
+      column: $table.lifetime, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get command => $composableBuilder(
+      column: $table.command, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get cwd => $composableBuilder(
+      column: $table.cwd, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get exitCode => $composableBuilder(
+      column: $table.exitCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get failure => $composableBuilder(
+      column: $table.failure, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+      column: $table.startedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get finishedAt => $composableBuilder(
+      column: $table.finishedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentShellJobTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentShellJobTableTable> {
+  $$AgentShellJobTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get agentId =>
+      $composableBuilder(column: $table.agentId, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+      column: $table.workspaceId, builder: (column) => column);
+
+  GeneratedColumn<String> get grantVersion => $composableBuilder(
+      column: $table.grantVersion, builder: (column) => column);
+
+  GeneratedColumn<String> get hostId =>
+      $composableBuilder(column: $table.hostId, builder: (column) => column);
+
+  GeneratedColumn<String> get runId =>
+      $composableBuilder(column: $table.runId, builder: (column) => column);
+
+  GeneratedColumn<String> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<String> get invocationId => $composableBuilder(
+      column: $table.invocationId, builder: (column) => column);
+
+  GeneratedColumn<String> get lifetime =>
+      $composableBuilder(column: $table.lifetime, builder: (column) => column);
+
+  GeneratedColumn<String> get command =>
+      $composableBuilder(column: $table.command, builder: (column) => column);
+
+  GeneratedColumn<String> get cwd =>
+      $composableBuilder(column: $table.cwd, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get exitCode =>
+      $composableBuilder(column: $table.exitCode, builder: (column) => column);
+
+  GeneratedColumn<String> get failure =>
+      $composableBuilder(column: $table.failure, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get finishedAt => $composableBuilder(
+      column: $table.finishedAt, builder: (column) => column);
+
+  Expression<T> agentShellLogTableRefs<T extends Object>(
+      Expression<T> Function($$AgentShellLogTableTableAnnotationComposer a) f) {
+    final $$AgentShellLogTableTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $db.agentShellLogTable,
+            getReferencedColumn: (t) => t.jobId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$AgentShellLogTableTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.agentShellLogTable,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
+}
+
+class $$AgentShellJobTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentShellJobTableTable,
+    AgentShellJobTableData,
+    $$AgentShellJobTableTableFilterComposer,
+    $$AgentShellJobTableTableOrderingComposer,
+    $$AgentShellJobTableTableAnnotationComposer,
+    $$AgentShellJobTableTableCreateCompanionBuilder,
+    $$AgentShellJobTableTableUpdateCompanionBuilder,
+    (AgentShellJobTableData, $$AgentShellJobTableTableReferences),
+    AgentShellJobTableData,
+    PrefetchHooks Function({bool agentShellLogTableRefs})> {
+  $$AgentShellJobTableTableTableManager(
+      _$AppDatabase db, $AgentShellJobTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentShellJobTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentShellJobTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentShellJobTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> agentId = const Value.absent(),
+            Value<String> sessionId = const Value.absent(),
+            Value<String> workspaceId = const Value.absent(),
+            Value<String> grantVersion = const Value.absent(),
+            Value<String> hostId = const Value.absent(),
+            Value<String> runId = const Value.absent(),
+            Value<String?> taskId = const Value.absent(),
+            Value<String> invocationId = const Value.absent(),
+            Value<String> lifetime = const Value.absent(),
+            Value<String> command = const Value.absent(),
+            Value<String> cwd = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<int?> exitCode = const Value.absent(),
+            Value<String?> failure = const Value.absent(),
+            Value<DateTime> startedAt = const Value.absent(),
+            Value<DateTime?> finishedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentShellJobTableCompanion(
+            id: id,
+            agentId: agentId,
+            sessionId: sessionId,
+            workspaceId: workspaceId,
+            grantVersion: grantVersion,
+            hostId: hostId,
+            runId: runId,
+            taskId: taskId,
+            invocationId: invocationId,
+            lifetime: lifetime,
+            command: command,
+            cwd: cwd,
+            status: status,
+            exitCode: exitCode,
+            failure: failure,
+            startedAt: startedAt,
+            finishedAt: finishedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String agentId,
+            required String sessionId,
+            required String workspaceId,
+            required String grantVersion,
+            required String hostId,
+            required String runId,
+            Value<String?> taskId = const Value.absent(),
+            required String invocationId,
+            required String lifetime,
+            required String command,
+            required String cwd,
+            required String status,
+            Value<int?> exitCode = const Value.absent(),
+            Value<String?> failure = const Value.absent(),
+            Value<DateTime> startedAt = const Value.absent(),
+            Value<DateTime?> finishedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentShellJobTableCompanion.insert(
+            id: id,
+            agentId: agentId,
+            sessionId: sessionId,
+            workspaceId: workspaceId,
+            grantVersion: grantVersion,
+            hostId: hostId,
+            runId: runId,
+            taskId: taskId,
+            invocationId: invocationId,
+            lifetime: lifetime,
+            command: command,
+            cwd: cwd,
+            status: status,
+            exitCode: exitCode,
+            failure: failure,
+            startedAt: startedAt,
+            finishedAt: finishedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentShellJobTableTable,
+                        AgentShellJobTableData>(table),
+                    $$AgentShellJobTableTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({agentShellLogTableRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (agentShellLogTableRefs) db.agentShellLogTable
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (agentShellLogTableRefs)
+                    await $_getPrefetchedDataByColumns<
+                            AgentShellJobTableData,
+                            $AgentShellJobTableTable,
+                            AgentShellLogTableData,
+                            $AgentShellLogTableTable>(
+                        currentTable: table,
+                        referencedTable: $$AgentShellJobTableTableReferences
+                            ._agentShellLogTableRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$AgentShellJobTableTableReferences(db, table, p0)
+                                .agentShellLogTableRefs,
+                        currentColumn: 'id',
+                        referencedColumn: 'job_id',
+                        typedResults: items)
+                ];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$AgentShellJobTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentShellJobTableTable,
+    AgentShellJobTableData,
+    $$AgentShellJobTableTableFilterComposer,
+    $$AgentShellJobTableTableOrderingComposer,
+    $$AgentShellJobTableTableAnnotationComposer,
+    $$AgentShellJobTableTableCreateCompanionBuilder,
+    $$AgentShellJobTableTableUpdateCompanionBuilder,
+    (AgentShellJobTableData, $$AgentShellJobTableTableReferences),
+    AgentShellJobTableData,
+    PrefetchHooks Function({bool agentShellLogTableRefs})>;
+typedef $$AgentShellLogTableTableCreateCompanionBuilder
+    = AgentShellLogTableCompanion Function({
+  Value<int> cursor,
+  required String jobId,
+  required String channel,
+  required Uint8List bytes,
+});
+typedef $$AgentShellLogTableTableUpdateCompanionBuilder
+    = AgentShellLogTableCompanion Function({
+  Value<int> cursor,
+  Value<String> jobId,
+  Value<String> channel,
+  Value<Uint8List> bytes,
+});
+
+final class $$AgentShellLogTableTableReferences extends BaseReferences<
+    _$AppDatabase, $AgentShellLogTableTable, AgentShellLogTableData> {
+  $$AgentShellLogTableTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $AgentShellJobTableTable _jobIdTable(_$AppDatabase db) => db
+      .agentShellJobTable
+      .createAlias('agent_shell_log_table__job_id__agent_shell_job_table__id');
+
+  $$AgentShellJobTableTableProcessedTableManager get jobId {
+    final $_column = $_itemColumn<String>('job_id')!;
+
+    final manager =
+        $$AgentShellJobTableTableTableManager($_db, $_db.agentShellJobTable)
+            .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_jobIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$AgentShellLogTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentShellLogTableTable> {
+  $$AgentShellLogTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get cursor => $composableBuilder(
+      column: $table.cursor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get channel => $composableBuilder(
+      column: $table.channel, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<Uint8List> get bytes => $composableBuilder(
+      column: $table.bytes, builder: (column) => ColumnFilters(column));
+
+  $$AgentShellJobTableTableFilterComposer get jobId {
+    final $$AgentShellJobTableTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.jobId,
+        referencedTable: $db.agentShellJobTable,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AgentShellJobTableTableFilterComposer(
+              $db: $db,
+              $table: $db.agentShellJobTable,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$AgentShellLogTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentShellLogTableTable> {
+  $$AgentShellLogTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get cursor => $composableBuilder(
+      column: $table.cursor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get channel => $composableBuilder(
+      column: $table.channel, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<Uint8List> get bytes => $composableBuilder(
+      column: $table.bytes, builder: (column) => ColumnOrderings(column));
+
+  $$AgentShellJobTableTableOrderingComposer get jobId {
+    final $$AgentShellJobTableTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.jobId,
+        referencedTable: $db.agentShellJobTable,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AgentShellJobTableTableOrderingComposer(
+              $db: $db,
+              $table: $db.agentShellJobTable,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$AgentShellLogTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentShellLogTableTable> {
+  $$AgentShellLogTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get cursor =>
+      $composableBuilder(column: $table.cursor, builder: (column) => column);
+
+  GeneratedColumn<String> get channel =>
+      $composableBuilder(column: $table.channel, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  $$AgentShellJobTableTableAnnotationComposer get jobId {
+    final $$AgentShellJobTableTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.jobId,
+            referencedTable: $db.agentShellJobTable,
+            getReferencedColumn: (t) => t.id,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$AgentShellJobTableTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.agentShellJobTable,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return composer;
+  }
+}
+
+class $$AgentShellLogTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentShellLogTableTable,
+    AgentShellLogTableData,
+    $$AgentShellLogTableTableFilterComposer,
+    $$AgentShellLogTableTableOrderingComposer,
+    $$AgentShellLogTableTableAnnotationComposer,
+    $$AgentShellLogTableTableCreateCompanionBuilder,
+    $$AgentShellLogTableTableUpdateCompanionBuilder,
+    (AgentShellLogTableData, $$AgentShellLogTableTableReferences),
+    AgentShellLogTableData,
+    PrefetchHooks Function({bool jobId})> {
+  $$AgentShellLogTableTableTableManager(
+      _$AppDatabase db, $AgentShellLogTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentShellLogTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentShellLogTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentShellLogTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> cursor = const Value.absent(),
+            Value<String> jobId = const Value.absent(),
+            Value<String> channel = const Value.absent(),
+            Value<Uint8List> bytes = const Value.absent(),
+          }) =>
+              AgentShellLogTableCompanion(
+            cursor: cursor,
+            jobId: jobId,
+            channel: channel,
+            bytes: bytes,
+          ),
+          createCompanionCallback: ({
+            Value<int> cursor = const Value.absent(),
+            required String jobId,
+            required String channel,
+            required Uint8List bytes,
+          }) =>
+              AgentShellLogTableCompanion.insert(
+            cursor: cursor,
+            jobId: jobId,
+            channel: channel,
+            bytes: bytes,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentShellLogTableTable,
+                        AgentShellLogTableData>(table),
+                    $$AgentShellLogTableTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({jobId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (jobId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.jobId,
+                    referencedTable:
+                        $$AgentShellLogTableTableReferences._jobIdTable(db),
+                    referencedColumn:
+                        $$AgentShellLogTableTableReferences._jobIdTable(db).id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$AgentShellLogTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AgentShellLogTableTable,
+    AgentShellLogTableData,
+    $$AgentShellLogTableTableFilterComposer,
+    $$AgentShellLogTableTableOrderingComposer,
+    $$AgentShellLogTableTableAnnotationComposer,
+    $$AgentShellLogTableTableCreateCompanionBuilder,
+    $$AgentShellLogTableTableUpdateCompanionBuilder,
+    (AgentShellLogTableData, $$AgentShellLogTableTableReferences),
+    AgentShellLogTableData,
+    PrefetchHooks Function({bool jobId})>;
 typedef $$AgentSessionStateTableTableCreateCompanionBuilder
     = AgentSessionStateTableCompanion Function({
   required String sessionId,
@@ -19185,6 +29321,34 @@ class $AppDatabaseManager {
       $$AgentDefinitionTableTableTableManager(_db, _db.agentDefinitionTable);
   $$AgentMemoryTableTableTableManager get agentMemoryTable =>
       $$AgentMemoryTableTableTableManager(_db, _db.agentMemoryTable);
+  $$AgentRunTableTableTableManager get agentRunTable =>
+      $$AgentRunTableTableTableManager(_db, _db.agentRunTable);
+  $$AgentRunEventTableTableTableManager get agentRunEventTable =>
+      $$AgentRunEventTableTableTableManager(_db, _db.agentRunEventTable);
+  $$AgentCommandTableTableTableManager get agentCommandTable =>
+      $$AgentCommandTableTableTableManager(_db, _db.agentCommandTable);
+  $$AgentChildTableTableTableManager get agentChildTable =>
+      $$AgentChildTableTableTableManager(_db, _db.agentChildTable);
+  $$AgentGoalTableTableTableManager get agentGoalTable =>
+      $$AgentGoalTableTableTableManager(_db, _db.agentGoalTable);
+  $$AgentKnowledgeTableTableTableManager get agentKnowledgeTable =>
+      $$AgentKnowledgeTableTableTableManager(_db, _db.agentKnowledgeTable);
+  $$AgentApprovalTableTableTableManager get agentApprovalTable =>
+      $$AgentApprovalTableTableTableManager(_db, _db.agentApprovalTable);
+  $$AgentInvocationTableTableTableManager get agentInvocationTable =>
+      $$AgentInvocationTableTableTableManager(_db, _db.agentInvocationTable);
+  $$AgentWorkspaceTableTableTableManager get agentWorkspaceTable =>
+      $$AgentWorkspaceTableTableTableManager(_db, _db.agentWorkspaceTable);
+  $$AgentWorkspaceBindingTableTableTableManager
+      get agentWorkspaceBindingTable =>
+          $$AgentWorkspaceBindingTableTableTableManager(
+              _db, _db.agentWorkspaceBindingTable);
+  $$AgentArtifactTableTableTableManager get agentArtifactTable =>
+      $$AgentArtifactTableTableTableManager(_db, _db.agentArtifactTable);
+  $$AgentShellJobTableTableTableManager get agentShellJobTable =>
+      $$AgentShellJobTableTableTableManager(_db, _db.agentShellJobTable);
+  $$AgentShellLogTableTableTableManager get agentShellLogTable =>
+      $$AgentShellLogTableTableTableManager(_db, _db.agentShellLogTable);
   $$AgentSessionStateTableTableTableManager get agentSessionStateTable =>
       $$AgentSessionStateTableTableTableManager(
           _db, _db.agentSessionStateTable);

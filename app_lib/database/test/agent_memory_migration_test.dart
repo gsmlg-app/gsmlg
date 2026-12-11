@@ -26,7 +26,7 @@ void main() {
     }));
     addTearDown(database.close);
 
-    expect(database.schemaVersion, 24);
+    expect(database.schemaVersion, 25);
     final agent =
         await database.select(database.agentDefinitionTable).getSingle();
     expect(agent.id, 'a1');

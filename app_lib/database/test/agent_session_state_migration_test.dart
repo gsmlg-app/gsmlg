@@ -26,7 +26,7 @@ void main() {
     }));
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 24);
+    expect(db.schemaVersion, 25);
     await db.into(db.agentSessionStateTable).insert(
           AgentSessionStateTableCompanion.insert(
             sessionId: 'sess-1',
@@ -40,6 +40,6 @@ void main() {
     expect(row.stateJson, '{"version":1,"sessionId":"sess-1"}');
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 24);
+    expect(version.read<int>('user_version'), 25);
   });
 }

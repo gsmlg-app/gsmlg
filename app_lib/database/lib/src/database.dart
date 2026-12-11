@@ -4,6 +4,9 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'tables/agent_definition.dart';
+import 'tables/agent_execution.dart';
+import 'tables/agent_workspace.dart';
+import 'tables/agent_knowledge.dart';
 import 'tables/agent_memory.dart';
 import 'tables/agent_session_state.dart';
 import 'tables/chat_conversation.dart';
@@ -58,6 +61,19 @@ part 'database.g.dart';
   ChatConversationTable,
   AgentDefinitionTable,
   AgentMemoryTable,
+  AgentRunTable,
+  AgentRunEventTable,
+  AgentCommandTable,
+  AgentChildTable,
+  AgentGoalTable,
+  AgentKnowledgeTable,
+  AgentApprovalTable,
+  AgentInvocationTable,
+  AgentWorkspaceTable,
+  AgentWorkspaceBindingTable,
+  AgentArtifactTable,
+  AgentShellJobTable,
+  AgentShellLogTable,
   AgentSessionStateTable,
   ChatMessageTable,
   ChatSettingsTable,
@@ -86,13 +102,14 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
       onCreate: (Migrator m) async {
         await m.createAll();
+        await _installAgentRunIndexes();
         await _installChatRevisionTriggers();
       },
       onUpgrade: (Migrator m, int from, int to) async {
@@ -286,7 +303,34 @@ class AppDatabase extends _$AppDatabase {
         if (from < 24) {
           await m.createTable(agentSessionStateTable);
         }
+        if (from < 25) {
+          await m.createTable(agentRunTable);
+          await m.createTable(agentRunEventTable);
+          await m.createTable(agentCommandTable);
+          await m.createTable(agentChildTable);
+          await m.createTable(agentGoalTable);
+          await m.createTable(agentKnowledgeTable);
+          await m.createTable(agentApprovalTable);
+          await m.createTable(agentInvocationTable);
+          await m.createTable(agentWorkspaceTable);
+          await m.createTable(agentWorkspaceBindingTable);
+          await m.createTable(agentArtifactTable);
+          await m.createTable(agentShellJobTable);
+          await m.createTable(agentShellLogTable);
+          await _installAgentRunIndexes();
+        }
       },
+    );
+  }
+
+  Future<void> _installAgentRunIndexes() async {
+    await customStatement(
+      "CREATE UNIQUE INDEX IF NOT EXISTS agent_session_active_writer "
+      "ON agent_run_table(session_id) WHERE status = 'active'",
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS agent_session_run_queue '
+      'ON agent_run_table(session_id, status, sequence)',
     );
   }
 
