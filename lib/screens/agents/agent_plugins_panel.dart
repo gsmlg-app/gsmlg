@@ -44,11 +44,12 @@ class _AgentPluginsPanelState extends State<AgentPluginsPanel> {
     } catch (e) {
       if (mounted && id == widget.agentId) _error = e.toString();
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _busy = false;
           _data = repo.installed(widget.agentId);
         });
+      }
     }
   }
 
@@ -96,8 +97,9 @@ class _AgentPluginsPanelState extends State<AgentPluginsPanel> {
               ],
             ),
           );
-          if (confirmed != true || !mounted || id != widget.agentId)
+          if (confirmed != true || !mounted || id != widget.agentId) {
             throw const _ImportCancelled();
+          }
         },
       );
     } on _ImportCancelled {
@@ -120,8 +122,9 @@ class _AgentPluginsPanelState extends State<AgentPluginsPanel> {
         FutureBuilder(
           future: _data,
           builder: (context, snapshot) {
-            if (snapshot.hasError)
+            if (snapshot.hasError) {
               return SelectableText(snapshot.error.toString());
+            }
             if (!snapshot.hasData) return const LinearProgressIndicator();
             return Column(
               children: [

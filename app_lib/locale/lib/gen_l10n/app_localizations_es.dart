@@ -9,6 +9,268 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get agentMobileHostLimits =>
+      'Las tareas locales se ejecutan en primer plano. Use un equipo de escritorio para procesos de shell persistentes y tareas programadas.';
+
+  @override
+  String get agentVerificationCommand => 'Comando de verificación';
+
+  @override
+  String get agentCommandArguments => 'Argumentos (matriz JSON)';
+
+  @override
+  String get agentAddCheck => 'Añadir comprobación';
+
+  @override
+  String get agentChildRoles => 'Permitir rol del subagente';
+
+  @override
+  String get agentBudget => 'Presupuesto de tarea';
+
+  @override
+  String get agentModelSteps => 'Pasos del modelo';
+
+  @override
+  String get agentExtendBudget => 'Añadir 25 pasos, 100 llamadas y una hora';
+
+  @override
+  String get agentMemoryAccess => 'Acceso a la memoria';
+
+  @override
+  String get agentMemoryRead => 'Leer';
+
+  @override
+  String get agentMemoryWrite => 'Escribir';
+
+  @override
+  String get agentGateway => 'Pasarela de agentes';
+
+  @override
+  String get agentGatewayLocal => 'Servidor en este equipo';
+
+  @override
+  String get agentGatewayRemote => 'Servidor remoto';
+
+  @override
+  String get agentGatewayPair => 'Vincular dispositivo';
+
+  @override
+  String get agentGatewayDevice => 'Nombre del dispositivo';
+
+  @override
+  String get agentGatewayToken => 'Credencial del dispositivo';
+
+  @override
+  String get agentGatewayFile => 'Archivo del proyecto';
+
+  @override
+  String get agentGatewayRequests => 'Solicitudes del dispositivo';
+
+  @override
+  String get agentChannels => 'Canales de notificación';
+
+  @override
+  String get agentChannelSender => 'ID de usuario de Telegram permitido';
+
+  @override
+  String get agentChannelChat => 'ID de chat de Telegram permitido';
+
+  @override
+  String get agentChannelEndpoint => 'URL de entrega';
+
+  @override
+  String get agentChannelSecret => 'Token del bot o clave de firma';
+
+  @override
+  String get agentChannelDelivery => 'Notificaciones de la programación';
+
+  @override
+  String get agentAutomation => 'Automatización';
+
+  @override
+  String get agentScheduleTiming => 'Tipo de programación';
+
+  @override
+  String get agentScheduleOnce => 'Una vez';
+
+  @override
+  String get agentScheduleInterval => 'Intervalo';
+
+  @override
+  String get agentScheduleMinutes => 'Intervalo (minutos)';
+
+  @override
+  String get agentScheduleFirst => 'Inicio (ISO 8601 con zona horaria)';
+
+  @override
+  String get agentScheduleTimeout => 'Tiempo límite (minutos)';
+
+  @override
+  String get agentScheduleRetries => 'Reintentos tras un fallo de inferencia';
+
+  @override
+  String get agentScheduleStart => 'Hora de inicio (0–23)';
+
+  @override
+  String get agentScheduleEnd => 'Hora de fin (0–23)';
+
+  @override
+  String get agentScheduleOverlap => 'Permitir ejecuciones simultáneas';
+
+  @override
+  String get agentScheduleCatchUp => 'Recuperar una ejecución omitida';
+
+  @override
+  String get agentScheduleReuse => 'Reutilizar esta conversación';
+
+  @override
+  String get agentAutomationCron => 'Expresión cron (5 campos)';
+
+  @override
+  String get agentAutomationZone => 'Zona horaria';
+
+  @override
+  String get agentNoGitChanges => 'Sin cambios en archivos rastreados';
+
+  @override
+  String get agentModelRetainResponse =>
+      'Permitir que el proveedor guarde respuestas para recuperarlas';
+
+  @override
+  String get agentModelRouting => 'Enrutamiento de modelos';
+
+  @override
+  String get agentModelContextLimit => 'Ventana de contexto (tokens)';
+
+  @override
+  String get agentModelFallbackAdd => 'Añadir modelo alternativo';
+
+  @override
+  String get agentModelFallbackToCloud =>
+      'Permitir pasar del dispositivo a la nube';
+
+  @override
+  String get agentModelFallbackToLocal =>
+      'Permitir pasar de la nube al dispositivo';
+
+  @override
+  String get agentModelTools => 'Llamadas a herramientas';
+
+  @override
+  String get agentModelImages => 'Entrada de imágenes';
+
+  @override
+  String get agentModelJson => 'Salida estructurada';
+
+  @override
+  String get agentKeepSessionJobs =>
+      'Conservar los procesos de sesión después de cada ejecución';
+
+  @override
+  String get agentProcessInput => 'Entrada del proceso';
+
+  @override
+  String get agentSendProcessInput => 'Enviar entrada';
+
+  @override
+  String get agentProcessExitCode => 'Código de salida';
+
+  @override
+  String get agentProcessStarting => 'Iniciando';
+
+  @override
+  String get agentProcessRunning => 'En ejecución';
+
+  @override
+  String get agentProcessStopping => 'Deteniéndose';
+
+  @override
+  String get agentProcessCompleted => 'Completado';
+
+  @override
+  String get agentProcessFailed => 'Fallido';
+
+  @override
+  String get agentProcessUnknown => 'Desconocido';
+
+  @override
+  String get agentPluginsTitle => 'Complementos';
+
+  @override
+  String get agentPluginImport => 'Importar carpeta de complemento';
+
+  @override
+  String get agentPluginUpdate => 'Actualizar complemento';
+
+  @override
+  String get agentPluginDesktopOnly => 'Requiere un equipo de escritorio';
+
+  @override
+  String get agentGoals => 'Tareas persistentes';
+
+  @override
+  String get agentGoalOutcome => 'Objetivo';
+
+  @override
+  String get agentGoalFilePath => 'Archivo de verificación';
+
+  @override
+  String get agentGoalExpectedText => 'Texto requerido en el archivo';
+
+  @override
+  String get agentGoalStart => 'Iniciar tarea';
+
+  @override
+  String get agentGoalChooseWorkspace =>
+      'Primero elige un espacio de trabajo para esta sesión.';
+
+  @override
+  String get agentGoalInput => 'Mensaje de tarea';
+
+  @override
+  String get agentGoalQueue => 'Poner en cola';
+
+  @override
+  String get agentGoalSteer => 'Ajustar tarea actual';
+
+  @override
+  String get agentApprove => 'Aprobar';
+
+  @override
+  String get agentDeny => 'Denegar';
+
+  @override
+  String get agentApprovalRequested => 'Se solicita aprobación';
+
+  @override
+  String get agentWorkspace => 'Espacio de trabajo';
+
+  @override
+  String get agentChooseWorkspace => 'Elegir carpeta del proyecto';
+
+  @override
+  String get agentAppWorkspace => 'Usar el espacio de la aplicación';
+
+  @override
+  String get agentDisconnectWorkspace => 'Desconectar espacio de trabajo';
+
+  @override
+  String get agentWorkspaceClipped => 'Vista previa parcial';
+
+  @override
+  String get agentWorkspaceArtifacts => 'Artefactos';
+
+  @override
+  String get agentWorkspaceConflict =>
+      'El archivo ha cambiado. Vuelve a abrirlo para cargar la versión actual.';
+
+  @override
+  String get agentWorkspaceRoot => 'Directorio raíz';
+
+  @override
+  String get agentProjectInstructions => 'Instrucciones del proyecto';
+
+  @override
   String get appName => 'Plantilla de aplicación Flutter';
 
   @override
@@ -2066,4 +2328,87 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get vncShowDesktop => 'Show Desktop';
+
+  @override
+  String get memoryInspectorTitle => 'Memory inspector';
+
+  @override
+  String get memoryInspectorBackfill => 'Index missing memories';
+
+  @override
+  String get memoryInspectorEmpty => 'No memories in this scope.';
+
+  @override
+  String get memoryInspectorEnable => 'Enable';
+
+  @override
+  String get memoryInspectorDisable => 'Disable';
+
+  @override
+  String get memoryInspectorDeleteConfirm =>
+      'Delete this memory and suppress it during future learning?';
+
+  @override
+  String get memoryInspectorConflict =>
+      'This memory has changed. Review its latest revision before editing.';
+
+  @override
+  String get memoryInspectorUnavailable => 'No embedding model is available.';
+
+  @override
+  String get memoryInspectorIndexed => 'Indexed';
+
+  @override
+  String get memoryInspectorPending => 'Pending indexing';
+
+  @override
+  String get memoryInspectorDisabled => 'Disabled';
+
+  @override
+  String get memoryInspectorDeleted => 'Deleted memory';
+
+  @override
+  String memoryInspectorIndexProgress(int indexed, int total, int failed) {
+    return 'Indexed $indexed of $total. Failed: $failed.';
+  }
+
+  @override
+  String memoryInspectorRevision(int revision) {
+    return 'Revision $revision';
+  }
+
+  @override
+  String memoryInspectorSource(String source) {
+    return 'Source: $source';
+  }
+
+  @override
+  String get agentLearningTitle => 'Learning and skills';
+
+  @override
+  String get agentLearningOff => 'Learning off';
+
+  @override
+  String get agentLearningSuggest => 'Suggest changes';
+
+  @override
+  String get agentLearningAuto => 'Apply verified scoped changes';
+
+  @override
+  String get agentLearningCollect => 'Learn from a conversation';
+
+  @override
+  String get agentLearningApply => 'Apply change';
+
+  @override
+  String get agentLearningDismiss => 'Dismiss';
+
+  @override
+  String get agentLearningLock => 'Lock';
+
+  @override
+  String get agentLearningUnlock => 'Unlock';
+
+  @override
+  String get agentLearningRollback => 'Restore version';
 }

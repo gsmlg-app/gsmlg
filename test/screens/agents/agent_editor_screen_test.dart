@@ -59,7 +59,7 @@ void main() {
   Future<void> save(WidgetTester tester, bool Function() done) async {
     final button = find.widgetWithText(FilledButton, 'Save');
     await tester.scrollUntilVisible(
-      button,
+      button.hitTestable(),
       300,
       scrollable: find
           .descendant(
@@ -68,8 +68,8 @@ void main() {
           )
           .first,
     );
-    await tester.ensureVisible(button);
-    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button.hitTestable());
     for (var i = 0; i < 50 && !done(); i += 1) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),

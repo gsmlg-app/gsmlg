@@ -14,11 +14,21 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// Keep the view and engine alive. Restoring the taskbar/window-list entry
+// returns to the same session. Flutter's explicit Quit uses g_application_quit.
+static gboolean minimize_on_close(GtkWidget* window, GdkEvent*, gpointer) {
+  gtk_window_iconify(GTK_WINDOW(window));
+  return TRUE;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+
+  // Register before FlView attaches its own delete-event handler.
+  g_signal_connect(window, "delete-event", G_CALLBACK(minimize_on_close), nullptr);
 
   // Use a header bar when running in GNOME as this is the common style used
   // by applications and is the setup most users will be using (e.g. Ubuntu

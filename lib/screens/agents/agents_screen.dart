@@ -1,3 +1,5 @@
+import '../chat/agent_gateway_screen.dart';
+import '../chat/widgets/desktop_host_window_controls.dart';
 import 'package:app_adaptive_widgets/app_adaptive_widgets.dart';
 import 'package:app_agent/app_agent.dart';
 import 'package:app_locale/app_locale.dart';
@@ -11,6 +13,7 @@ import 'package:gsmlg/screens/chat/chat_screen.dart';
 import 'package:gsmlg/screens/home/home_screen.dart';
 
 import 'agent_editor_screen.dart';
+import 'memory_inspector_screen.dart';
 import 'agent_sessions_screen.dart';
 import 'widgets/agent_avatar.dart';
 import 'widgets/conversation_list_tile.dart';
@@ -49,10 +52,22 @@ class _AgentsScreenState extends State<AgentsScreen> {
           title: Text(l10n.agentsTitle),
           actions: [
             IconButton(
+              icon: const Icon(Icons.devices),
+              tooltip: l10n.agentGatewayRemote,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const AgentGatewayScreen(),
+                ),
+              ),
+            ),
+
+            IconButton(
               icon: const Icon(Icons.history),
               tooltip: l10n.agentsHistory,
               onPressed: () => context.goNamed(ChatHistoryScreen.name),
             ),
+            const DesktopHostQuitButton(),
           ],
         ),
         body: BlocBuilder<ChatSettingsBloc, ChatSettingsState>(
@@ -166,12 +181,20 @@ class _AgentCard extends StatelessWidget {
                         AgentEditorScreen.name,
                         pathParameters: {'agentId': agent.id},
                       ),
+                      _AgentAction.memory => context.goNamed(
+                        MemoryInspectorScreen.name,
+                        pathParameters: {'agentId': agent.id},
+                      ),
                       _AgentAction.delete => _confirmDelete(context),
                     },
                     itemBuilder: (_) => [
                       PopupMenuItem(
                         value: _AgentAction.edit,
                         child: Text(l10n.edit),
+                      ),
+                      PopupMenuItem(
+                        value: _AgentAction.memory,
+                        child: Text(l10n.memoryInspectorTitle),
                       ),
                       PopupMenuItem(
                         value: _AgentAction.delete,
@@ -236,7 +259,7 @@ class _AgentCard extends StatelessWidget {
   }
 }
 
-enum _AgentAction { edit, delete }
+enum _AgentAction { edit, memory, delete }
 
 class _NewAgentCard extends StatelessWidget {
   const _NewAgentCard();

@@ -9,6 +9,266 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get agentMobileHostLimits =>
+      'تعمل المهام المحلية في المقدمة. استخدم مضيف سطح مكتب لمهام الصدفة المستمرة والجداول الزمنية.';
+
+  @override
+  String get agentVerificationCommand => 'أمر التحقق';
+
+  @override
+  String get agentCommandArguments => 'الوسائط (مصفوفة JSON)';
+
+  @override
+  String get agentAddCheck => 'إضافة فحص';
+
+  @override
+  String get agentChildRoles => 'السماح بدور الوكيل الفرعي';
+
+  @override
+  String get agentBudget => 'ميزانية المهمة';
+
+  @override
+  String get agentModelSteps => 'خطوات النموذج';
+
+  @override
+  String get agentExtendBudget => 'إضافة 25 خطوة و100 استدعاء وساعة';
+
+  @override
+  String get agentMemoryAccess => 'الوصول إلى الذاكرة';
+
+  @override
+  String get agentMemoryRead => 'قراءة';
+
+  @override
+  String get agentMemoryWrite => 'كتابة';
+
+  @override
+  String get agentGateway => 'بوابة الوكيل';
+
+  @override
+  String get agentGatewayLocal => 'المضيف على هذا الحاسوب';
+
+  @override
+  String get agentGatewayRemote => 'المضيف البعيد';
+
+  @override
+  String get agentGatewayPair => 'إقران جهاز';
+
+  @override
+  String get agentGatewayDevice => 'اسم الجهاز';
+
+  @override
+  String get agentGatewayToken => 'بيانات اعتماد الجهاز';
+
+  @override
+  String get agentGatewayFile => 'ملف المشروع';
+
+  @override
+  String get agentGatewayRequests => 'طلبات الجهاز';
+
+  @override
+  String get agentChannels => 'قنوات الإشعارات';
+
+  @override
+  String get agentChannelSender => 'معرّف مستخدم تيليجرام المسموح';
+
+  @override
+  String get agentChannelChat => 'معرّف محادثة تيليجرام المسموحة';
+
+  @override
+  String get agentChannelEndpoint => 'عنوان URL للتسليم';
+
+  @override
+  String get agentChannelSecret => 'رمز البوت أو مفتاح التوقيع';
+
+  @override
+  String get agentChannelDelivery => 'إشعارات الجدول';
+
+  @override
+  String get agentAutomation => 'الأتمتة';
+
+  @override
+  String get agentScheduleTiming => 'نوع الجدولة';
+
+  @override
+  String get agentScheduleOnce => 'مرة واحدة';
+
+  @override
+  String get agentScheduleInterval => 'فاصل زمني';
+
+  @override
+  String get agentScheduleMinutes => 'الفاصل (بالدقائق)';
+
+  @override
+  String get agentScheduleFirst => 'وقت البدء (ISO 8601 مع المنطقة الزمنية)';
+
+  @override
+  String get agentScheduleTimeout => 'المهلة (بالدقائق)';
+
+  @override
+  String get agentScheduleRetries => 'عدد المحاولات بعد فشل الاستدلال';
+
+  @override
+  String get agentScheduleStart => 'ساعة بدء النشاط (0–23)';
+
+  @override
+  String get agentScheduleEnd => 'ساعة انتهاء النشاط (0–23)';
+
+  @override
+  String get agentScheduleOverlap => 'السماح بالتشغيل المتزامن';
+
+  @override
+  String get agentScheduleCatchUp => 'تنفيذ المهمة الفائتة مرة واحدة';
+
+  @override
+  String get agentScheduleReuse => 'إعادة استخدام هذه المحادثة';
+
+  @override
+  String get agentAutomationCron => 'تعبير Cron (خمسة حقول)';
+
+  @override
+  String get agentAutomationZone => 'المنطقة الزمنية';
+
+  @override
+  String get agentNoGitChanges => 'لا توجد تغييرات متتبعة';
+
+  @override
+  String get agentModelRetainResponse =>
+      'السماح لمزود الخدمة بتخزين الردود لاستعادتها';
+
+  @override
+  String get agentModelRouting => 'توجيه النماذج';
+
+  @override
+  String get agentModelContextLimit => 'نافذة السياق (الرموز)';
+
+  @override
+  String get agentModelFallbackAdd => 'إضافة نموذج بديل';
+
+  @override
+  String get agentModelFallbackToCloud =>
+      'السماح بالتبديل من الجهاز إلى السحابة';
+
+  @override
+  String get agentModelFallbackToLocal =>
+      'السماح بالتبديل من السحابة إلى الجهاز';
+
+  @override
+  String get agentModelTools => 'استدعاءات الأدوات';
+
+  @override
+  String get agentModelImages => 'إدخال الصور';
+
+  @override
+  String get agentModelJson => 'مخرجات منظّمة';
+
+  @override
+  String get agentKeepSessionJobs => 'الاحتفاظ بعمليات الجلسة بعد كل تشغيل';
+
+  @override
+  String get agentProcessInput => 'إدخال العملية';
+
+  @override
+  String get agentSendProcessInput => 'إرسال الإدخال';
+
+  @override
+  String get agentProcessExitCode => 'رمز الخروج';
+
+  @override
+  String get agentProcessStarting => 'قيد البدء';
+
+  @override
+  String get agentProcessRunning => 'قيد التشغيل';
+
+  @override
+  String get agentProcessStopping => 'قيد الإيقاف';
+
+  @override
+  String get agentProcessCompleted => 'مكتمل';
+
+  @override
+  String get agentProcessFailed => 'فشل';
+
+  @override
+  String get agentProcessUnknown => 'غير معروف';
+
+  @override
+  String get agentPluginsTitle => 'الإضافات';
+
+  @override
+  String get agentPluginImport => 'استيراد مجلد إضافة';
+
+  @override
+  String get agentPluginUpdate => 'تحديث الإضافة';
+
+  @override
+  String get agentPluginDesktopOnly => 'يتطلب مضيف سطح مكتب';
+
+  @override
+  String get agentGoals => 'المهام المستمرة';
+
+  @override
+  String get agentGoalOutcome => 'الهدف';
+
+  @override
+  String get agentGoalFilePath => 'ملف التحقق';
+
+  @override
+  String get agentGoalExpectedText => 'النص المطلوب في الملف';
+
+  @override
+  String get agentGoalStart => 'بدء المهمة';
+
+  @override
+  String get agentGoalChooseWorkspace => 'اختر مساحة عمل لهذه الجلسة أولًا.';
+
+  @override
+  String get agentGoalInput => 'رسالة المهمة';
+
+  @override
+  String get agentGoalQueue => 'إضافة إلى قائمة الانتظار';
+
+  @override
+  String get agentGoalSteer => 'توجيه المهمة الحالية';
+
+  @override
+  String get agentApprove => 'موافقة';
+
+  @override
+  String get agentDeny => 'رفض';
+
+  @override
+  String get agentApprovalRequested => 'مطلوب موافقة';
+
+  @override
+  String get agentWorkspace => 'مساحة العمل';
+
+  @override
+  String get agentChooseWorkspace => 'اختيار مجلد المشروع';
+
+  @override
+  String get agentAppWorkspace => 'استخدام مساحة عمل التطبيق';
+
+  @override
+  String get agentDisconnectWorkspace => 'قطع اتصال مساحة العمل';
+
+  @override
+  String get agentWorkspaceClipped => 'معاينة جزئية';
+
+  @override
+  String get agentWorkspaceArtifacts => 'المخرجات';
+
+  @override
+  String get agentWorkspaceConflict =>
+      'تم تغيير الملف. أعد فتحه لتحميل الإصدار الحالي.';
+
+  @override
+  String get agentWorkspaceRoot => 'جذر المشروع';
+
+  @override
+  String get agentProjectInstructions => 'تعليمات المشروع';
+
+  @override
   String get appName => 'قالب تطبيق Flutter';
 
   @override
@@ -2066,4 +2326,87 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get vncShowDesktop => 'Show Desktop';
+
+  @override
+  String get memoryInspectorTitle => 'Memory inspector';
+
+  @override
+  String get memoryInspectorBackfill => 'Index missing memories';
+
+  @override
+  String get memoryInspectorEmpty => 'No memories in this scope.';
+
+  @override
+  String get memoryInspectorEnable => 'Enable';
+
+  @override
+  String get memoryInspectorDisable => 'Disable';
+
+  @override
+  String get memoryInspectorDeleteConfirm =>
+      'Delete this memory and suppress it during future learning?';
+
+  @override
+  String get memoryInspectorConflict =>
+      'This memory has changed. Review its latest revision before editing.';
+
+  @override
+  String get memoryInspectorUnavailable => 'No embedding model is available.';
+
+  @override
+  String get memoryInspectorIndexed => 'Indexed';
+
+  @override
+  String get memoryInspectorPending => 'Pending indexing';
+
+  @override
+  String get memoryInspectorDisabled => 'Disabled';
+
+  @override
+  String get memoryInspectorDeleted => 'Deleted memory';
+
+  @override
+  String memoryInspectorIndexProgress(int indexed, int total, int failed) {
+    return 'Indexed $indexed of $total. Failed: $failed.';
+  }
+
+  @override
+  String memoryInspectorRevision(int revision) {
+    return 'Revision $revision';
+  }
+
+  @override
+  String memoryInspectorSource(String source) {
+    return 'Source: $source';
+  }
+
+  @override
+  String get agentLearningTitle => 'Learning and skills';
+
+  @override
+  String get agentLearningOff => 'Learning off';
+
+  @override
+  String get agentLearningSuggest => 'Suggest changes';
+
+  @override
+  String get agentLearningAuto => 'Apply verified scoped changes';
+
+  @override
+  String get agentLearningCollect => 'Learn from a conversation';
+
+  @override
+  String get agentLearningApply => 'Apply change';
+
+  @override
+  String get agentLearningDismiss => 'Dismiss';
+
+  @override
+  String get agentLearningLock => 'Lock';
+
+  @override
+  String get agentLearningUnlock => 'Unlock';
+
+  @override
+  String get agentLearningRollback => 'Restore version';
 }

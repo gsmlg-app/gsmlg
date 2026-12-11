@@ -120,6 +120,516 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
   ];
 
+  /// No description provided for @agentMobileHostLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Local work runs in the foreground. Use a desktop host for persistent shell jobs and schedules.'**
+  String get agentMobileHostLimits;
+
+  /// No description provided for @agentVerificationCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification command'**
+  String get agentVerificationCommand;
+
+  /// No description provided for @agentCommandArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'Arguments (JSON array)'**
+  String get agentCommandArguments;
+
+  /// No description provided for @agentAddCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Add check'**
+  String get agentAddCheck;
+
+  /// No description provided for @agentChildRoles.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow child role'**
+  String get agentChildRoles;
+
+  /// No description provided for @agentBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Task budget'**
+  String get agentBudget;
+
+  /// No description provided for @agentModelSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Model steps'**
+  String get agentModelSteps;
+
+  /// No description provided for @agentExtendBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Add 25 steps, 100 tool calls and one hour'**
+  String get agentExtendBudget;
+
+  /// No description provided for @agentMemoryAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory access'**
+  String get agentMemoryAccess;
+
+  /// No description provided for @agentMemoryRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get agentMemoryRead;
+
+  /// No description provided for @agentMemoryWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get agentMemoryWrite;
+
+  /// No description provided for @agentGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent Gateway'**
+  String get agentGateway;
+
+  /// No description provided for @agentGatewayLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Host on this computer'**
+  String get agentGatewayLocal;
+
+  /// No description provided for @agentGatewayRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote host'**
+  String get agentGatewayRemote;
+
+  /// No description provided for @agentGatewayPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair device'**
+  String get agentGatewayPair;
+
+  /// No description provided for @agentGatewayDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device name'**
+  String get agentGatewayDevice;
+
+  /// No description provided for @agentGatewayToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Device credential'**
+  String get agentGatewayToken;
+
+  /// No description provided for @agentGatewayFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Project file'**
+  String get agentGatewayFile;
+
+  /// No description provided for @agentGatewayRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Device requests'**
+  String get agentGatewayRequests;
+
+  /// No description provided for @agentChannels.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification channels'**
+  String get agentChannels;
+
+  /// No description provided for @agentChannelSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed Telegram user ID'**
+  String get agentChannelSender;
+
+  /// No description provided for @agentChannelChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed Telegram chat ID'**
+  String get agentChannelChat;
+
+  /// No description provided for @agentChannelEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery URL'**
+  String get agentChannelEndpoint;
+
+  /// No description provided for @agentChannelSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Bot token or signing secret'**
+  String get agentChannelSecret;
+
+  /// No description provided for @agentChannelDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule notifications'**
+  String get agentChannelDelivery;
+
+  /// No description provided for @agentAutomation.
+  ///
+  /// In en, this message translates to:
+  /// **'Automation'**
+  String get agentAutomation;
+
+  /// No description provided for @agentScheduleTiming.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule type'**
+  String get agentScheduleTiming;
+
+  /// No description provided for @agentScheduleOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Once'**
+  String get agentScheduleOnce;
+
+  /// No description provided for @agentScheduleInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval'**
+  String get agentScheduleInterval;
+
+  /// No description provided for @agentScheduleMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval (minutes)'**
+  String get agentScheduleMinutes;
+
+  /// No description provided for @agentScheduleFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Start time (ISO 8601 with time zone)'**
+  String get agentScheduleFirst;
+
+  /// No description provided for @agentScheduleTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeout (minutes)'**
+  String get agentScheduleTimeout;
+
+  /// No description provided for @agentScheduleRetries.
+  ///
+  /// In en, this message translates to:
+  /// **'Retries after inference failure'**
+  String get agentScheduleRetries;
+
+  /// No description provided for @agentScheduleStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Active from hour (0–23)'**
+  String get agentScheduleStart;
+
+  /// No description provided for @agentScheduleEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Active until hour (0–23)'**
+  String get agentScheduleEnd;
+
+  /// No description provided for @agentScheduleOverlap.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow overlapping runs'**
+  String get agentScheduleOverlap;
+
+  /// No description provided for @agentScheduleCatchUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Run once after a missed occurrence'**
+  String get agentScheduleCatchUp;
+
+  /// No description provided for @agentScheduleReuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse this conversation'**
+  String get agentScheduleReuse;
+
+  /// No description provided for @agentAutomationCron.
+  ///
+  /// In en, this message translates to:
+  /// **'Cron expression (5 fields)'**
+  String get agentAutomationCron;
+
+  /// No description provided for @agentAutomationZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone'**
+  String get agentAutomationZone;
+
+  /// No description provided for @agentNoGitChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'No tracked changes'**
+  String get agentNoGitChanges;
+
+  /// No description provided for @agentModelRetainResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the provider to store responses for recovery'**
+  String get agentModelRetainResponse;
+
+  /// No description provided for @agentModelRouting.
+  ///
+  /// In en, this message translates to:
+  /// **'Model routing'**
+  String get agentModelRouting;
+
+  /// No description provided for @agentModelContextLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Context window (tokens)'**
+  String get agentModelContextLimit;
+
+  /// No description provided for @agentModelFallbackAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add fallback model'**
+  String get agentModelFallbackAdd;
+
+  /// No description provided for @agentModelFallbackToCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow local to cloud fallback'**
+  String get agentModelFallbackToCloud;
+
+  /// No description provided for @agentModelFallbackToLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow cloud to local fallback'**
+  String get agentModelFallbackToLocal;
+
+  /// No description provided for @agentModelTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool calls'**
+  String get agentModelTools;
+
+  /// No description provided for @agentModelImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Image input'**
+  String get agentModelImages;
+
+  /// No description provided for @agentModelJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Structured output'**
+  String get agentModelJson;
+
+  /// No description provided for @agentKeepSessionJobs.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep session processes after each run'**
+  String get agentKeepSessionJobs;
+
+  /// No description provided for @agentProcessInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Process input'**
+  String get agentProcessInput;
+
+  /// No description provided for @agentSendProcessInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Send input'**
+  String get agentSendProcessInput;
+
+  /// No description provided for @agentProcessExitCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit code'**
+  String get agentProcessExitCode;
+
+  /// No description provided for @agentProcessStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting'**
+  String get agentProcessStarting;
+
+  /// No description provided for @agentProcessRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get agentProcessRunning;
+
+  /// No description provided for @agentProcessStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping'**
+  String get agentProcessStopping;
+
+  /// No description provided for @agentProcessCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get agentProcessCompleted;
+
+  /// No description provided for @agentProcessFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get agentProcessFailed;
+
+  /// No description provided for @agentProcessUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get agentProcessUnknown;
+
+  /// No description provided for @agentPluginsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get agentPluginsTitle;
+
+  /// No description provided for @agentPluginImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import plugin folder'**
+  String get agentPluginImport;
+
+  /// No description provided for @agentPluginUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update plugin'**
+  String get agentPluginUpdate;
+
+  /// No description provided for @agentPluginDesktopOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires a desktop host'**
+  String get agentPluginDesktopOnly;
+
+  /// No description provided for @agentGoals.
+  ///
+  /// In en, this message translates to:
+  /// **'Persistent tasks'**
+  String get agentGoals;
+
+  /// No description provided for @agentGoalOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get agentGoalOutcome;
+
+  /// No description provided for @agentGoalFilePath.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification file'**
+  String get agentGoalFilePath;
+
+  /// No description provided for @agentGoalExpectedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Required text in file'**
+  String get agentGoalExpectedText;
+
+  /// No description provided for @agentGoalStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start task'**
+  String get agentGoalStart;
+
+  /// No description provided for @agentGoalChooseWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a workspace for this session first.'**
+  String get agentGoalChooseWorkspace;
+
+  /// No description provided for @agentGoalInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Task message'**
+  String get agentGoalInput;
+
+  /// No description provided for @agentGoalQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue for later'**
+  String get agentGoalQueue;
+
+  /// No description provided for @agentGoalSteer.
+  ///
+  /// In en, this message translates to:
+  /// **'Steer current task'**
+  String get agentGoalSteer;
+
+  /// No description provided for @agentApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get agentApprove;
+
+  /// No description provided for @agentDeny.
+  ///
+  /// In en, this message translates to:
+  /// **'Deny'**
+  String get agentDeny;
+
+  /// No description provided for @agentApprovalRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval requested'**
+  String get agentApprovalRequested;
+
+  /// No description provided for @agentWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace'**
+  String get agentWorkspace;
+
+  /// No description provided for @agentChooseWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose project folder'**
+  String get agentChooseWorkspace;
+
+  /// No description provided for @agentAppWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Use app workspace'**
+  String get agentAppWorkspace;
+
+  /// No description provided for @agentDisconnectWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect workspace'**
+  String get agentDisconnectWorkspace;
+
+  /// No description provided for @agentWorkspaceClipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing a limited preview'**
+  String get agentWorkspaceClipped;
+
+  /// No description provided for @agentWorkspaceArtifacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Artifacts'**
+  String get agentWorkspaceArtifacts;
+
+  /// No description provided for @agentWorkspaceConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The file changed. Reopen it to load the current version.'**
+  String get agentWorkspaceConflict;
+
+  /// No description provided for @agentWorkspaceRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Project root'**
+  String get agentWorkspaceRoot;
+
+  /// No description provided for @agentProjectInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Project instructions'**
+  String get agentProjectInstructions;
+
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
@@ -3924,6 +4434,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show Desktop'**
   String get vncShowDesktop;
+
+  /// No description provided for @memoryInspectorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory inspector'**
+  String get memoryInspectorTitle;
+
+  /// No description provided for @memoryInspectorBackfill.
+  ///
+  /// In en, this message translates to:
+  /// **'Index missing memories'**
+  String get memoryInspectorBackfill;
+
+  /// No description provided for @memoryInspectorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No memories in this scope.'**
+  String get memoryInspectorEmpty;
+
+  /// No description provided for @memoryInspectorEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable'**
+  String get memoryInspectorEnable;
+
+  /// No description provided for @memoryInspectorDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable'**
+  String get memoryInspectorDisable;
+
+  /// No description provided for @memoryInspectorDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this memory and suppress it during future learning?'**
+  String get memoryInspectorDeleteConfirm;
+
+  /// No description provided for @memoryInspectorConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This memory has changed. Review its latest revision before editing.'**
+  String get memoryInspectorConflict;
+
+  /// No description provided for @memoryInspectorUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No embedding model is available.'**
+  String get memoryInspectorUnavailable;
+
+  /// No description provided for @memoryInspectorIndexed.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexed'**
+  String get memoryInspectorIndexed;
+
+  /// No description provided for @memoryInspectorPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending indexing'**
+  String get memoryInspectorPending;
+
+  /// No description provided for @memoryInspectorDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get memoryInspectorDisabled;
+
+  /// No description provided for @memoryInspectorDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted memory'**
+  String get memoryInspectorDeleted;
+
+  /// No description provided for @memoryInspectorIndexProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexed {indexed} of {total}. Failed: {failed}.'**
+  String memoryInspectorIndexProgress(int indexed, int total, int failed);
+
+  /// No description provided for @memoryInspectorRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'Revision {revision}'**
+  String memoryInspectorRevision(int revision);
+
+  /// No description provided for @memoryInspectorSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}'**
+  String memoryInspectorSource(String source);
+
+  /// No description provided for @agentLearningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning and skills'**
+  String get agentLearningTitle;
+
+  /// No description provided for @agentLearningOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning off'**
+  String get agentLearningOff;
+
+  /// No description provided for @agentLearningSuggest.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest changes'**
+  String get agentLearningSuggest;
+
+  /// No description provided for @agentLearningAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply verified scoped changes'**
+  String get agentLearningAuto;
+
+  /// No description provided for @agentLearningCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'Learn from a conversation'**
+  String get agentLearningCollect;
+
+  /// No description provided for @agentLearningApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply change'**
+  String get agentLearningApply;
+
+  /// No description provided for @agentLearningDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get agentLearningDismiss;
+
+  /// No description provided for @agentLearningLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get agentLearningLock;
+
+  /// No description provided for @agentLearningUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get agentLearningUnlock;
+
+  /// No description provided for @agentLearningRollback.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore version'**
+  String get agentLearningRollback;
 }
 
 class _AppLocalizationsDelegate

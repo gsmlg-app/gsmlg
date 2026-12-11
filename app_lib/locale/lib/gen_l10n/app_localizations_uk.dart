@@ -9,6 +9,268 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get agentMobileHostLimits =>
+      'Локальні завдання виконуються на передньому плані. Для тривалих процесів оболонки й розкладів використовуйте настільний хост.';
+
+  @override
+  String get agentVerificationCommand => 'Команда перевірки';
+
+  @override
+  String get agentCommandArguments => 'Аргументи (масив JSON)';
+
+  @override
+  String get agentAddCheck => 'Додати перевірку';
+
+  @override
+  String get agentChildRoles => 'Дозволити роль підагента';
+
+  @override
+  String get agentBudget => 'Бюджет завдання';
+
+  @override
+  String get agentModelSteps => 'Кроки моделі';
+
+  @override
+  String get agentExtendBudget => 'Додати 25 кроків, 100 викликів та годину';
+
+  @override
+  String get agentMemoryAccess => 'Доступ до пам’яті';
+
+  @override
+  String get agentMemoryRead => 'Читання';
+
+  @override
+  String get agentMemoryWrite => 'Запис';
+
+  @override
+  String get agentGateway => 'Шлюз агентів';
+
+  @override
+  String get agentGatewayLocal => 'Хост на цьому комп’ютері';
+
+  @override
+  String get agentGatewayRemote => 'Віддалений хост';
+
+  @override
+  String get agentGatewayPair => 'Сполучити пристрій';
+
+  @override
+  String get agentGatewayDevice => 'Назва пристрою';
+
+  @override
+  String get agentGatewayToken => 'Ключ пристрою';
+
+  @override
+  String get agentGatewayFile => 'Файл проєкту';
+
+  @override
+  String get agentGatewayRequests => 'Запити пристрою';
+
+  @override
+  String get agentChannels => 'Канали сповіщень';
+
+  @override
+  String get agentChannelSender => 'Дозволений ID користувача Telegram';
+
+  @override
+  String get agentChannelChat => 'Дозволений ID чату Telegram';
+
+  @override
+  String get agentChannelEndpoint => 'URL доставки';
+
+  @override
+  String get agentChannelSecret => 'Токен бота або ключ підпису';
+
+  @override
+  String get agentChannelDelivery => 'Сповіщення розкладу';
+
+  @override
+  String get agentAutomation => 'Автоматизація';
+
+  @override
+  String get agentScheduleTiming => 'Тип розкладу';
+
+  @override
+  String get agentScheduleOnce => 'Один раз';
+
+  @override
+  String get agentScheduleInterval => 'Інтервал';
+
+  @override
+  String get agentScheduleMinutes => 'Інтервал (хвилини)';
+
+  @override
+  String get agentScheduleFirst => 'Початок (ISO 8601 з часовим поясом)';
+
+  @override
+  String get agentScheduleTimeout => 'Обмеження часу (хвилини)';
+
+  @override
+  String get agentScheduleRetries => 'Повтори після помилки моделі';
+
+  @override
+  String get agentScheduleStart => 'Година початку (0–23)';
+
+  @override
+  String get agentScheduleEnd => 'Година завершення (0–23)';
+
+  @override
+  String get agentScheduleOverlap => 'Дозволити одночасні запуски';
+
+  @override
+  String get agentScheduleCatchUp => 'Один раз виконати пропущене завдання';
+
+  @override
+  String get agentScheduleReuse => 'Використати цю розмову';
+
+  @override
+  String get agentAutomationCron => 'Вираз cron (5 полів)';
+
+  @override
+  String get agentAutomationZone => 'Часовий пояс';
+
+  @override
+  String get agentNoGitChanges => 'Немає змін у відстежуваних файлах';
+
+  @override
+  String get agentModelRetainResponse =>
+      'Дозволити постачальнику зберігати відповіді для відновлення';
+
+  @override
+  String get agentModelRouting => 'Маршрутизація моделей';
+
+  @override
+  String get agentModelContextLimit => 'Контекстне вікно (токени)';
+
+  @override
+  String get agentModelFallbackAdd => 'Додати резервну модель';
+
+  @override
+  String get agentModelFallbackToCloud =>
+      'Дозволити перехід із пристрою в хмару';
+
+  @override
+  String get agentModelFallbackToLocal =>
+      'Дозволити перехід із хмари на пристрій';
+
+  @override
+  String get agentModelTools => 'Виклики інструментів';
+
+  @override
+  String get agentModelImages => 'Введення зображень';
+
+  @override
+  String get agentModelJson => 'Структуроване виведення';
+
+  @override
+  String get agentKeepSessionJobs =>
+      'Зберігати процеси сеансу після кожного запуску';
+
+  @override
+  String get agentProcessInput => 'Ввід для процесу';
+
+  @override
+  String get agentSendProcessInput => 'Надіслати';
+
+  @override
+  String get agentProcessExitCode => 'Код виходу';
+
+  @override
+  String get agentProcessStarting => 'Запуск';
+
+  @override
+  String get agentProcessRunning => 'Виконується';
+
+  @override
+  String get agentProcessStopping => 'Зупинення';
+
+  @override
+  String get agentProcessCompleted => 'Завершено';
+
+  @override
+  String get agentProcessFailed => 'Помилка';
+
+  @override
+  String get agentProcessUnknown => 'Невідомо';
+
+  @override
+  String get agentPluginsTitle => 'Плагіни';
+
+  @override
+  String get agentPluginImport => 'Імпортувати папку плагіна';
+
+  @override
+  String get agentPluginUpdate => 'Оновити плагін';
+
+  @override
+  String get agentPluginDesktopOnly => 'Потрібен настільний комп’ютер';
+
+  @override
+  String get agentGoals => 'Тривалі завдання';
+
+  @override
+  String get agentGoalOutcome => 'Мета';
+
+  @override
+  String get agentGoalFilePath => 'Файл перевірки';
+
+  @override
+  String get agentGoalExpectedText => 'Обов’язковий текст у файлі';
+
+  @override
+  String get agentGoalStart => 'Запустити завдання';
+
+  @override
+  String get agentGoalChooseWorkspace =>
+      'Спочатку виберіть робочу область сеансу.';
+
+  @override
+  String get agentGoalInput => 'Повідомлення завдання';
+
+  @override
+  String get agentGoalQueue => 'До черги';
+
+  @override
+  String get agentGoalSteer => 'Скоригувати поточне завдання';
+
+  @override
+  String get agentApprove => 'Дозволити';
+
+  @override
+  String get agentDeny => 'Відхилити';
+
+  @override
+  String get agentApprovalRequested => 'Потрібне схвалення';
+
+  @override
+  String get agentWorkspace => 'Робоча область';
+
+  @override
+  String get agentChooseWorkspace => 'Вибрати теку проєкту';
+
+  @override
+  String get agentAppWorkspace => 'Використати теку застосунку';
+
+  @override
+  String get agentDisconnectWorkspace => 'Від’єднати робочу область';
+
+  @override
+  String get agentWorkspaceClipped => 'Частковий попередній перегляд';
+
+  @override
+  String get agentWorkspaceArtifacts => 'Артефакти';
+
+  @override
+  String get agentWorkspaceConflict =>
+      'Файл змінено. Відкрийте його знову, щоб завантажити поточну версію.';
+
+  @override
+  String get agentWorkspaceRoot => 'Корінь проєкту';
+
+  @override
+  String get agentProjectInstructions => 'Інструкції проєкту';
+
+  @override
   String get appName => 'Шаблон додатку Flutter';
 
   @override
@@ -2066,4 +2328,87 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get vncShowDesktop => 'Show Desktop';
+
+  @override
+  String get memoryInspectorTitle => 'Memory inspector';
+
+  @override
+  String get memoryInspectorBackfill => 'Index missing memories';
+
+  @override
+  String get memoryInspectorEmpty => 'No memories in this scope.';
+
+  @override
+  String get memoryInspectorEnable => 'Enable';
+
+  @override
+  String get memoryInspectorDisable => 'Disable';
+
+  @override
+  String get memoryInspectorDeleteConfirm =>
+      'Delete this memory and suppress it during future learning?';
+
+  @override
+  String get memoryInspectorConflict =>
+      'This memory has changed. Review its latest revision before editing.';
+
+  @override
+  String get memoryInspectorUnavailable => 'No embedding model is available.';
+
+  @override
+  String get memoryInspectorIndexed => 'Indexed';
+
+  @override
+  String get memoryInspectorPending => 'Pending indexing';
+
+  @override
+  String get memoryInspectorDisabled => 'Disabled';
+
+  @override
+  String get memoryInspectorDeleted => 'Deleted memory';
+
+  @override
+  String memoryInspectorIndexProgress(int indexed, int total, int failed) {
+    return 'Indexed $indexed of $total. Failed: $failed.';
+  }
+
+  @override
+  String memoryInspectorRevision(int revision) {
+    return 'Revision $revision';
+  }
+
+  @override
+  String memoryInspectorSource(String source) {
+    return 'Source: $source';
+  }
+
+  @override
+  String get agentLearningTitle => 'Learning and skills';
+
+  @override
+  String get agentLearningOff => 'Learning off';
+
+  @override
+  String get agentLearningSuggest => 'Suggest changes';
+
+  @override
+  String get agentLearningAuto => 'Apply verified scoped changes';
+
+  @override
+  String get agentLearningCollect => 'Learn from a conversation';
+
+  @override
+  String get agentLearningApply => 'Apply change';
+
+  @override
+  String get agentLearningDismiss => 'Dismiss';
+
+  @override
+  String get agentLearningLock => 'Lock';
+
+  @override
+  String get agentLearningUnlock => 'Unlock';
+
+  @override
+  String get agentLearningRollback => 'Restore version';
 }

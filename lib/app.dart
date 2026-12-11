@@ -15,6 +15,7 @@ import 'destination.dart';
 import 'duo/duo_chat_fallback.dart';
 import 'duo/duo_controller.dart';
 import 'router.dart';
+import 'screens/chat/widgets/desktop_host_window_controls.dart';
 import 'screens/toolbox/bluetooth/bluetooth_scanner_screen.dart';
 import 'screens/toolbox/editor/editor_screen.dart';
 
@@ -56,11 +57,28 @@ class _AppState extends State<App> {
     }
   }
 
-  Future<void> _shutdown() async {
+  Future<AppExitResponse>? _pendingQuit;
+
+  Future<AppExitResponse> _requestQuit() =>
+      _pendingQuit ??= _finishQuit().whenComplete(() => _pendingQuit = null);
+
+  Future<AppExitResponse> _finishQuit() async {
+    final decision = await _confirmExit();
+    if (decision == AppExitResponse.cancel) return decision;
+    _usage.dispose();
+    await _flushLogs();
     try {
       await widget.onExit?.call();
+      return AppExitResponse.exit;
     } catch (error, stackTrace) {
       AppLogger().e('Shutdown failed', error, stackTrace);
+      final screen = AppRouter.key.currentContext;
+      if (screen != null && screen.mounted) {
+        ScaffoldMessenger.maybeOf(screen)?.showSnackBar(
+          SnackBar(content: Text('${screen.l10n.error}: $error')),
+        );
+      }
+      return AppExitResponse.cancel;
     }
   }
 
@@ -92,14 +110,7 @@ class _AppState extends State<App> {
       onDetach: () => _usage.onBackground(),
       onHide: _onBackground,
       onPause: _onBackground,
-      onExitRequested: () async {
-        final response = await _confirmExit();
-        // Close the session before flushing so session_end is persisted.
-        if (response == AppExitResponse.exit) _usage.dispose();
-        await _flushLogs();
-        if (response == AppExitResponse.exit) await _shutdown();
-        return response;
-      },
+      onExitRequested: _requestQuit,
     );
     unawaited(
       editorFiles
@@ -254,6 +265,7 @@ class _AppState extends State<App> {
           key: const Key('app'),
           debugShowCheckedModeBanner: false,
           routerConfig: router,
+          builder: (context, child) => DesktopHostShortcuts(child: child!),
           onGenerateTitle: (context) => context.l10n.appName,
           theme: entry.light,
           darkTheme: entry.dark,

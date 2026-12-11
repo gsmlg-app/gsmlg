@@ -12,7 +12,5 @@ class AppLocale {
     GlobalWidgetsLocalizations.delegate,
   ];
 
-  static List<Locale> supportedLocales = [
-    const Locale('en'), // English
-  ];
+  static List<Locale> supportedLocales = AppLocalizations.supportedLocales;
 }

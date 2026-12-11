@@ -9,6 +9,268 @@ class AppLocalizationsCs extends AppLocalizations {
   AppLocalizationsCs([String locale = 'cs']) : super(locale);
 
   @override
+  String get agentMobileHostLimits =>
+      'Místní úlohy běží v popředí. Trvalé procesy shellu a plánování vyžadují počítačový hostitel.';
+
+  @override
+  String get agentVerificationCommand => 'Ověřovací příkaz';
+
+  @override
+  String get agentCommandArguments => 'Argumenty (pole JSON)';
+
+  @override
+  String get agentAddCheck => 'Přidat kontrolu';
+
+  @override
+  String get agentChildRoles => 'Povolit roli dílčího agenta';
+
+  @override
+  String get agentBudget => 'Rozpočet úlohy';
+
+  @override
+  String get agentModelSteps => 'Kroky modelu';
+
+  @override
+  String get agentExtendBudget =>
+      'Přidat 25 kroků, 100 volání nástrojů a hodinu';
+
+  @override
+  String get agentMemoryAccess => 'Přístup k paměti';
+
+  @override
+  String get agentMemoryRead => 'Čtení';
+
+  @override
+  String get agentMemoryWrite => 'Zápis';
+
+  @override
+  String get agentGateway => 'Brána agenta';
+
+  @override
+  String get agentGatewayLocal => 'Hostitel na tomto počítači';
+
+  @override
+  String get agentGatewayRemote => 'Vzdálený hostitel';
+
+  @override
+  String get agentGatewayPair => 'Spárovat zařízení';
+
+  @override
+  String get agentGatewayDevice => 'Název zařízení';
+
+  @override
+  String get agentGatewayToken => 'Přístupový údaj zařízení';
+
+  @override
+  String get agentGatewayFile => 'Soubor projektu';
+
+  @override
+  String get agentGatewayRequests => 'Požadavky zařízení';
+
+  @override
+  String get agentChannels => 'Kanály oznámení';
+
+  @override
+  String get agentChannelSender => 'Povolené ID uživatele Telegramu';
+
+  @override
+  String get agentChannelChat => 'Povolené ID chatu Telegramu';
+
+  @override
+  String get agentChannelEndpoint => 'Adresa URL pro doručení';
+
+  @override
+  String get agentChannelSecret => 'Token bota nebo podpisový klíč';
+
+  @override
+  String get agentChannelDelivery => 'Oznámení plánu';
+
+  @override
+  String get agentAutomation => 'Automatizace';
+
+  @override
+  String get agentScheduleTiming => 'Typ plánu';
+
+  @override
+  String get agentScheduleOnce => 'Jednou';
+
+  @override
+  String get agentScheduleInterval => 'Interval';
+
+  @override
+  String get agentScheduleMinutes => 'Interval (minuty)';
+
+  @override
+  String get agentScheduleFirst => 'Začátek (ISO 8601 s časovým pásmem)';
+
+  @override
+  String get agentScheduleTimeout => 'Časový limit (minuty)';
+
+  @override
+  String get agentScheduleRetries => 'Počet opakování po chybě modelu';
+
+  @override
+  String get agentScheduleStart => 'Počáteční hodina (0–23)';
+
+  @override
+  String get agentScheduleEnd => 'Koncová hodina (0–23)';
+
+  @override
+  String get agentScheduleOverlap => 'Povolit souběžné běhy';
+
+  @override
+  String get agentScheduleCatchUp => 'Jednou nahradit zmeškaný běh';
+
+  @override
+  String get agentScheduleReuse => 'Použít tuto konverzaci';
+
+  @override
+  String get agentAutomationCron => 'Výraz cron (5 polí)';
+
+  @override
+  String get agentAutomationZone => 'Časové pásmo';
+
+  @override
+  String get agentNoGitChanges => 'Žádné změny sledovaných souborů';
+
+  @override
+  String get agentModelRetainResponse =>
+      'Povolit poskytovateli ukládat odpovědi pro obnovení';
+
+  @override
+  String get agentModelRouting => 'Směrování modelů';
+
+  @override
+  String get agentModelContextLimit => 'Kontextové okno (tokeny)';
+
+  @override
+  String get agentModelFallbackAdd => 'Přidat záložní model';
+
+  @override
+  String get agentModelFallbackToCloud =>
+      'Povolit přechod z místního modelu do cloudu';
+
+  @override
+  String get agentModelFallbackToLocal =>
+      'Povolit přechod z cloudu na místní model';
+
+  @override
+  String get agentModelTools => 'Volání nástrojů';
+
+  @override
+  String get agentModelImages => 'Obrazový vstup';
+
+  @override
+  String get agentModelJson => 'Strukturovaný výstup';
+
+  @override
+  String get agentKeepSessionJobs => 'Zachovat procesy relace po skončení běhu';
+
+  @override
+  String get agentProcessInput => 'Vstup procesu';
+
+  @override
+  String get agentSendProcessInput => 'Odeslat vstup';
+
+  @override
+  String get agentProcessExitCode => 'Návratový kód';
+
+  @override
+  String get agentProcessStarting => 'Spouští se';
+
+  @override
+  String get agentProcessRunning => 'Běží';
+
+  @override
+  String get agentProcessStopping => 'Zastavuje se';
+
+  @override
+  String get agentProcessCompleted => 'Dokončeno';
+
+  @override
+  String get agentProcessFailed => 'Selhalo';
+
+  @override
+  String get agentProcessUnknown => 'Neznámý stav';
+
+  @override
+  String get agentPluginsTitle => 'Pluginy';
+
+  @override
+  String get agentPluginImport => 'Importovat složku pluginu';
+
+  @override
+  String get agentPluginUpdate => 'Aktualizovat plugin';
+
+  @override
+  String get agentPluginDesktopOnly => 'Vyžaduje počítač';
+
+  @override
+  String get agentGoals => 'Trvalé úlohy';
+
+  @override
+  String get agentGoalOutcome => 'Cíl';
+
+  @override
+  String get agentGoalFilePath => 'Ověřovací soubor';
+
+  @override
+  String get agentGoalExpectedText => 'Požadovaný text v souboru';
+
+  @override
+  String get agentGoalStart => 'Spustit úlohu';
+
+  @override
+  String get agentGoalChooseWorkspace =>
+      'Nejprve vyberte pracovní prostor pro tuto relaci.';
+
+  @override
+  String get agentGoalInput => 'Zpráva úlohy';
+
+  @override
+  String get agentGoalQueue => 'Zařadit do fronty';
+
+  @override
+  String get agentGoalSteer => 'Upravit aktuální úlohu';
+
+  @override
+  String get agentApprove => 'Schválit';
+
+  @override
+  String get agentDeny => 'Zamítnout';
+
+  @override
+  String get agentApprovalRequested => 'Žádost o schválení';
+
+  @override
+  String get agentWorkspace => 'Pracovní prostor';
+
+  @override
+  String get agentChooseWorkspace => 'Vybrat složku projektu';
+
+  @override
+  String get agentAppWorkspace => 'Použít prostor aplikace';
+
+  @override
+  String get agentDisconnectWorkspace => 'Odpojit pracovní prostor';
+
+  @override
+  String get agentWorkspaceClipped => 'Částečný náhled';
+
+  @override
+  String get agentWorkspaceArtifacts => 'Artefakty';
+
+  @override
+  String get agentWorkspaceConflict =>
+      'Soubor se změnil. Otevřete ho znovu pro načtení aktuální verze.';
+
+  @override
+  String get agentWorkspaceRoot => 'Kořen projektu';
+
+  @override
+  String get agentProjectInstructions => 'Pokyny projektu';
+
+  @override
   String get appName => 'Šablona aplikace Flutter';
 
   @override
@@ -2066,4 +2328,87 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get vncShowDesktop => 'Show Desktop';
+
+  @override
+  String get memoryInspectorTitle => 'Memory inspector';
+
+  @override
+  String get memoryInspectorBackfill => 'Index missing memories';
+
+  @override
+  String get memoryInspectorEmpty => 'No memories in this scope.';
+
+  @override
+  String get memoryInspectorEnable => 'Enable';
+
+  @override
+  String get memoryInspectorDisable => 'Disable';
+
+  @override
+  String get memoryInspectorDeleteConfirm =>
+      'Delete this memory and suppress it during future learning?';
+
+  @override
+  String get memoryInspectorConflict =>
+      'This memory has changed. Review its latest revision before editing.';
+
+  @override
+  String get memoryInspectorUnavailable => 'No embedding model is available.';
+
+  @override
+  String get memoryInspectorIndexed => 'Indexed';
+
+  @override
+  String get memoryInspectorPending => 'Pending indexing';
+
+  @override
+  String get memoryInspectorDisabled => 'Disabled';
+
+  @override
+  String get memoryInspectorDeleted => 'Deleted memory';
+
+  @override
+  String memoryInspectorIndexProgress(int indexed, int total, int failed) {
+    return 'Indexed $indexed of $total. Failed: $failed.';
+  }
+
+  @override
+  String memoryInspectorRevision(int revision) {
+    return 'Revision $revision';
+  }
+
+  @override
+  String memoryInspectorSource(String source) {
+    return 'Source: $source';
+  }
+
+  @override
+  String get agentLearningTitle => 'Learning and skills';
+
+  @override
+  String get agentLearningOff => 'Learning off';
+
+  @override
+  String get agentLearningSuggest => 'Suggest changes';
+
+  @override
+  String get agentLearningAuto => 'Apply verified scoped changes';
+
+  @override
+  String get agentLearningCollect => 'Learn from a conversation';
+
+  @override
+  String get agentLearningApply => 'Apply change';
+
+  @override
+  String get agentLearningDismiss => 'Dismiss';
+
+  @override
+  String get agentLearningLock => 'Lock';
+
+  @override
+  String get agentLearningUnlock => 'Unlock';
+
+  @override
+  String get agentLearningRollback => 'Restore version';
 }

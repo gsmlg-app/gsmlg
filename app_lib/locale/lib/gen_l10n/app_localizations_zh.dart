@@ -9,6 +9,261 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get agentMobileHostLimits => '本地任务在前台运行。持续 Shell 作业和定时任务需要桌面宿主。';
+
+  @override
+  String get agentVerificationCommand => '验证命令';
+
+  @override
+  String get agentCommandArguments => '参数（JSON 数组）';
+
+  @override
+  String get agentAddCheck => '添加检查';
+
+  @override
+  String get agentChildRoles => '允许子 Agent 角色';
+
+  @override
+  String get agentBudget => '任务预算';
+
+  @override
+  String get agentModelSteps => '模型步数';
+
+  @override
+  String get agentExtendBudget => '增加 25 步、100 次工具调用和一小时';
+
+  @override
+  String get agentMemoryAccess => '记忆访问权限';
+
+  @override
+  String get agentMemoryRead => '读取';
+
+  @override
+  String get agentMemoryWrite => '写入';
+
+  @override
+  String get agentGateway => 'Agent 网关';
+
+  @override
+  String get agentGatewayLocal => '本机宿主';
+
+  @override
+  String get agentGatewayRemote => '远程宿主';
+
+  @override
+  String get agentGatewayPair => '配对设备';
+
+  @override
+  String get agentGatewayDevice => '设备名称';
+
+  @override
+  String get agentGatewayToken => '设备凭据';
+
+  @override
+  String get agentGatewayFile => '项目文件';
+
+  @override
+  String get agentGatewayRequests => '设备请求';
+
+  @override
+  String get agentChannels => '通知渠道';
+
+  @override
+  String get agentChannelSender => '允许的 Telegram 用户 ID';
+
+  @override
+  String get agentChannelChat => '允许的 Telegram 聊天 ID';
+
+  @override
+  String get agentChannelEndpoint => '投递 URL';
+
+  @override
+  String get agentChannelSecret => '机器人令牌或签名密钥';
+
+  @override
+  String get agentChannelDelivery => '定时任务通知';
+
+  @override
+  String get agentAutomation => '自动化';
+
+  @override
+  String get agentScheduleTiming => '计划类型';
+
+  @override
+  String get agentScheduleOnce => '单次';
+
+  @override
+  String get agentScheduleInterval => '固定间隔';
+
+  @override
+  String get agentScheduleMinutes => '间隔（分钟）';
+
+  @override
+  String get agentScheduleFirst => '开始时间（含时区的 ISO 8601）';
+
+  @override
+  String get agentScheduleTimeout => '超时（分钟）';
+
+  @override
+  String get agentScheduleRetries => '推理失败后重试次数';
+
+  @override
+  String get agentScheduleStart => '活跃起始小时（0–23）';
+
+  @override
+  String get agentScheduleEnd => '活跃结束小时（0–23）';
+
+  @override
+  String get agentScheduleOverlap => '允许任务重叠';
+
+  @override
+  String get agentScheduleCatchUp => '错过执行后补跑一次';
+
+  @override
+  String get agentScheduleReuse => '复用此会话';
+
+  @override
+  String get agentAutomationCron => 'Cron 表达式（5 个字段）';
+
+  @override
+  String get agentAutomationZone => '时区';
+
+  @override
+  String get agentNoGitChanges => '已跟踪文件无改动';
+
+  @override
+  String get agentModelRetainResponse => '允许服务提供方保存回复以供恢复';
+
+  @override
+  String get agentModelRouting => '模型路由';
+
+  @override
+  String get agentModelContextLimit => '上下文窗口（token）';
+
+  @override
+  String get agentModelFallbackAdd => '添加备用模型';
+
+  @override
+  String get agentModelFallbackToCloud => '允许本地模型切换到云端';
+
+  @override
+  String get agentModelFallbackToLocal => '允许云端模型切换到本地';
+
+  @override
+  String get agentModelTools => '工具调用';
+
+  @override
+  String get agentModelImages => '图像输入';
+
+  @override
+  String get agentModelJson => '结构化输出';
+
+  @override
+  String get agentKeepSessionJobs => '运行结束后保留会话进程';
+
+  @override
+  String get agentProcessInput => '进程输入';
+
+  @override
+  String get agentSendProcessInput => '发送输入';
+
+  @override
+  String get agentProcessExitCode => '退出码';
+
+  @override
+  String get agentProcessStarting => '启动中';
+
+  @override
+  String get agentProcessRunning => '运行中';
+
+  @override
+  String get agentProcessStopping => '正在停止';
+
+  @override
+  String get agentProcessCompleted => '已完成';
+
+  @override
+  String get agentProcessFailed => '失败';
+
+  @override
+  String get agentProcessUnknown => '未知';
+
+  @override
+  String get agentPluginsTitle => '插件';
+
+  @override
+  String get agentPluginImport => '导入插件文件夹';
+
+  @override
+  String get agentPluginUpdate => '更新插件';
+
+  @override
+  String get agentPluginDesktopOnly => '需要桌面宿主';
+
+  @override
+  String get agentGoals => '持续任务';
+
+  @override
+  String get agentGoalOutcome => '目标';
+
+  @override
+  String get agentGoalFilePath => '验证文件';
+
+  @override
+  String get agentGoalExpectedText => '文件必须包含的文本';
+
+  @override
+  String get agentGoalStart => '开始任务';
+
+  @override
+  String get agentGoalChooseWorkspace => '请先为当前会话选择工作区。';
+
+  @override
+  String get agentGoalInput => '任务消息';
+
+  @override
+  String get agentGoalQueue => '排队';
+
+  @override
+  String get agentGoalSteer => '纠偏当前任务';
+
+  @override
+  String get agentApprove => '批准';
+
+  @override
+  String get agentDeny => '拒绝';
+
+  @override
+  String get agentApprovalRequested => '等待审批';
+
+  @override
+  String get agentWorkspace => '工作区';
+
+  @override
+  String get agentChooseWorkspace => '选择项目文件夹';
+
+  @override
+  String get agentAppWorkspace => '使用应用工作区';
+
+  @override
+  String get agentDisconnectWorkspace => '断开工作区';
+
+  @override
+  String get agentWorkspaceClipped => '当前仅显示部分内容';
+
+  @override
+  String get agentWorkspaceArtifacts => '产物';
+
+  @override
+  String get agentWorkspaceConflict => '文件已更改。请重新打开以载入最新版本。';
+
+  @override
+  String get agentWorkspaceRoot => '项目根目录';
+
+  @override
+  String get agentProjectInstructions => '项目指令';
+
+  @override
   String get appName => 'Flutter 应用模板';
 
   @override
@@ -2026,11 +2281,347 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vncShowDesktop => '显示桌面';
+
+  @override
+  String get memoryInspectorTitle => '记忆检查器';
+
+  @override
+  String get memoryInspectorBackfill => '补建缺失的记忆索引';
+
+  @override
+  String get memoryInspectorEmpty => '当前范围没有记忆。';
+
+  @override
+  String get memoryInspectorEnable => '启用';
+
+  @override
+  String get memoryInspectorDisable => '禁用';
+
+  @override
+  String get memoryInspectorDeleteConfirm => '删除这条记忆并阻止后续学习再次添加？';
+
+  @override
+  String get memoryInspectorConflict => '记忆已更改。请先查看最新修订，再编辑。';
+
+  @override
+  String get memoryInspectorUnavailable => '没有可用的嵌入模型。';
+
+  @override
+  String get memoryInspectorIndexed => '已建立索引';
+
+  @override
+  String get memoryInspectorPending => '等待建立索引';
+
+  @override
+  String get memoryInspectorDisabled => '已禁用';
+
+  @override
+  String get memoryInspectorDeleted => '已删除的记忆';
+
+  @override
+  String memoryInspectorIndexProgress(int indexed, int total, int failed) {
+    return '已建立索引 $indexed/$total 条，失败 $failed 条。';
+  }
+
+  @override
+  String memoryInspectorRevision(int revision) {
+    return '修订 $revision';
+  }
+
+  @override
+  String memoryInspectorSource(String source) {
+    return '来源：$source';
+  }
+
+  @override
+  String get agentLearningTitle => '学习与技能';
+
+  @override
+  String get agentLearningOff => '关闭学习';
+
+  @override
+  String get agentLearningSuggest => '建议更改';
+
+  @override
+  String get agentLearningAuto => '应用已验证的范围内更改';
+
+  @override
+  String get agentLearningCollect => '从会话中学习';
+
+  @override
+  String get agentLearningApply => '应用更改';
+
+  @override
+  String get agentLearningDismiss => '忽略';
+
+  @override
+  String get agentLearningLock => '锁定';
+
+  @override
+  String get agentLearningUnlock => '解锁';
+
+  @override
+  String get agentLearningRollback => '恢复版本';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
 class AppLocalizationsZhHans extends AppLocalizationsZh {
   AppLocalizationsZhHans() : super('zh_Hans');
+
+  @override
+  String get agentMobileHostLimits => '本地任务在前台运行。持续 Shell 作业和定时任务需要桌面宿主。';
+
+  @override
+  String get agentVerificationCommand => '验证命令';
+
+  @override
+  String get agentCommandArguments => '参数（JSON 数组）';
+
+  @override
+  String get agentAddCheck => '添加检查';
+
+  @override
+  String get agentChildRoles => '允许子 Agent 角色';
+
+  @override
+  String get agentBudget => '任务预算';
+
+  @override
+  String get agentModelSteps => '模型步数';
+
+  @override
+  String get agentExtendBudget => '增加 25 步、100 次工具调用和一小时';
+
+  @override
+  String get agentMemoryAccess => '记忆访问权限';
+
+  @override
+  String get agentMemoryRead => '读取';
+
+  @override
+  String get agentMemoryWrite => '写入';
+
+  @override
+  String get agentGateway => 'Agent 网关';
+
+  @override
+  String get agentGatewayLocal => '本机宿主';
+
+  @override
+  String get agentGatewayRemote => '远程宿主';
+
+  @override
+  String get agentGatewayPair => '配对设备';
+
+  @override
+  String get agentGatewayDevice => '设备名称';
+
+  @override
+  String get agentGatewayToken => '设备凭据';
+
+  @override
+  String get agentGatewayFile => '项目文件';
+
+  @override
+  String get agentGatewayRequests => '设备请求';
+
+  @override
+  String get agentChannels => '通知渠道';
+
+  @override
+  String get agentChannelSender => '允许的 Telegram 用户 ID';
+
+  @override
+  String get agentChannelChat => '允许的 Telegram 聊天 ID';
+
+  @override
+  String get agentChannelEndpoint => '投递 URL';
+
+  @override
+  String get agentChannelSecret => '机器人令牌或签名密钥';
+
+  @override
+  String get agentChannelDelivery => '定时任务通知';
+
+  @override
+  String get agentAutomation => '自动化';
+
+  @override
+  String get agentScheduleTiming => '计划类型';
+
+  @override
+  String get agentScheduleOnce => '单次';
+
+  @override
+  String get agentScheduleInterval => '固定间隔';
+
+  @override
+  String get agentScheduleMinutes => '间隔（分钟）';
+
+  @override
+  String get agentScheduleFirst => '开始时间（含时区的 ISO 8601）';
+
+  @override
+  String get agentScheduleTimeout => '超时（分钟）';
+
+  @override
+  String get agentScheduleRetries => '推理失败后重试次数';
+
+  @override
+  String get agentScheduleStart => '活跃起始小时（0–23）';
+
+  @override
+  String get agentScheduleEnd => '活跃结束小时（0–23）';
+
+  @override
+  String get agentScheduleOverlap => '允许任务重叠';
+
+  @override
+  String get agentScheduleCatchUp => '错过执行后补跑一次';
+
+  @override
+  String get agentScheduleReuse => '复用此会话';
+
+  @override
+  String get agentAutomationCron => 'Cron 表达式（5 个字段）';
+
+  @override
+  String get agentAutomationZone => '时区';
+
+  @override
+  String get agentNoGitChanges => '已跟踪文件无改动';
+
+  @override
+  String get agentModelRetainResponse => '允许服务提供方保存回复以供恢复';
+
+  @override
+  String get agentModelRouting => '模型路由';
+
+  @override
+  String get agentModelContextLimit => '上下文窗口（token）';
+
+  @override
+  String get agentModelFallbackAdd => '添加备用模型';
+
+  @override
+  String get agentModelFallbackToCloud => '允许本地模型切换到云端';
+
+  @override
+  String get agentModelFallbackToLocal => '允许云端模型切换到本地';
+
+  @override
+  String get agentModelTools => '工具调用';
+
+  @override
+  String get agentModelImages => '图像输入';
+
+  @override
+  String get agentModelJson => '结构化输出';
+
+  @override
+  String get agentKeepSessionJobs => '运行结束后保留会话进程';
+
+  @override
+  String get agentProcessInput => '进程输入';
+
+  @override
+  String get agentSendProcessInput => '发送输入';
+
+  @override
+  String get agentProcessExitCode => '退出码';
+
+  @override
+  String get agentProcessStarting => '启动中';
+
+  @override
+  String get agentProcessRunning => '运行中';
+
+  @override
+  String get agentProcessStopping => '正在停止';
+
+  @override
+  String get agentProcessCompleted => '已完成';
+
+  @override
+  String get agentProcessFailed => '失败';
+
+  @override
+  String get agentProcessUnknown => '未知';
+
+  @override
+  String get agentPluginsTitle => '插件';
+
+  @override
+  String get agentPluginImport => '导入插件文件夹';
+
+  @override
+  String get agentPluginUpdate => '更新插件';
+
+  @override
+  String get agentPluginDesktopOnly => '需要桌面宿主';
+
+  @override
+  String get agentGoals => '持续任务';
+
+  @override
+  String get agentGoalOutcome => '目标';
+
+  @override
+  String get agentGoalFilePath => '验证文件';
+
+  @override
+  String get agentGoalExpectedText => '文件必须包含的文本';
+
+  @override
+  String get agentGoalStart => '开始任务';
+
+  @override
+  String get agentGoalChooseWorkspace => '请先为当前会话选择工作区。';
+
+  @override
+  String get agentGoalInput => '任务消息';
+
+  @override
+  String get agentGoalQueue => '排队';
+
+  @override
+  String get agentGoalSteer => '纠偏当前任务';
+
+  @override
+  String get agentApprove => '批准';
+
+  @override
+  String get agentDeny => '拒绝';
+
+  @override
+  String get agentApprovalRequested => '等待审批';
+
+  @override
+  String get agentWorkspace => '工作区';
+
+  @override
+  String get agentChooseWorkspace => '选择项目文件夹';
+
+  @override
+  String get agentAppWorkspace => '使用应用工作区';
+
+  @override
+  String get agentDisconnectWorkspace => '断开工作区';
+
+  @override
+  String get agentWorkspaceClipped => '当前仅显示部分内容';
+
+  @override
+  String get agentWorkspaceArtifacts => '产物';
+
+  @override
+  String get agentWorkspaceConflict => '文件已更改。请重新打开以载入最新版本。';
+
+  @override
+  String get agentWorkspaceRoot => '项目根目录';
+
+  @override
+  String get agentProjectInstructions => '项目指令';
 
   @override
   String get appName => 'Flutter 应用模板';
@@ -3150,11 +3741,347 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get vncShowDesktop => '显示桌面';
+
+  @override
+  String get memoryInspectorTitle => '记忆检查器';
+
+  @override
+  String get memoryInspectorBackfill => '补建缺失的记忆索引';
+
+  @override
+  String get memoryInspectorEmpty => '当前范围没有记忆。';
+
+  @override
+  String get memoryInspectorEnable => '启用';
+
+  @override
+  String get memoryInspectorDisable => '禁用';
+
+  @override
+  String get memoryInspectorDeleteConfirm => '删除这条记忆并阻止后续学习再次添加？';
+
+  @override
+  String get memoryInspectorConflict => '记忆已更改。请先查看最新修订，再编辑。';
+
+  @override
+  String get memoryInspectorUnavailable => '没有可用的嵌入模型。';
+
+  @override
+  String get memoryInspectorIndexed => '已建立索引';
+
+  @override
+  String get memoryInspectorPending => '等待建立索引';
+
+  @override
+  String get memoryInspectorDisabled => '已禁用';
+
+  @override
+  String get memoryInspectorDeleted => '已删除的记忆';
+
+  @override
+  String memoryInspectorIndexProgress(int indexed, int total, int failed) {
+    return '已建立索引 $indexed/$total 条，失败 $failed 条。';
+  }
+
+  @override
+  String memoryInspectorRevision(int revision) {
+    return '修订 $revision';
+  }
+
+  @override
+  String memoryInspectorSource(String source) {
+    return '来源：$source';
+  }
+
+  @override
+  String get agentLearningTitle => '学习与技能';
+
+  @override
+  String get agentLearningOff => '关闭学习';
+
+  @override
+  String get agentLearningSuggest => '建议更改';
+
+  @override
+  String get agentLearningAuto => '应用已验证的范围内更改';
+
+  @override
+  String get agentLearningCollect => '从会话中学习';
+
+  @override
+  String get agentLearningApply => '应用更改';
+
+  @override
+  String get agentLearningDismiss => '忽略';
+
+  @override
+  String get agentLearningLock => '锁定';
+
+  @override
+  String get agentLearningUnlock => '解锁';
+
+  @override
+  String get agentLearningRollback => '恢复版本';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get agentMobileHostLimits => '本機工作在前景執行。持續的 Shell 工作與排程需要桌面主機。';
+
+  @override
+  String get agentVerificationCommand => '驗證命令';
+
+  @override
+  String get agentCommandArguments => '參數（JSON 陣列）';
+
+  @override
+  String get agentAddCheck => '新增檢查';
+
+  @override
+  String get agentChildRoles => '允許子 Agent 角色';
+
+  @override
+  String get agentBudget => '任務預算';
+
+  @override
+  String get agentModelSteps => '模型步數';
+
+  @override
+  String get agentExtendBudget => '增加 25 步、100 次工具呼叫和一小時';
+
+  @override
+  String get agentMemoryAccess => '記憶存取權限';
+
+  @override
+  String get agentMemoryRead => '讀取';
+
+  @override
+  String get agentMemoryWrite => '寫入';
+
+  @override
+  String get agentGateway => 'Agent 閘道';
+
+  @override
+  String get agentGatewayLocal => '本機主機';
+
+  @override
+  String get agentGatewayRemote => '遠端主機';
+
+  @override
+  String get agentGatewayPair => '配對裝置';
+
+  @override
+  String get agentGatewayDevice => '裝置名稱';
+
+  @override
+  String get agentGatewayToken => '裝置憑證';
+
+  @override
+  String get agentGatewayFile => '專案檔案';
+
+  @override
+  String get agentGatewayRequests => '裝置請求';
+
+  @override
+  String get agentChannels => '通知管道';
+
+  @override
+  String get agentChannelSender => '允許的 Telegram 使用者 ID';
+
+  @override
+  String get agentChannelChat => '允許的 Telegram 聊天 ID';
+
+  @override
+  String get agentChannelEndpoint => '傳送 URL';
+
+  @override
+  String get agentChannelSecret => '機器人權杖或簽章密鑰';
+
+  @override
+  String get agentChannelDelivery => '排程通知';
+
+  @override
+  String get agentAutomation => '自動化';
+
+  @override
+  String get agentScheduleTiming => '排程類型';
+
+  @override
+  String get agentScheduleOnce => '單次';
+
+  @override
+  String get agentScheduleInterval => '固定間隔';
+
+  @override
+  String get agentScheduleMinutes => '間隔（分鐘）';
+
+  @override
+  String get agentScheduleFirst => '開始時間（含時區的 ISO 8601）';
+
+  @override
+  String get agentScheduleTimeout => '逾時（分鐘）';
+
+  @override
+  String get agentScheduleRetries => '推論失敗後重試次數';
+
+  @override
+  String get agentScheduleStart => '啟用起始小時（0–23）';
+
+  @override
+  String get agentScheduleEnd => '啟用結束小時（0–23）';
+
+  @override
+  String get agentScheduleOverlap => '允許工作重疊';
+
+  @override
+  String get agentScheduleCatchUp => '錯過執行後補跑一次';
+
+  @override
+  String get agentScheduleReuse => '重用此對話';
+
+  @override
+  String get agentAutomationCron => 'Cron 表達式（5 個欄位）';
+
+  @override
+  String get agentAutomationZone => '時區';
+
+  @override
+  String get agentNoGitChanges => '已追蹤檔案無變更';
+
+  @override
+  String get agentModelRetainResponse => '允許服務提供者儲存回覆以供復原';
+
+  @override
+  String get agentModelRouting => '模型路由';
+
+  @override
+  String get agentModelContextLimit => '上下文視窗（token）';
+
+  @override
+  String get agentModelFallbackAdd => '新增備用模型';
+
+  @override
+  String get agentModelFallbackToCloud => '允許本機模型切換至雲端';
+
+  @override
+  String get agentModelFallbackToLocal => '允許雲端模型切換至本機';
+
+  @override
+  String get agentModelTools => '工具呼叫';
+
+  @override
+  String get agentModelImages => '影像輸入';
+
+  @override
+  String get agentModelJson => '結構化輸出';
+
+  @override
+  String get agentKeepSessionJobs => '執行結束後保留工作階段程序';
+
+  @override
+  String get agentProcessInput => '程序輸入';
+
+  @override
+  String get agentSendProcessInput => '傳送輸入';
+
+  @override
+  String get agentProcessExitCode => '結束代碼';
+
+  @override
+  String get agentProcessStarting => '啟動中';
+
+  @override
+  String get agentProcessRunning => '執行中';
+
+  @override
+  String get agentProcessStopping => '正在停止';
+
+  @override
+  String get agentProcessCompleted => '已完成';
+
+  @override
+  String get agentProcessFailed => '失敗';
+
+  @override
+  String get agentProcessUnknown => '未知';
+
+  @override
+  String get agentPluginsTitle => '外掛程式';
+
+  @override
+  String get agentPluginImport => '匯入外掛程式資料夾';
+
+  @override
+  String get agentPluginUpdate => '更新外掛程式';
+
+  @override
+  String get agentPluginDesktopOnly => '需要桌面主機';
+
+  @override
+  String get agentGoals => '持續任務';
+
+  @override
+  String get agentGoalOutcome => '目標';
+
+  @override
+  String get agentGoalFilePath => '驗證檔案';
+
+  @override
+  String get agentGoalExpectedText => '檔案必須包含的文字';
+
+  @override
+  String get agentGoalStart => '開始任務';
+
+  @override
+  String get agentGoalChooseWorkspace => '請先為目前的對話選取工作區。';
+
+  @override
+  String get agentGoalInput => '任務訊息';
+
+  @override
+  String get agentGoalQueue => '排入佇列';
+
+  @override
+  String get agentGoalSteer => '調整目前任務';
+
+  @override
+  String get agentApprove => '核准';
+
+  @override
+  String get agentDeny => '拒絕';
+
+  @override
+  String get agentApprovalRequested => '等待核准';
+
+  @override
+  String get agentWorkspace => '工作區';
+
+  @override
+  String get agentChooseWorkspace => '選擇專案資料夾';
+
+  @override
+  String get agentAppWorkspace => '使用應用程式工作區';
+
+  @override
+  String get agentDisconnectWorkspace => '中斷工作區連線';
+
+  @override
+  String get agentWorkspaceClipped => '目前僅顯示部分內容';
+
+  @override
+  String get agentWorkspaceArtifacts => '產物';
+
+  @override
+  String get agentWorkspaceConflict => '檔案已變更。請重新開啟以載入最新版本。';
+
+  @override
+  String get agentWorkspaceRoot => '專案根目錄';
+
+  @override
+  String get agentProjectInstructions => '專案指示';
 
   @override
   String get appName => 'Flutter 應用範本';
@@ -4107,4 +5034,85 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get vncShowDesktop => '顯示桌面';
+
+  @override
+  String get memoryInspectorTitle => '記憶檢查器';
+
+  @override
+  String get memoryInspectorBackfill => '補建缺少的記憶索引';
+
+  @override
+  String get memoryInspectorEmpty => '目前範圍沒有記憶。';
+
+  @override
+  String get memoryInspectorEnable => '啟用';
+
+  @override
+  String get memoryInspectorDisable => '停用';
+
+  @override
+  String get memoryInspectorDeleteConfirm => '刪除這條記憶並防止後續學習再次新增？';
+
+  @override
+  String get memoryInspectorConflict => '記憶已變更。請先查看最新修訂，再編輯。';
+
+  @override
+  String get memoryInspectorUnavailable => '沒有可用的嵌入模型。';
+
+  @override
+  String get memoryInspectorIndexed => '已建立索引';
+
+  @override
+  String get memoryInspectorPending => '等待建立索引';
+
+  @override
+  String get memoryInspectorDisabled => '已停用';
+
+  @override
+  String get memoryInspectorDeleted => '已刪除的記憶';
+
+  @override
+  String memoryInspectorIndexProgress(int indexed, int total, int failed) {
+    return '已建立索引 $indexed/$total 條，失敗 $failed 條。';
+  }
+
+  @override
+  String memoryInspectorRevision(int revision) {
+    return '修訂 $revision';
+  }
+
+  @override
+  String memoryInspectorSource(String source) {
+    return '來源：$source';
+  }
+
+  @override
+  String get agentLearningTitle => '學習與技能';
+
+  @override
+  String get agentLearningOff => '關閉學習';
+
+  @override
+  String get agentLearningSuggest => '建議變更';
+
+  @override
+  String get agentLearningAuto => '套用範圍內已驗證的變更';
+
+  @override
+  String get agentLearningCollect => '從對話中學習';
+
+  @override
+  String get agentLearningApply => '套用變更';
+
+  @override
+  String get agentLearningDismiss => '忽略';
+
+  @override
+  String get agentLearningLock => '鎖定';
+
+  @override
+  String get agentLearningUnlock => '解鎖';
+
+  @override
+  String get agentLearningRollback => '還原版本';
 }

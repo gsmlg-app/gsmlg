@@ -99,13 +99,19 @@ void main(List<String> args) async {
             localizationsDelegates: AppLocale.localizationsDelegates,
             supportedLocales: AppLocale.supportedLocales,
             home: CrashReportingWidget(
-              child: App(
-                arguments: args,
-                flushLogs: isolates.flush,
-                onExit: () async {
-                  await sessionStore?.close();
-                  await isolates.stop();
-                },
+              child: Builder(
+                builder: (context) => App(
+                  arguments: args,
+                  flushLogs: isolates.flush,
+                  onExit: () async {
+                    await Future.wait([
+                      context.read<RemoteGatewayClient>().close(),
+                      context.read<AgentControlPlane>().close(),
+                    ]);
+                    await sessionStore?.close();
+                    await isolates.stop();
+                  },
+                ),
               ),
             ),
           ),

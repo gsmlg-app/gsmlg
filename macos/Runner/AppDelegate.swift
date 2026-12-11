@@ -6,12 +6,21 @@ import UniformTypeIdentifiers
 @main
 class AppDelegate: FlutterAppDelegate {
   override func application(_ application: NSApplication, open urls: [URL]) {
-    EditorDocumentBridge.shared.receive(urls.filter { $0.isFileURL })
+    let files = urls.filter { $0.isFileURL }
+    EditorDocumentBridge.shared.receive(files)
+    if !files.isEmpty { mainFlutterWindow?.makeKeyAndOrderFront(nil) }
     let otherURLs = urls.filter { !$0.isFileURL }
     if !otherURLs.isEmpty { super.application(application, open: otherURLs) }
   }
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    return false
+  }
+
+  override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+    if !hasVisibleWindows {
+      mainFlutterWindow?.makeKeyAndOrderFront(nil)
+    }
     return true
   }
 
@@ -78,6 +87,15 @@ final class EditorDocumentBridge {
         result(failure("write_failed")); return
       }
       write(bytes.data, to: url, result: result)
+    case "pickSaveLocation":
+      let panel = NSSavePanel()
+      panel.nameFieldStringValue = (args["name"] as? String) ?? "untitled.txt"
+      panel.canCreateDirectories = true
+      panel.begin { response in
+        guard response == .OK, let url = panel.url else { result(nil); return }
+        self.locations[url.absoluteString] = url
+        result(url.absoluteString)
+      }
     case "saveFileAs":
       guard let bytes = args["bytes"] as? FlutterStandardTypedData else {
         result(failure("write_failed")); return

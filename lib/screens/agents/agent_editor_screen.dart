@@ -289,6 +289,8 @@ class _AgentEditorScreenState extends State<AgentEditorScreen> {
     } catch (_) {}
     addAll(ShellExecutionService.defaultToolDefinitions);
     addAll(ScopedMemoryProvider.defaultToolDefinitions);
+    addAll(workspaceToolDefinitions);
+    addAll([readArtifactTool, ...scheduleToolDefinitions]);
     addAll(AgentSupervisor.defaultToolDefinitions);
     return result;
   }

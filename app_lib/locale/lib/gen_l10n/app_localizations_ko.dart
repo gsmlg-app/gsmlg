@@ -9,6 +9,262 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get agentMobileHostLimits =>
+      '로컬 작업은 포그라운드에서 실행됩니다. 지속적인 셸 작업과 일정에는 데스크톱 호스트를 사용하세요.';
+
+  @override
+  String get agentVerificationCommand => '검증 명령';
+
+  @override
+  String get agentCommandArguments => '인수(JSON 배열)';
+
+  @override
+  String get agentAddCheck => '검사 추가';
+
+  @override
+  String get agentChildRoles => '하위 에이전트 역할 허용';
+
+  @override
+  String get agentBudget => '작업 예산';
+
+  @override
+  String get agentModelSteps => '모델 단계';
+
+  @override
+  String get agentExtendBudget => '25단계, 도구 호출 100회, 1시간 추가';
+
+  @override
+  String get agentMemoryAccess => '메모리 접근';
+
+  @override
+  String get agentMemoryRead => '읽기';
+
+  @override
+  String get agentMemoryWrite => '쓰기';
+
+  @override
+  String get agentGateway => '에이전트 게이트웨이';
+
+  @override
+  String get agentGatewayLocal => '이 컴퓨터에서 호스팅';
+
+  @override
+  String get agentGatewayRemote => '원격 호스트';
+
+  @override
+  String get agentGatewayPair => '기기 페어링';
+
+  @override
+  String get agentGatewayDevice => '기기 이름';
+
+  @override
+  String get agentGatewayToken => '기기 인증 정보';
+
+  @override
+  String get agentGatewayFile => '프로젝트 파일';
+
+  @override
+  String get agentGatewayRequests => '기기 요청';
+
+  @override
+  String get agentChannels => '알림 채널';
+
+  @override
+  String get agentChannelSender => '허용된 Telegram 사용자 ID';
+
+  @override
+  String get agentChannelChat => '허용된 Telegram 채팅 ID';
+
+  @override
+  String get agentChannelEndpoint => '전송 URL';
+
+  @override
+  String get agentChannelSecret => '봇 토큰 또는 서명 키';
+
+  @override
+  String get agentChannelDelivery => '일정 알림';
+
+  @override
+  String get agentAutomation => '자동화';
+
+  @override
+  String get agentScheduleTiming => '예약 유형';
+
+  @override
+  String get agentScheduleOnce => '한 번';
+
+  @override
+  String get agentScheduleInterval => '주기';
+
+  @override
+  String get agentScheduleMinutes => '주기(분)';
+
+  @override
+  String get agentScheduleFirst => '시작 시간(시간대 포함 ISO 8601)';
+
+  @override
+  String get agentScheduleTimeout => '시간 제한(분)';
+
+  @override
+  String get agentScheduleRetries => '추론 실패 시 재시도 횟수';
+
+  @override
+  String get agentScheduleStart => '활성 시작 시각(0~23)';
+
+  @override
+  String get agentScheduleEnd => '활성 종료 시각(0~23)';
+
+  @override
+  String get agentScheduleOverlap => '중복 실행 허용';
+
+  @override
+  String get agentScheduleCatchUp => '놓친 작업 한 번 실행';
+
+  @override
+  String get agentScheduleReuse => '이 대화 재사용';
+
+  @override
+  String get agentAutomationCron => 'Cron 표현식(필드 5개)';
+
+  @override
+  String get agentAutomationZone => '시간대';
+
+  @override
+  String get agentNoGitChanges => '추적 파일 변경 없음';
+
+  @override
+  String get agentModelRetainResponse => '복구를 위해 제공자가 응답을 저장하도록 허용';
+
+  @override
+  String get agentModelRouting => '모델 라우팅';
+
+  @override
+  String get agentModelContextLimit => '컨텍스트 크기(토큰)';
+
+  @override
+  String get agentModelFallbackAdd => '대체 모델 추가';
+
+  @override
+  String get agentModelFallbackToCloud => '로컬에서 클라우드로 전환 허용';
+
+  @override
+  String get agentModelFallbackToLocal => '클라우드에서 로컬로 전환 허용';
+
+  @override
+  String get agentModelTools => '도구 호출';
+
+  @override
+  String get agentModelImages => '이미지 입력';
+
+  @override
+  String get agentModelJson => '구조화된 출력';
+
+  @override
+  String get agentKeepSessionJobs => '실행 후 세션 프로세스 유지';
+
+  @override
+  String get agentProcessInput => '프로세스 입력';
+
+  @override
+  String get agentSendProcessInput => '입력 보내기';
+
+  @override
+  String get agentProcessExitCode => '종료 코드';
+
+  @override
+  String get agentProcessStarting => '시작 중';
+
+  @override
+  String get agentProcessRunning => '실행 중';
+
+  @override
+  String get agentProcessStopping => '중지 중';
+
+  @override
+  String get agentProcessCompleted => '완료';
+
+  @override
+  String get agentProcessFailed => '실패';
+
+  @override
+  String get agentProcessUnknown => '알 수 없음';
+
+  @override
+  String get agentPluginsTitle => '플러그인';
+
+  @override
+  String get agentPluginImport => '플러그인 폴더 가져오기';
+
+  @override
+  String get agentPluginUpdate => '플러그인 업데이트';
+
+  @override
+  String get agentPluginDesktopOnly => '데스크톱 호스트 필요';
+
+  @override
+  String get agentGoals => '지속 작업';
+
+  @override
+  String get agentGoalOutcome => '목표';
+
+  @override
+  String get agentGoalFilePath => '검증 파일';
+
+  @override
+  String get agentGoalExpectedText => '파일에 필요한 텍스트';
+
+  @override
+  String get agentGoalStart => '작업 시작';
+
+  @override
+  String get agentGoalChooseWorkspace => '먼저 이 세션의 작업 공간을 선택하세요.';
+
+  @override
+  String get agentGoalInput => '작업 메시지';
+
+  @override
+  String get agentGoalQueue => '대기열에 추가';
+
+  @override
+  String get agentGoalSteer => '현재 작업 조정';
+
+  @override
+  String get agentApprove => '승인';
+
+  @override
+  String get agentDeny => '거부';
+
+  @override
+  String get agentApprovalRequested => '승인 요청';
+
+  @override
+  String get agentWorkspace => '작업 공간';
+
+  @override
+  String get agentChooseWorkspace => '프로젝트 폴더 선택';
+
+  @override
+  String get agentAppWorkspace => '앱 작업 공간 사용';
+
+  @override
+  String get agentDisconnectWorkspace => '작업 공간 연결 해제';
+
+  @override
+  String get agentWorkspaceClipped => '일부 내용만 표시됩니다';
+
+  @override
+  String get agentWorkspaceArtifacts => '산출물';
+
+  @override
+  String get agentWorkspaceConflict => '파일이 변경되었습니다. 다시 열어 최신 버전을 확인하세요.';
+
+  @override
+  String get agentWorkspaceRoot => '프로젝트 루트';
+
+  @override
+  String get agentProjectInstructions => '프로젝트 지침';
+
+  @override
   String get appName => 'Flutter 앱 템플릿';
 
   @override
@@ -2066,4 +2322,87 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get vncShowDesktop => 'Show Desktop';
+
+  @override
+  String get memoryInspectorTitle => 'Memory inspector';
+
+  @override
+  String get memoryInspectorBackfill => 'Index missing memories';
+
+  @override
+  String get memoryInspectorEmpty => 'No memories in this scope.';
+
+  @override
+  String get memoryInspectorEnable => 'Enable';
+
+  @override
+  String get memoryInspectorDisable => 'Disable';
+
+  @override
+  String get memoryInspectorDeleteConfirm =>
+      'Delete this memory and suppress it during future learning?';
+
+  @override
+  String get memoryInspectorConflict =>
+      'This memory has changed. Review its latest revision before editing.';
+
+  @override
+  String get memoryInspectorUnavailable => 'No embedding model is available.';
+
+  @override
+  String get memoryInspectorIndexed => 'Indexed';
+
+  @override
+  String get memoryInspectorPending => 'Pending indexing';
+
+  @override
+  String get memoryInspectorDisabled => 'Disabled';
+
+  @override
+  String get memoryInspectorDeleted => 'Deleted memory';
+
+  @override
+  String memoryInspectorIndexProgress(int indexed, int total, int failed) {
+    return 'Indexed $indexed of $total. Failed: $failed.';
+  }
+
+  @override
+  String memoryInspectorRevision(int revision) {
+    return 'Revision $revision';
+  }
+
+  @override
+  String memoryInspectorSource(String source) {
+    return 'Source: $source';
+  }
+
+  @override
+  String get agentLearningTitle => 'Learning and skills';
+
+  @override
+  String get agentLearningOff => 'Learning off';
+
+  @override
+  String get agentLearningSuggest => 'Suggest changes';
+
+  @override
+  String get agentLearningAuto => 'Apply verified scoped changes';
+
+  @override
+  String get agentLearningCollect => 'Learn from a conversation';
+
+  @override
+  String get agentLearningApply => 'Apply change';
+
+  @override
+  String get agentLearningDismiss => 'Dismiss';
+
+  @override
+  String get agentLearningLock => 'Lock';
+
+  @override
+  String get agentLearningUnlock => 'Unlock';
+
+  @override
+  String get agentLearningRollback => 'Restore version';
 }

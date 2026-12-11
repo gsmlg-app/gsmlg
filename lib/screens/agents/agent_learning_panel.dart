@@ -65,11 +65,12 @@ class _AgentLearningPanelState extends State<AgentLearningPanel> {
     } catch (e) {
       if (mounted) _error = e.toString();
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _busy = false;
           _view = _load();
         });
+      }
     }
   }
 
@@ -82,8 +83,9 @@ class _AgentLearningPanelState extends State<AgentLearningPanel> {
         FutureBuilder<_LearningView>(
           future: _view,
           builder: (context, snapshot) {
-            if (snapshot.hasError)
+            if (snapshot.hasError) {
               return SelectableText(snapshot.error.toString());
+            }
             if (!snapshot.hasData) return const LinearProgressIndicator();
             final view = snapshot.requireData;
             return Column(
@@ -106,8 +108,9 @@ class _AgentLearningPanelState extends State<AgentLearningPanel> {
                   onChanged: _busy
                       ? null
                       : (v) {
-                          if (v != null)
+                          if (v != null) {
                             _action(() => service.setPolicy(widget.agentId, v));
+                          }
                         },
                 ),
                 if (widget.sessionIds.isNotEmpty &&
@@ -179,8 +182,9 @@ class _AgentLearningPanelState extends State<AgentLearningPanel> {
                         c['id'] as String,
                         expectedRevision: c['revision'] as int,
                       );
-                      if (status == 'requires_review')
+                      if (status == 'requires_review') {
                         throw StateError(l.memoryInspectorConflict);
+                      }
                     }, memoryChanged: true),
               child: Text(l.agentLearningApply),
             ),

@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gsmlg/screens/agents/agent_editor_screen.dart';
 import 'package:gsmlg/screens/agents/agent_sessions_screen.dart';
 import 'package:gsmlg/screens/agents/agents_screen.dart';
+import 'package:gsmlg/screens/agents/memory_inspector_screen.dart';
 import 'package:gsmlg/screens/chat/chat_history_screen.dart';
 import 'package:gsmlg/screens/chat/chat_screen.dart';
 
@@ -61,6 +62,17 @@ GoRoute chatRoutes() => GoRoute(
         );
       },
       routes: [
+        GoRoute(
+          name: MemoryInspectorScreen.name,
+          path: MemoryInspectorScreen.path,
+          pageBuilder: (context, state) => NoTransitionPage<void>(
+            key: state.pageKey,
+            restorationId: state.pageKey.value,
+            child: MemoryInspectorScreen(
+              agentId: state.pathParameters['agentId']!,
+            ),
+          ),
+        ),
         GoRoute(
           name: AgentEditorScreen.name,
           path: AgentEditorScreen.path,

@@ -51,6 +51,13 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Keep the main window on the taskbar and its engine running. Explicit
+  // Flutter Quit posts WM_QUIT after Dart has finished host shutdown.
+  if (message == WM_CLOSE) {
+    ::ShowWindow(hwnd, SW_MINIMIZE);
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

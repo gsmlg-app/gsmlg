@@ -15,7 +15,10 @@ import 'package:gsmlg/screens/agents/agents_screen.dart';
 import 'package:gsmlg/screens/home/home_screen.dart';
 
 import 'chat_history_screen.dart';
+import 'workspace_screen.dart';
+import 'goal_screen.dart';
 import 'widgets/agent_activity_panel.dart';
+import 'widgets/approval_panel.dart';
 import 'widgets/chat_composer_popovers.dart';
 import 'widgets/chat_input_bar.dart';
 import 'widgets/chat_message_list.dart';
@@ -37,7 +40,7 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  ChatPermissionMode _permissionMode = ChatPermissionMode.fullAccess;
+  ChatPermissionMode _permissionMode = ChatPermissionMode.askForApproval;
   String? _editingConversationId;
   UserMessage? _editingMessage;
   ChatDraft? _draftBeforeEdit;
@@ -531,6 +534,53 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           actions: [
             BlocBuilder<ChatBloc, ChatState>(
+              builder: (context, state) {
+                final session = state.conversation;
+                final settings = _sessionSettings(
+                  context.watch<ChatSettingsBloc>().state,
+                );
+                return IconButton(
+                  icon: const Icon(Icons.flag_outlined),
+                  tooltip: context.l10n.agentGoals,
+                  onPressed: session == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => GoalScreen(
+                              sessionId: session.id,
+                              agentId:
+                                  session.agentId ?? ChatBloc.unownedAgentId,
+                              config: settings.config,
+                              allowedTools: settings.activeAgent?.allowedTools
+                                  ?.toSet(),
+                            ),
+                          ),
+                        ),
+                );
+              },
+            ),
+            BlocBuilder<ChatBloc, ChatState>(
+              builder: (context, state) {
+                final conversation = state.conversation;
+                return IconButton(
+                  icon: const Icon(Icons.folder_outlined),
+                  tooltip: context.l10n.agentWorkspace,
+                  onPressed: conversation == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ChatWorkspaceScreen(
+                              agentId:
+                                  conversation.agentId ??
+                                  ChatBloc.unownedAgentId,
+                              sessionId: conversation.id,
+                            ),
+                          ),
+                        ),
+                );
+              },
+            ),
+            BlocBuilder<ChatBloc, ChatState>(
               builder: (context, state) => LocalModelActionButton(
                 settings: _sessionSettings(
                   context.watch<ChatSettingsBloc>().state,
@@ -561,6 +611,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         body: Column(
           children: [
+            const ApprovalPanel(),
             BlocBuilder<ChatSettingsBloc, ChatSettingsState>(
               builder: (context, globalSettings) {
                 context.watch<ChatBloc>();
@@ -899,6 +950,11 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     context.read<ChatBloc>().add(
       ChatSendMessage(
+        approvalPolicy: switch (_permissionMode) {
+          ChatPermissionMode.askForApproval => RunApprovalPolicy.ask,
+          ChatPermissionMode.approveForMe => RunApprovalPolicy.autoScoped,
+          ChatPermissionMode.fullAccess => RunApprovalPolicy.fullAccess,
+        },
         conversationId: chatState.conversation?.id,
         config: config,
         agentId: settingsState.activeAgentId,
