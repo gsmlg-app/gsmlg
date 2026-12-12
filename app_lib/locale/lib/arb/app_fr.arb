@@ -75,6 +75,7 @@
   "agentDeny": "Refuser",
   "agentApprovalRequested": "Approbation demandée",
   "agentWorkspace": "Espace de travail",
+  "agentWorkspaceReauthorize": "Sélectionnez à nouveau le dossier du projet d’origine pour rétablir l’accès",
   "agentChooseWorkspace": "Choisir le dossier du projet",
   "agentAppWorkspace": "Utiliser le dossier de l’application",
   "agentDisconnectWorkspace": "Déconnecter l’espace de travail",

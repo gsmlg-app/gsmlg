@@ -267,6 +267,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentWorkspace => '工作区';
 
   @override
+  String get agentWorkspaceReauthorize => '重新选择原项目文件夹以恢复访问权限';
+
+  @override
   String get agentChooseWorkspace => '选择项目文件夹';
 
   @override
@@ -2654,6 +2657,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get agentWorkspace => '工作区';
 
   @override
+  String get agentWorkspaceReauthorize => '重新选择原项目文件夹以恢复访问权限';
+
+  @override
   String get agentChooseWorkspace => '选择项目文件夹';
 
   @override
@@ -4139,6 +4145,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get agentWorkspace => '工作區';
+
+  @override
+  String get agentWorkspaceReauthorize => '重新選擇原專案資料夾以恢復存取權限';
 
   @override
   String get agentChooseWorkspace => '選擇專案資料夾';

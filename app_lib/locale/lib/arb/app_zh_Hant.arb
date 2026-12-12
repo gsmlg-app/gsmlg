@@ -75,6 +75,7 @@
   "agentDeny": "拒絕",
   "agentApprovalRequested": "等待核准",
   "agentWorkspace": "工作區",
+  "agentWorkspaceReauthorize": "重新選擇原專案資料夾以恢復存取權限",
   "agentChooseWorkspace": "選擇專案資料夾",
   "agentAppWorkspace": "使用應用程式工作區",
   "agentDisconnectWorkspace": "中斷工作區連線",

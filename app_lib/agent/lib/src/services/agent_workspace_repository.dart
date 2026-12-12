@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:app_database/app_database.dart';
+import 'package:app_logging/app_logging.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:path/path.dart' as p;
@@ -12,6 +14,7 @@ import '../agent/memory_projection.dart';
 import '../agent/agent_plugin_repository.dart';
 import 'agent_artifact_store.dart';
 import 'workspace_service.dart';
+import 'workspace_bookmarks.dart';
 import 'workspace_git.dart';
 import 'agent_shell_jobs.dart';
 
@@ -21,10 +24,14 @@ class AgentWorkspaceRepository {
   AgentWorkspaceRepository(
     this.database, {
     Future<Directory> Function()? applicationSupport,
+    this.bookmarks,
   }) : _applicationSupport =
            applicationSupport ?? getApplicationSupportDirectory;
 
   final AppDatabase database;
+  final WorkspaceBookmarks? bookmarks;
+  final _pendingScopes = <String, int>{};
+  StreamSubscription<void>? _bindingChanges;
   final Future<Directory> Function() _applicationSupport;
   static const localHost = 'local';
   late final artifacts = AgentArtifactStore(database, storeDirectory);
@@ -272,6 +279,50 @@ class AgentWorkspaceRepository {
     String? cwd,
     List<String> additionalRoots = const [],
     bool retainSessionJobs = false,
+    Uint8List? securityBookmark,
+    String? reauthorizeGrant,
+  }) async {
+    // Acquire the capability obtained by the macOS picker before probing the
+    // project. A failed bind releases scopes which no committed grant owns.
+    final path = p.normalize(root);
+    _pendingScopes.update(path, (count) => count + 1, ifAbsent: () => 1);
+    try {
+      if (securityBookmark != null) {
+        _watchBookmarkGrants();
+        securityBookmark =
+            await bookmarks?.activate(path, securityBookmark) ??
+            securityBookmark;
+      }
+      return await _bind(
+        agentId: agentId,
+        sessionId: sessionId,
+        root: root,
+        cwd: cwd,
+        additionalRoots: additionalRoots,
+        retainSessionJobs: retainSessionJobs,
+        securityBookmark: securityBookmark,
+        reauthorizeGrant: reauthorizeGrant,
+      );
+    } finally {
+      final remaining = _pendingScopes[path]! - 1;
+      if (remaining == 0) {
+        _pendingScopes.remove(path);
+      } else {
+        _pendingScopes[path] = remaining;
+      }
+      await _releaseUnusedBookmarks();
+    }
+  }
+
+  Future<AgentWorkspaceTableData> _bind({
+    required String agentId,
+    required String sessionId,
+    required String root,
+    required String? cwd,
+    required List<String> additionalRoots,
+    required bool retainSessionJobs,
+    required Uint8List? securityBookmark,
+    required String? reauthorizeGrant,
   }) async {
     final guard = await storeDirectory();
     final service = await WorkspaceService.open(
@@ -291,6 +342,14 @@ class AgentWorkspaceRepository {
         .toString();
     final (row, oldGrant) = await database.transaction(() async {
       final old = await binding(agentId, sessionId);
+      if (reauthorizeGrant != null &&
+          (old?.workspaceId != id ||
+              old?.grantVersion != reauthorizeGrant ||
+              securityBookmark == null)) {
+        throw StateError(
+          'The selected folder must match the original workspace grant',
+        );
+      }
       await database
           .into(database.agentWorkspaceTable)
           .insert(
@@ -303,9 +362,22 @@ class AgentWorkspaceRepository {
             ),
             mode: InsertMode.insertOrIgnore,
           );
+      if (securityBookmark != null) {
+        await (database.update(
+          database.agentWorkspaceTable,
+        )..where((t) => t.id.equals(id))).write(
+          AgentWorkspaceTableCompanion(
+            securityBookmark: Value(securityBookmark),
+          ),
+        );
+      }
       final row = await (database.select(
         database.agentWorkspaceTable,
       )..where((t) => t.id.equals(id))).getSingle();
+      if (bookmarks != null && securityBookmark == null) {
+        await _restoreAccess(row);
+      }
+      if (reauthorizeGrant != null) return (row, null);
       await database
           .into(database.agentWorkspaceBindingTable)
           .insertOnConflictUpdate(
@@ -354,6 +426,7 @@ class AgentWorkspaceRepository {
     for (final grant in removed) {
       await jobs.revokeGrant(grant.grantVersion);
     }
+    await _releaseUnusedBookmarks();
   }
 
   Future<String> gitView(
@@ -386,12 +459,81 @@ class AgentWorkspaceRepository {
     return view;
   }
 
+  void _watchBookmarkGrants() {
+    if (bookmarks == null) return;
+    _bindingChanges ??= database
+        .tableUpdates(
+          TableUpdateQuery.onTable(database.agentWorkspaceBindingTable),
+        )
+        .asyncMap((_) => _releaseUnusedBookmarks())
+        .listen(
+          null,
+          onError: (Object error, StackTrace trace) {
+            AppLogger().e('Failed to release workspace access', error, trace);
+          },
+        );
+  }
+
+  Future<void> _releaseUnusedBookmarks() async {
+    final access = bookmarks;
+    if (access == null) return;
+    // A new binding cannot commit between the ownership snapshot and the
+    // native release. Pickers still gathering their grant own a pending scope.
+    await database.transaction(() async {
+      final active = await database
+          .customSelect(
+            'SELECT DISTINCT w.root_path FROM agent_workspace_table w '
+            'JOIN agent_workspace_binding_table b ON b.workspace_id=w.id',
+          )
+          .get();
+      await access.releaseExcept(
+        {
+          for (final row in active) row.read<String>('root_path'),
+          ..._pendingScopes.keys,
+        }.toList(),
+      );
+    });
+  }
+
+  Future<void> close() async {
+    await _bindingChanges?.cancel();
+    _bindingChanges = null;
+    await bookmarks?.releaseExcept(const []);
+  }
+
+  Future<void> _restoreAccess(AgentWorkspaceTableData workspace) async {
+    final access = bookmarks;
+    if (access == null) return;
+    final bookmark = workspace.securityBookmark;
+    if (bookmark == null) {
+      final container = await (await _applicationSupport())
+          .resolveSymbolicLinks();
+      if (p.equals(container, workspace.rootPath) ||
+          p.isWithin(container, workspace.rootPath)) {
+        return;
+      }
+      throw WorkspaceReauthorizationRequired(workspace.rootPath);
+    }
+    _watchBookmarkGrants();
+    final refreshed = await access.activate(workspace.rootPath, bookmark);
+    if (refreshed != null) {
+      await (database.update(database.agentWorkspaceTable)..where(
+            (t) =>
+                t.id.equals(workspace.id) & t.securityBookmark.equals(bookmark),
+          ))
+          .write(
+            AgentWorkspaceTableCompanion(securityBookmark: Value(refreshed)),
+          );
+    }
+  }
+
   Future<WorkspaceService> openWorkspace(
     AgentWorkspaceTableData workspace,
   ) async {
     if (workspace.hostId != localHost) {
       throw StateError('Workspace belongs to another host');
     }
+    await _restoreAccess(workspace);
     final granted = (jsonDecode(workspace.allowedRootsJson) as List)
         .cast<String>();
     final service = await WorkspaceService.open(

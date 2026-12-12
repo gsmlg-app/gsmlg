@@ -273,6 +273,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get agentWorkspace => 'Рабочая область';
 
   @override
+  String get agentWorkspaceReauthorize =>
+      'Чтобы восстановить доступ, снова выберите исходную папку проекта';
+
+  @override
   String get agentChooseWorkspace => 'Выбрать папку проекта';
 
   @override

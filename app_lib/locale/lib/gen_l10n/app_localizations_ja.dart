@@ -268,6 +268,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get agentWorkspace => 'ワークスペース';
 
   @override
+  String get agentWorkspaceReauthorize =>
+      'アクセスを復元するには、元のプロジェクトフォルダをもう一度選択してください';
+
+  @override
   String get agentChooseWorkspace => 'プロジェクトフォルダーを選択';
 
   @override

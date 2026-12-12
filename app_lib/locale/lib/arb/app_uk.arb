@@ -75,6 +75,7 @@
   "agentDeny": "Відхилити",
   "agentApprovalRequested": "Потрібне схвалення",
   "agentWorkspace": "Робоча область",
+  "agentWorkspaceReauthorize": "Щоб відновити доступ, знову виберіть початкову папку проєкту",
   "agentChooseWorkspace": "Вибрати теку проєкту",
   "agentAppWorkspace": "Використати теку застосунку",
   "agentDisconnectWorkspace": "Від’єднати робочу область",

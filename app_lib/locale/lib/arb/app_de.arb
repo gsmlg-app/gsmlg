@@ -75,6 +75,7 @@
   "agentDeny": "Ablehnen",
   "agentApprovalRequested": "Genehmigung angefordert",
   "agentWorkspace": "Arbeitsbereich",
+  "agentWorkspaceReauthorize": "Wähle den ursprünglichen Projektordner erneut aus, um den Zugriff wiederherzustellen",
   "agentChooseWorkspace": "Projektordner auswählen",
   "agentAppWorkspace": "App-Arbeitsbereich verwenden",
   "agentDisconnectWorkspace": "Arbeitsbereich trennen",

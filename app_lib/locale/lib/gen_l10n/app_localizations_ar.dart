@@ -271,6 +271,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get agentWorkspace => 'مساحة العمل';
 
   @override
+  String get agentWorkspaceReauthorize =>
+      'حدد مجلد المشروع الأصلي مرة أخرى لاستعادة الوصول';
+
+  @override
   String get agentChooseWorkspace => 'اختيار مجلد المشروع';
 
   @override

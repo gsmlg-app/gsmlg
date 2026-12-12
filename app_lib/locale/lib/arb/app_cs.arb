@@ -75,6 +75,7 @@
   "agentDeny": "Zamítnout",
   "agentApprovalRequested": "Žádost o schválení",
   "agentWorkspace": "Pracovní prostor",
+  "agentWorkspaceReauthorize": "Pro obnovení přístupu znovu vyberte původní složku projektu",
   "agentChooseWorkspace": "Vybrat složku projektu",
   "agentAppWorkspace": "Použít prostor aplikace",
   "agentDisconnectWorkspace": "Odpojit pracovní prostor",

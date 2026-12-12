@@ -15,6 +15,9 @@ import 'agent_gateway_screen.dart';
 
 /// Files shown here and model tool calls use the same session grant and writes.
 class ChatWorkspaceScreen extends StatefulWidget {
+  static const name = 'ChatWorkspace';
+  static const path = 'sessions/:sessionId/workspace';
+
   const ChatWorkspaceScreen({
     super.key,
     required this.agentId,
@@ -39,6 +42,7 @@ class _ChatWorkspaceScreenState extends State<ChatWorkspaceScreen> {
   bool busy = true;
   String path = '.';
   String? error;
+  bool needsReauthorization = false;
 
   @override
   void initState() {
@@ -53,6 +57,13 @@ class _ChatWorkspaceScreenState extends State<ChatWorkspaceScreen> {
     });
     try {
       await action();
+    } on WorkspaceReauthorizationRequired {
+      needsReauthorization = true;
+      path = '.';
+      limited = false;
+      entries = [];
+      artifacts = [];
+      projectInstructions = [];
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -76,6 +87,7 @@ class _ChatWorkspaceScreenState extends State<ChatWorkspaceScreen> {
     workspace = await repository.current(widget.agentId, widget.sessionId);
     binding = await repository.binding(widget.agentId, widget.sessionId);
     if (workspace == null) {
+      needsReauthorization = false;
       entries = [];
       artifacts = await repository.artifacts.list(
         agentId: widget.agentId,
@@ -88,6 +100,7 @@ class _ChatWorkspaceScreenState extends State<ChatWorkspaceScreen> {
       return;
     }
     final listing = await _call('list_files', {'path': path, 'limit': 200});
+    needsReauthorization = false;
     entries = (listing['entries'] as List).cast<Map>();
     limited = listing['truncated'] == true;
     artifacts = await repository.artifacts.list(
@@ -102,16 +115,26 @@ class _ChatWorkspaceScreenState extends State<ChatWorkspaceScreen> {
     ];
   }
 
-  Future<void> _select() async {
-    final mobile = Platform.isAndroid || Platform.isIOS;
-    final root = mobile
+  Future<void> _select({bool reauthorize = false}) async {
+    final access = repository.bookmarks;
+    final picked = await access?.pick();
+    final root = access != null
+        ? picked?.path
+        : Platform.isAndroid || Platform.isIOS
         ? (await repository.applicationWorkspace(widget.agentId)).path
         : await getDirectoryPath();
     if (root == null) return;
+    final previous = reauthorize ? workspace : null;
     await repository.bind(
       agentId: widget.agentId,
       sessionId: widget.sessionId,
       root: root,
+      securityBookmark: picked?.bookmark,
+      reauthorizeGrant: reauthorize ? binding!.grantVersion : null,
+      cwd: previous?.cwd,
+      additionalRoots: previous == null
+          ? const []
+          : (jsonDecode(previous.allowedRootsJson) as List).cast<String>(),
     );
     path = '.';
     await _refresh();
@@ -309,11 +332,21 @@ class _ChatWorkspaceScreenState extends State<ChatWorkspaceScreen> {
               ),
             ),
           ListTile(
-            leading: const Icon(Icons.folder_open),
-            title: Text(
-              mobile ? l10n.agentAppWorkspace : l10n.agentChooseWorkspace,
+            leading: Icon(
+              needsReauthorization
+                  ? Icons.folder_off_outlined
+                  : Icons.folder_open,
             ),
-            onTap: busy ? null : () => _act(_select),
+            title: Text(
+              needsReauthorization
+                  ? l10n.agentWorkspaceReauthorize
+                  : mobile
+                  ? l10n.agentAppWorkspace
+                  : l10n.agentChooseWorkspace,
+            ),
+            onTap: busy
+                ? null
+                : () => _act(() => _select(reauthorize: needsReauthorization)),
           ),
           if (item != null) ...[
             ListTile(
@@ -333,7 +366,8 @@ class _ChatWorkspaceScreenState extends State<ChatWorkspaceScreen> {
                       }),
               ),
             ),
-            if ((mobile ? null : binding) case final grant?) ...[
+            if ((mobile || needsReauthorization ? null : binding)
+                case final grant?) ...[
               OverflowBar(
                 children: [
                   TextButton(

@@ -75,6 +75,7 @@
   "agentDeny": "拒否",
   "agentApprovalRequested": "承認待ち",
   "agentWorkspace": "ワークスペース",
+  "agentWorkspaceReauthorize": "アクセスを復元するには、元のプロジェクトフォルダをもう一度選択してください",
   "agentChooseWorkspace": "プロジェクトフォルダーを選択",
   "agentAppWorkspace": "アプリのワークスペースを使用",
   "agentDisconnectWorkspace": "ワークスペースを切断",

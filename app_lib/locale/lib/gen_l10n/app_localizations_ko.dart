@@ -268,6 +268,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentWorkspace => '작업 공간';
 
   @override
+  String get agentWorkspaceReauthorize => '액세스를 복원하려면 원래 프로젝트 폴더를 다시 선택하세요';
+
+  @override
   String get agentChooseWorkspace => '프로젝트 폴더 선택';
 
   @override

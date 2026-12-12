@@ -576,6 +576,12 @@ abstract class AppLocalizations {
   /// **'Workspace'**
   String get agentWorkspace;
 
+  /// No description provided for @agentWorkspaceReauthorize.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the original project folder again to restore access'**
+  String get agentWorkspaceReauthorize;
+
   /// No description provided for @agentChooseWorkspace.
   ///
   /// In en, this message translates to:

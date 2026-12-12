@@ -75,6 +75,7 @@
   "agentDeny": "Отклонить",
   "agentApprovalRequested": "Требуется разрешение",
   "agentWorkspace": "Рабочая область",
+  "agentWorkspaceReauthorize": "Чтобы восстановить доступ, снова выберите исходную папку проекта",
   "agentChooseWorkspace": "Выбрать папку проекта",
   "agentAppWorkspace": "Использовать папку приложения",
   "agentDisconnectWorkspace": "Отключить рабочую область",

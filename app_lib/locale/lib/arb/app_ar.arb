@@ -75,6 +75,7 @@
   "agentDeny": "رفض",
   "agentApprovalRequested": "مطلوب موافقة",
   "agentWorkspace": "مساحة العمل",
+  "agentWorkspaceReauthorize": "حدد مجلد المشروع الأصلي مرة أخرى لاستعادة الوصول",
   "agentChooseWorkspace": "اختيار مجلد المشروع",
   "agentAppWorkspace": "استخدام مساحة عمل التطبيق",
   "agentDisconnectWorkspace": "قطع اتصال مساحة العمل",

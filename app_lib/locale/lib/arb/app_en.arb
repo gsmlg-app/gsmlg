@@ -81,6 +81,7 @@
   "agentDeny": "Deny",
   "agentApprovalRequested": "Approval requested",
   "agentWorkspace": "Workspace",
+  "agentWorkspaceReauthorize": "Select the original project folder again to restore access",
   "agentChooseWorkspace": "Choose project folder",
   "agentAppWorkspace": "Use app workspace",
   "agentDisconnectWorkspace": "Disconnect workspace",

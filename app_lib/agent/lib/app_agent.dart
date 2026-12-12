@@ -66,6 +66,7 @@ export 'src/services/minicpm_title_backend.dart';
 
 export 'src/services/agent_artifact_store.dart' show AgentArtifactStore;
 export 'src/services/agent_workspace_repository.dart';
+export 'src/services/workspace_bookmarks.dart';
 export 'src/services/workspace_service.dart';
 export 'src/services/agent_shell_jobs.dart';
 

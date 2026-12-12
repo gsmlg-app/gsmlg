@@ -273,6 +273,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get agentWorkspace => 'Area di lavoro';
 
   @override
+  String get agentWorkspaceReauthorize =>
+      'Seleziona di nuovo la cartella originale del progetto per ripristinare l’accesso';
+
+  @override
   String get agentChooseWorkspace => 'Scegli cartella del progetto';
 
   @override

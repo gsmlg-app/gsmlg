@@ -75,6 +75,7 @@
   "agentDeny": "Rifiuta",
   "agentApprovalRequested": "Approvazione richiesta",
   "agentWorkspace": "Area di lavoro",
+  "agentWorkspaceReauthorize": "Seleziona di nuovo la cartella originale del progetto per ripristinare l’accesso",
   "agentChooseWorkspace": "Scegli cartella del progetto",
   "agentAppWorkspace": "Usa area di lavoro dell’app",
   "agentDisconnectWorkspace": "Disconnetti area di lavoro",

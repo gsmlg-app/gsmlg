@@ -273,6 +273,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get agentWorkspace => 'Pracovní prostor';
 
   @override
+  String get agentWorkspaceReauthorize =>
+      'Pro obnovení přístupu znovu vyberte původní složku projektu';
+
+  @override
   String get agentChooseWorkspace => 'Vybrat složku projektu';
 
   @override
