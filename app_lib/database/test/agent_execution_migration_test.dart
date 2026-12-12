@@ -55,6 +55,14 @@ void main() {
           'CREATE TABLE agent_channel_binding_table (id TEXT PRIMARY KEY, transport TEXT NOT NULL, subject TEXT NOT NULL,agent_id TEXT NOT NULL,session_id TEXT NOT NULL, workspace_id TEXT, credential_ref TEXT NOT NULL, cursor INTEGER NOT NULL, enabled INTEGER NOT NULL)');
       old.execute(
           "INSERT INTO agent_channel_binding_table VALUES ('c','webhook','{}','a','s',NULL,'vault',14,1)");
+      old.execute('CREATE TABLE chat_conversation_table (id TEXT PRIMARY KEY)');
+      old.execute('CREATE TABLE agent_workspace_table (id TEXT PRIMARY KEY)');
+      old.execute(
+          'CREATE TABLE agent_workspace_binding_table (workspace_id TEXT)');
+      old.execute(
+          'CREATE TABLE agent_schedule_table (id TEXT PRIMARY KEY, config_json TEXT NOT NULL)');
+      old.execute(
+          'CREATE TABLE agent_occurrence_table (id TEXT PRIMARY KEY, schedule_id TEXT NOT NULL)');
       old.execute('PRAGMA user_version = 26');
     }));
     addTearDown(db.close);
@@ -71,5 +79,61 @@ void main() {
     await expectLater(db.into(db.agentChannelInboxTable).insert(entry),
         throwsA(isA<SqliteException>()));
     expect(await db.select(db.agentGatewayRequestTable).get(), isEmpty);
+  });
+  test(
+      'v27 restores ownership, leaves legacy bookmarks unset, and fences paired runs',
+      () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: (old) {
+      old.execute("""
+        CREATE TABLE chat_conversation_table (id TEXT PRIMARY KEY);
+        INSERT INTO chat_conversation_table VALUES ('s'), ('scheduled:o1:session'), ('scheduled:o2:session');
+        CREATE TABLE agent_workspace_table (id TEXT PRIMARY KEY);
+        CREATE TABLE agent_workspace_binding_table (workspace_id TEXT);
+        INSERT INTO agent_workspace_table VALUES ('project');
+        CREATE TABLE agent_schedule_table (id TEXT PRIMARY KEY, config_json TEXT NOT NULL);
+        INSERT INTO agent_schedule_table VALUES ('fresh','{"session":"s","reuse":false}'),('shared','{"session":"s","reuse":true}');
+        CREATE TABLE agent_occurrence_table (id TEXT PRIMARY KEY, schedule_id TEXT NOT NULL);
+        INSERT INTO agent_occurrence_table VALUES ('o1','fresh'), ('o2','shared');
+        CREATE TABLE agent_run_table (run_id TEXT PRIMARY KEY, session_id TEXT, status TEXT, stop_requested INTEGER DEFAULT 0);
+        INSERT INTO agent_run_table (run_id,session_id,status) VALUES ('gateway:r','s','active'),('normal','s','queued');
+        CREATE TABLE agent_channel_binding_table (id TEXT PRIMARY KEY, transport TEXT, session_id TEXT);
+        INSERT INTO agent_channel_binding_table VALUES ('b','gateway','s');
+        CREATE TABLE agent_gateway_request_table (id TEXT PRIMARY KEY,binding_id TEXT);
+        INSERT INTO agent_gateway_request_table VALUES ('r','b');
+        PRAGMA user_version = 27;
+      """);
+    }));
+    addTearDown(db.close);
+    final chats = await db
+        .customSelect('SELECT id, internal_owner FROM chat_conversation_table')
+        .get();
+    expect({
+      for (final r in chats)
+        r.read<String>('id'): r.readNullable<String>('internal_owner')
+    }, {
+      's': null,
+      'scheduled:o1:session': 's',
+      'scheduled:o2:session': null
+    });
+    expect(
+        (await db
+                .customSelect(
+                    'SELECT security_bookmark FROM agent_workspace_table')
+                .getSingle())
+            .data['security_bookmark'],
+        isNull);
+    final runs = await db
+        .customSelect(
+            'SELECT run_id,status,stop_requested FROM agent_run_table ORDER BY run_id')
+        .get();
+    expect(
+        runs.map(
+            (r) => [r.read<String>('status'), r.read<int>('stop_requested')]),
+        [
+          ['interrupted', 1],
+          ['queued', 0]
+        ]);
+    expect(await db.select(db.agentRunHistoryTable).get(), isEmpty);
+    expect(await db.select(db.agentArtifactCleanupTable).get(), isEmpty);
   });
 }

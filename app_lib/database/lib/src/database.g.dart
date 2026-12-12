@@ -1393,6 +1393,12 @@ class $ChatConversationTableTable extends ChatConversationTable
   late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
       'agent_id', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _internalOwnerMeta =
+      const VerificationMeta('internalOwner');
+  @override
+  late final GeneratedColumn<String> internalOwner = GeneratedColumn<String>(
+      'internal_owner', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -1418,6 +1424,7 @@ class $ChatConversationTableTable extends ChatConversationTable
         contentRevision,
         systemPrompt,
         agentId,
+        internalOwner,
         createdAt,
         updatedAt
       ];
@@ -1471,6 +1478,12 @@ class $ChatConversationTableTable extends ChatConversationTable
       context.handle(_agentIdMeta,
           agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta));
     }
+    if (data.containsKey('internal_owner')) {
+      context.handle(
+          _internalOwnerMeta,
+          internalOwner.isAcceptableOrUnknown(
+              data['internal_owner']!, _internalOwnerMeta));
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
@@ -1503,6 +1516,8 @@ class $ChatConversationTableTable extends ChatConversationTable
           .read(DriftSqlType.string, data['${effectivePrefix}system_prompt']),
       agentId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}agent_id']),
+      internalOwner: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}internal_owner']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -1535,6 +1550,10 @@ class ChatConversationTableData extends DataClass
   /// Owning agent definition id (null for legacy conversations).
   final String? agentId;
 
+  /// Hidden execution conversation. Null marks a user-visible chat. An empty
+  /// owner identifies a background task created without a source conversation.
+  final String? internalOwner;
+
   /// Timestamp when the conversation was created.
   final DateTime createdAt;
 
@@ -1548,6 +1567,7 @@ class ChatConversationTableData extends DataClass
       required this.contentRevision,
       this.systemPrompt,
       this.agentId,
+      this.internalOwner,
       required this.createdAt,
       required this.updatedAt});
   @override
@@ -1563,6 +1583,9 @@ class ChatConversationTableData extends DataClass
     }
     if (!nullToAbsent || agentId != null) {
       map['agent_id'] = Variable<String>(agentId);
+    }
+    if (!nullToAbsent || internalOwner != null) {
+      map['internal_owner'] = Variable<String>(internalOwner);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -1582,6 +1605,9 @@ class ChatConversationTableData extends DataClass
       agentId: agentId == null && nullToAbsent
           ? const Value.absent()
           : Value(agentId),
+      internalOwner: internalOwner == null && nullToAbsent
+          ? const Value.absent()
+          : Value(internalOwner),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -1598,6 +1624,7 @@ class ChatConversationTableData extends DataClass
       contentRevision: serializer.fromJson<int>(json['contentRevision']),
       systemPrompt: serializer.fromJson<String?>(json['systemPrompt']),
       agentId: serializer.fromJson<String?>(json['agentId']),
+      internalOwner: serializer.fromJson<String?>(json['internalOwner']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -1613,6 +1640,7 @@ class ChatConversationTableData extends DataClass
       'contentRevision': serializer.toJson<int>(contentRevision),
       'systemPrompt': serializer.toJson<String?>(systemPrompt),
       'agentId': serializer.toJson<String?>(agentId),
+      'internalOwner': serializer.toJson<String?>(internalOwner),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -1626,6 +1654,7 @@ class ChatConversationTableData extends DataClass
           int? contentRevision,
           Value<String?> systemPrompt = const Value.absent(),
           Value<String?> agentId = const Value.absent(),
+          Value<String?> internalOwner = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt}) =>
       ChatConversationTableData(
@@ -1637,6 +1666,8 @@ class ChatConversationTableData extends DataClass
         systemPrompt:
             systemPrompt.present ? systemPrompt.value : this.systemPrompt,
         agentId: agentId.present ? agentId.value : this.agentId,
+        internalOwner:
+            internalOwner.present ? internalOwner.value : this.internalOwner,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
@@ -1657,6 +1688,9 @@ class ChatConversationTableData extends DataClass
           ? data.systemPrompt.value
           : this.systemPrompt,
       agentId: data.agentId.present ? data.agentId.value : this.agentId,
+      internalOwner: data.internalOwner.present
+          ? data.internalOwner.value
+          : this.internalOwner,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -1672,6 +1706,7 @@ class ChatConversationTableData extends DataClass
           ..write('contentRevision: $contentRevision, ')
           ..write('systemPrompt: $systemPrompt, ')
           ..write('agentId: $agentId, ')
+          ..write('internalOwner: $internalOwner, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1679,8 +1714,17 @@ class ChatConversationTableData extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(id, title, titleSource, titleRevision,
-      contentRevision, systemPrompt, agentId, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+      id,
+      title,
+      titleSource,
+      titleRevision,
+      contentRevision,
+      systemPrompt,
+      agentId,
+      internalOwner,
+      createdAt,
+      updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1692,6 +1736,7 @@ class ChatConversationTableData extends DataClass
           other.contentRevision == this.contentRevision &&
           other.systemPrompt == this.systemPrompt &&
           other.agentId == this.agentId &&
+          other.internalOwner == this.internalOwner &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -1705,6 +1750,7 @@ class ChatConversationTableCompanion
   final Value<int> contentRevision;
   final Value<String?> systemPrompt;
   final Value<String?> agentId;
+  final Value<String?> internalOwner;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -1716,6 +1762,7 @@ class ChatConversationTableCompanion
     this.contentRevision = const Value.absent(),
     this.systemPrompt = const Value.absent(),
     this.agentId = const Value.absent(),
+    this.internalOwner = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1728,6 +1775,7 @@ class ChatConversationTableCompanion
     this.contentRevision = const Value.absent(),
     this.systemPrompt = const Value.absent(),
     this.agentId = const Value.absent(),
+    this.internalOwner = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1741,6 +1789,7 @@ class ChatConversationTableCompanion
     Expression<int>? contentRevision,
     Expression<String>? systemPrompt,
     Expression<String>? agentId,
+    Expression<String>? internalOwner,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -1753,6 +1802,7 @@ class ChatConversationTableCompanion
       if (contentRevision != null) 'content_revision': contentRevision,
       if (systemPrompt != null) 'system_prompt': systemPrompt,
       if (agentId != null) 'agent_id': agentId,
+      if (internalOwner != null) 'internal_owner': internalOwner,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -1767,6 +1817,7 @@ class ChatConversationTableCompanion
       Value<int>? contentRevision,
       Value<String?>? systemPrompt,
       Value<String?>? agentId,
+      Value<String?>? internalOwner,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
       Value<int>? rowid}) {
@@ -1778,6 +1829,7 @@ class ChatConversationTableCompanion
       contentRevision: contentRevision ?? this.contentRevision,
       systemPrompt: systemPrompt ?? this.systemPrompt,
       agentId: agentId ?? this.agentId,
+      internalOwner: internalOwner ?? this.internalOwner,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -1808,6 +1860,9 @@ class ChatConversationTableCompanion
     if (agentId.present) {
       map['agent_id'] = Variable<String>(agentId.value);
     }
+    if (internalOwner.present) {
+      map['internal_owner'] = Variable<String>(internalOwner.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1830,6 +1885,7 @@ class ChatConversationTableCompanion
           ..write('contentRevision: $contentRevision, ')
           ..write('systemPrompt: $systemPrompt, ')
           ..write('agentId: $agentId, ')
+          ..write('internalOwner: $internalOwner, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -3499,6 +3555,456 @@ class AgentRunTableCompanion extends UpdateCompanion<AgentRunTableData> {
           ..write('stopRequested: $stopRequested, ')
           ..write('ownerEpoch: $ownerEpoch, ')
           ..write('revision: $revision')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentRunHistoryTableTable extends AgentRunHistoryTable
+    with TableInfo<$AgentRunHistoryTableTable, AgentRunHistoryTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentRunHistoryTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _hashMeta = const VerificationMeta('hash');
+  @override
+  late final GeneratedColumn<String> hash = GeneratedColumn<String>(
+      'hash', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _previousHashMeta =
+      const VerificationMeta('previousHash');
+  @override
+  late final GeneratedColumn<String> previousHash = GeneratedColumn<String>(
+      'previous_hash', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _messageJsonMeta =
+      const VerificationMeta('messageJson');
+  @override
+  late final GeneratedColumn<String> messageJson = GeneratedColumn<String>(
+      'message_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [sessionId, hash, previousHash, messageJson];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_run_history_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentRunHistoryTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('hash')) {
+      context.handle(
+          _hashMeta, hash.isAcceptableOrUnknown(data['hash']!, _hashMeta));
+    } else if (isInserting) {
+      context.missing(_hashMeta);
+    }
+    if (data.containsKey('previous_hash')) {
+      context.handle(
+          _previousHashMeta,
+          previousHash.isAcceptableOrUnknown(
+              data['previous_hash']!, _previousHashMeta));
+    }
+    if (data.containsKey('message_json')) {
+      context.handle(
+          _messageJsonMeta,
+          messageJson.isAcceptableOrUnknown(
+              data['message_json']!, _messageJsonMeta));
+    } else if (isInserting) {
+      context.missing(_messageJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId, hash};
+  @override
+  AgentRunHistoryTableData map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentRunHistoryTableData(
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id'])!,
+      hash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}hash'])!,
+      previousHash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}previous_hash']),
+      messageJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}message_json'])!,
+    );
+  }
+
+  @override
+  $AgentRunHistoryTableTable createAlias(String alias) {
+    return $AgentRunHistoryTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentRunHistoryTableData extends DataClass
+    implements Insertable<AgentRunHistoryTableData> {
+  final String sessionId;
+  final String hash;
+  final String? previousHash;
+  final String messageJson;
+  const AgentRunHistoryTableData(
+      {required this.sessionId,
+      required this.hash,
+      this.previousHash,
+      required this.messageJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    map['hash'] = Variable<String>(hash);
+    if (!nullToAbsent || previousHash != null) {
+      map['previous_hash'] = Variable<String>(previousHash);
+    }
+    map['message_json'] = Variable<String>(messageJson);
+    return map;
+  }
+
+  AgentRunHistoryTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentRunHistoryTableCompanion(
+      sessionId: Value(sessionId),
+      hash: Value(hash),
+      previousHash: previousHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousHash),
+      messageJson: Value(messageJson),
+    );
+  }
+
+  factory AgentRunHistoryTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentRunHistoryTableData(
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      hash: serializer.fromJson<String>(json['hash']),
+      previousHash: serializer.fromJson<String?>(json['previousHash']),
+      messageJson: serializer.fromJson<String>(json['messageJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sessionId': serializer.toJson<String>(sessionId),
+      'hash': serializer.toJson<String>(hash),
+      'previousHash': serializer.toJson<String?>(previousHash),
+      'messageJson': serializer.toJson<String>(messageJson),
+    };
+  }
+
+  AgentRunHistoryTableData copyWith(
+          {String? sessionId,
+          String? hash,
+          Value<String?> previousHash = const Value.absent(),
+          String? messageJson}) =>
+      AgentRunHistoryTableData(
+        sessionId: sessionId ?? this.sessionId,
+        hash: hash ?? this.hash,
+        previousHash:
+            previousHash.present ? previousHash.value : this.previousHash,
+        messageJson: messageJson ?? this.messageJson,
+      );
+  AgentRunHistoryTableData copyWithCompanion(
+      AgentRunHistoryTableCompanion data) {
+    return AgentRunHistoryTableData(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      hash: data.hash.present ? data.hash.value : this.hash,
+      previousHash: data.previousHash.present
+          ? data.previousHash.value
+          : this.previousHash,
+      messageJson:
+          data.messageJson.present ? data.messageJson.value : this.messageJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentRunHistoryTableData(')
+          ..write('sessionId: $sessionId, ')
+          ..write('hash: $hash, ')
+          ..write('previousHash: $previousHash, ')
+          ..write('messageJson: $messageJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sessionId, hash, previousHash, messageJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentRunHistoryTableData &&
+          other.sessionId == this.sessionId &&
+          other.hash == this.hash &&
+          other.previousHash == this.previousHash &&
+          other.messageJson == this.messageJson);
+}
+
+class AgentRunHistoryTableCompanion
+    extends UpdateCompanion<AgentRunHistoryTableData> {
+  final Value<String> sessionId;
+  final Value<String> hash;
+  final Value<String?> previousHash;
+  final Value<String> messageJson;
+  final Value<int> rowid;
+  const AgentRunHistoryTableCompanion({
+    this.sessionId = const Value.absent(),
+    this.hash = const Value.absent(),
+    this.previousHash = const Value.absent(),
+    this.messageJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentRunHistoryTableCompanion.insert({
+    required String sessionId,
+    required String hash,
+    this.previousHash = const Value.absent(),
+    required String messageJson,
+    this.rowid = const Value.absent(),
+  })  : sessionId = Value(sessionId),
+        hash = Value(hash),
+        messageJson = Value(messageJson);
+  static Insertable<AgentRunHistoryTableData> custom({
+    Expression<String>? sessionId,
+    Expression<String>? hash,
+    Expression<String>? previousHash,
+    Expression<String>? messageJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (hash != null) 'hash': hash,
+      if (previousHash != null) 'previous_hash': previousHash,
+      if (messageJson != null) 'message_json': messageJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentRunHistoryTableCompanion copyWith(
+      {Value<String>? sessionId,
+      Value<String>? hash,
+      Value<String?>? previousHash,
+      Value<String>? messageJson,
+      Value<int>? rowid}) {
+    return AgentRunHistoryTableCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      hash: hash ?? this.hash,
+      previousHash: previousHash ?? this.previousHash,
+      messageJson: messageJson ?? this.messageJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (hash.present) {
+      map['hash'] = Variable<String>(hash.value);
+    }
+    if (previousHash.present) {
+      map['previous_hash'] = Variable<String>(previousHash.value);
+    }
+    if (messageJson.present) {
+      map['message_json'] = Variable<String>(messageJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentRunHistoryTableCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('hash: $hash, ')
+          ..write('previousHash: $previousHash, ')
+          ..write('messageJson: $messageJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentArtifactCleanupTableTable extends AgentArtifactCleanupTable
+    with
+        TableInfo<$AgentArtifactCleanupTableTable,
+            AgentArtifactCleanupTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentArtifactCleanupTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [id];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_artifact_cleanup_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentArtifactCleanupTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AgentArtifactCleanupTableData map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentArtifactCleanupTableData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+    );
+  }
+
+  @override
+  $AgentArtifactCleanupTableTable createAlias(String alias) {
+    return $AgentArtifactCleanupTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentArtifactCleanupTableData extends DataClass
+    implements Insertable<AgentArtifactCleanupTableData> {
+  final String id;
+  const AgentArtifactCleanupTableData({required this.id});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    return map;
+  }
+
+  AgentArtifactCleanupTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentArtifactCleanupTableCompanion(
+      id: Value(id),
+    );
+  }
+
+  factory AgentArtifactCleanupTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentArtifactCleanupTableData(
+      id: serializer.fromJson<String>(json['id']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+    };
+  }
+
+  AgentArtifactCleanupTableData copyWith({String? id}) =>
+      AgentArtifactCleanupTableData(
+        id: id ?? this.id,
+      );
+  AgentArtifactCleanupTableData copyWithCompanion(
+      AgentArtifactCleanupTableCompanion data) {
+    return AgentArtifactCleanupTableData(
+      id: data.id.present ? data.id.value : this.id,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentArtifactCleanupTableData(')
+          ..write('id: $id')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => id.hashCode;
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentArtifactCleanupTableData && other.id == this.id);
+}
+
+class AgentArtifactCleanupTableCompanion
+    extends UpdateCompanion<AgentArtifactCleanupTableData> {
+  final Value<String> id;
+  final Value<int> rowid;
+  const AgentArtifactCleanupTableCompanion({
+    this.id = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentArtifactCleanupTableCompanion.insert({
+    required String id,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id);
+  static Insertable<AgentArtifactCleanupTableData> custom({
+    Expression<String>? id,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentArtifactCleanupTableCompanion copyWith(
+      {Value<String>? id, Value<int>? rowid}) {
+    return AgentArtifactCleanupTableCompanion(
+      id: id ?? this.id,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentArtifactCleanupTableCompanion(')
+          ..write('id: $id, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -9404,6 +9910,12 @@ class $AgentWorkspaceTableTable extends AgentWorkspaceTable
   late final GeneratedColumn<String> rootPath = GeneratedColumn<String>(
       'root_path', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _securityBookmarkMeta =
+      const VerificationMeta('securityBookmark');
+  @override
+  late final GeneratedColumn<Uint8List> securityBookmark =
+      GeneratedColumn<Uint8List>('security_bookmark', aliasedName, true,
+          type: DriftSqlType.blob, requiredDuringInsert: false);
   static const VerificationMeta _cwdMeta = const VerificationMeta('cwd');
   @override
   late final GeneratedColumn<String> cwd = GeneratedColumn<String>(
@@ -9427,7 +9939,7 @@ class $AgentWorkspaceTableTable extends AgentWorkspaceTable
       defaultValue: const Constant(1));
   @override
   List<GeneratedColumn> get $columns =>
-      [id, hostId, rootPath, cwd, allowedRootsJson, revision];
+      [id, hostId, rootPath, securityBookmark, cwd, allowedRootsJson, revision];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -9455,6 +9967,12 @@ class $AgentWorkspaceTableTable extends AgentWorkspaceTable
           rootPath.isAcceptableOrUnknown(data['root_path']!, _rootPathMeta));
     } else if (isInserting) {
       context.missing(_rootPathMeta);
+    }
+    if (data.containsKey('security_bookmark')) {
+      context.handle(
+          _securityBookmarkMeta,
+          securityBookmark.isAcceptableOrUnknown(
+              data['security_bookmark']!, _securityBookmarkMeta));
     }
     if (data.containsKey('cwd')) {
       context.handle(
@@ -9488,6 +10006,8 @@ class $AgentWorkspaceTableTable extends AgentWorkspaceTable
           .read(DriftSqlType.string, data['${effectivePrefix}host_id'])!,
       rootPath: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}root_path'])!,
+      securityBookmark: attachedDatabase.typeMapping
+          .read(DriftSqlType.blob, data['${effectivePrefix}security_bookmark']),
       cwd: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}cwd'])!,
       allowedRootsJson: attachedDatabase.typeMapping.read(
@@ -9508,6 +10028,7 @@ class AgentWorkspaceTableData extends DataClass
   final String id;
   final String hostId;
   final String rootPath;
+  final Uint8List? securityBookmark;
   final String cwd;
   final String allowedRootsJson;
   final int revision;
@@ -9515,6 +10036,7 @@ class AgentWorkspaceTableData extends DataClass
       {required this.id,
       required this.hostId,
       required this.rootPath,
+      this.securityBookmark,
       required this.cwd,
       required this.allowedRootsJson,
       required this.revision});
@@ -9524,6 +10046,9 @@ class AgentWorkspaceTableData extends DataClass
     map['id'] = Variable<String>(id);
     map['host_id'] = Variable<String>(hostId);
     map['root_path'] = Variable<String>(rootPath);
+    if (!nullToAbsent || securityBookmark != null) {
+      map['security_bookmark'] = Variable<Uint8List>(securityBookmark);
+    }
     map['cwd'] = Variable<String>(cwd);
     map['allowed_roots_json'] = Variable<String>(allowedRootsJson);
     map['revision'] = Variable<int>(revision);
@@ -9535,6 +10060,9 @@ class AgentWorkspaceTableData extends DataClass
       id: Value(id),
       hostId: Value(hostId),
       rootPath: Value(rootPath),
+      securityBookmark: securityBookmark == null && nullToAbsent
+          ? const Value.absent()
+          : Value(securityBookmark),
       cwd: Value(cwd),
       allowedRootsJson: Value(allowedRootsJson),
       revision: Value(revision),
@@ -9548,6 +10076,8 @@ class AgentWorkspaceTableData extends DataClass
       id: serializer.fromJson<String>(json['id']),
       hostId: serializer.fromJson<String>(json['hostId']),
       rootPath: serializer.fromJson<String>(json['rootPath']),
+      securityBookmark:
+          serializer.fromJson<Uint8List?>(json['securityBookmark']),
       cwd: serializer.fromJson<String>(json['cwd']),
       allowedRootsJson: serializer.fromJson<String>(json['allowedRootsJson']),
       revision: serializer.fromJson<int>(json['revision']),
@@ -9560,6 +10090,7 @@ class AgentWorkspaceTableData extends DataClass
       'id': serializer.toJson<String>(id),
       'hostId': serializer.toJson<String>(hostId),
       'rootPath': serializer.toJson<String>(rootPath),
+      'securityBookmark': serializer.toJson<Uint8List?>(securityBookmark),
       'cwd': serializer.toJson<String>(cwd),
       'allowedRootsJson': serializer.toJson<String>(allowedRootsJson),
       'revision': serializer.toJson<int>(revision),
@@ -9570,6 +10101,7 @@ class AgentWorkspaceTableData extends DataClass
           {String? id,
           String? hostId,
           String? rootPath,
+          Value<Uint8List?> securityBookmark = const Value.absent(),
           String? cwd,
           String? allowedRootsJson,
           int? revision}) =>
@@ -9577,6 +10109,9 @@ class AgentWorkspaceTableData extends DataClass
         id: id ?? this.id,
         hostId: hostId ?? this.hostId,
         rootPath: rootPath ?? this.rootPath,
+        securityBookmark: securityBookmark.present
+            ? securityBookmark.value
+            : this.securityBookmark,
         cwd: cwd ?? this.cwd,
         allowedRootsJson: allowedRootsJson ?? this.allowedRootsJson,
         revision: revision ?? this.revision,
@@ -9586,6 +10121,9 @@ class AgentWorkspaceTableData extends DataClass
       id: data.id.present ? data.id.value : this.id,
       hostId: data.hostId.present ? data.hostId.value : this.hostId,
       rootPath: data.rootPath.present ? data.rootPath.value : this.rootPath,
+      securityBookmark: data.securityBookmark.present
+          ? data.securityBookmark.value
+          : this.securityBookmark,
       cwd: data.cwd.present ? data.cwd.value : this.cwd,
       allowedRootsJson: data.allowedRootsJson.present
           ? data.allowedRootsJson.value
@@ -9600,6 +10138,7 @@ class AgentWorkspaceTableData extends DataClass
           ..write('id: $id, ')
           ..write('hostId: $hostId, ')
           ..write('rootPath: $rootPath, ')
+          ..write('securityBookmark: $securityBookmark, ')
           ..write('cwd: $cwd, ')
           ..write('allowedRootsJson: $allowedRootsJson, ')
           ..write('revision: $revision')
@@ -9608,8 +10147,14 @@ class AgentWorkspaceTableData extends DataClass
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, hostId, rootPath, cwd, allowedRootsJson, revision);
+  int get hashCode => Object.hash(
+      id,
+      hostId,
+      rootPath,
+      $driftBlobEquality.hash(securityBookmark),
+      cwd,
+      allowedRootsJson,
+      revision);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -9617,6 +10162,8 @@ class AgentWorkspaceTableData extends DataClass
           other.id == this.id &&
           other.hostId == this.hostId &&
           other.rootPath == this.rootPath &&
+          $driftBlobEquality.equals(
+              other.securityBookmark, this.securityBookmark) &&
           other.cwd == this.cwd &&
           other.allowedRootsJson == this.allowedRootsJson &&
           other.revision == this.revision);
@@ -9627,6 +10174,7 @@ class AgentWorkspaceTableCompanion
   final Value<String> id;
   final Value<String> hostId;
   final Value<String> rootPath;
+  final Value<Uint8List?> securityBookmark;
   final Value<String> cwd;
   final Value<String> allowedRootsJson;
   final Value<int> revision;
@@ -9635,6 +10183,7 @@ class AgentWorkspaceTableCompanion
     this.id = const Value.absent(),
     this.hostId = const Value.absent(),
     this.rootPath = const Value.absent(),
+    this.securityBookmark = const Value.absent(),
     this.cwd = const Value.absent(),
     this.allowedRootsJson = const Value.absent(),
     this.revision = const Value.absent(),
@@ -9644,6 +10193,7 @@ class AgentWorkspaceTableCompanion
     required String id,
     required String hostId,
     required String rootPath,
+    this.securityBookmark = const Value.absent(),
     required String cwd,
     this.allowedRootsJson = const Value.absent(),
     this.revision = const Value.absent(),
@@ -9656,6 +10206,7 @@ class AgentWorkspaceTableCompanion
     Expression<String>? id,
     Expression<String>? hostId,
     Expression<String>? rootPath,
+    Expression<Uint8List>? securityBookmark,
     Expression<String>? cwd,
     Expression<String>? allowedRootsJson,
     Expression<int>? revision,
@@ -9665,6 +10216,7 @@ class AgentWorkspaceTableCompanion
       if (id != null) 'id': id,
       if (hostId != null) 'host_id': hostId,
       if (rootPath != null) 'root_path': rootPath,
+      if (securityBookmark != null) 'security_bookmark': securityBookmark,
       if (cwd != null) 'cwd': cwd,
       if (allowedRootsJson != null) 'allowed_roots_json': allowedRootsJson,
       if (revision != null) 'revision': revision,
@@ -9676,6 +10228,7 @@ class AgentWorkspaceTableCompanion
       {Value<String>? id,
       Value<String>? hostId,
       Value<String>? rootPath,
+      Value<Uint8List?>? securityBookmark,
       Value<String>? cwd,
       Value<String>? allowedRootsJson,
       Value<int>? revision,
@@ -9684,6 +10237,7 @@ class AgentWorkspaceTableCompanion
       id: id ?? this.id,
       hostId: hostId ?? this.hostId,
       rootPath: rootPath ?? this.rootPath,
+      securityBookmark: securityBookmark ?? this.securityBookmark,
       cwd: cwd ?? this.cwd,
       allowedRootsJson: allowedRootsJson ?? this.allowedRootsJson,
       revision: revision ?? this.revision,
@@ -9702,6 +10256,9 @@ class AgentWorkspaceTableCompanion
     }
     if (rootPath.present) {
       map['root_path'] = Variable<String>(rootPath.value);
+    }
+    if (securityBookmark.present) {
+      map['security_bookmark'] = Variable<Uint8List>(securityBookmark.value);
     }
     if (cwd.present) {
       map['cwd'] = Variable<String>(cwd.value);
@@ -9724,6 +10281,7 @@ class AgentWorkspaceTableCompanion
           ..write('id: $id, ')
           ..write('hostId: $hostId, ')
           ..write('rootPath: $rootPath, ')
+          ..write('securityBookmark: $securityBookmark, ')
           ..write('cwd: $cwd, ')
           ..write('allowedRootsJson: $allowedRootsJson, ')
           ..write('revision: $revision, ')
@@ -20525,6 +21083,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AgentMemoryTableTable agentMemoryTable =
       $AgentMemoryTableTable(this);
   late final $AgentRunTableTable agentRunTable = $AgentRunTableTable(this);
+  late final $AgentRunHistoryTableTable agentRunHistoryTable =
+      $AgentRunHistoryTableTable(this);
+  late final $AgentArtifactCleanupTableTable agentArtifactCleanupTable =
+      $AgentArtifactCleanupTableTable(this);
   late final $AgentRunEventTableTable agentRunEventTable =
       $AgentRunEventTableTable(this);
   late final $AgentCommandTableTable agentCommandTable =
@@ -20601,6 +21163,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         agentDefinitionTable,
         agentMemoryTable,
         agentRunTable,
+        agentRunHistoryTable,
+        agentArtifactCleanupTable,
         agentRunEventTable,
         agentCommandTable,
         agentChildTable,
@@ -21325,6 +21889,7 @@ typedef $$ChatConversationTableTableCreateCompanionBuilder
   Value<int> contentRevision,
   Value<String?> systemPrompt,
   Value<String?> agentId,
+  Value<String?> internalOwner,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<int> rowid,
@@ -21338,6 +21903,7 @@ typedef $$ChatConversationTableTableUpdateCompanionBuilder
   Value<int> contentRevision,
   Value<String?> systemPrompt,
   Value<String?> agentId,
+  Value<String?> internalOwner,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<int> rowid,
@@ -21397,6 +21963,9 @@ class $$ChatConversationTableTableFilterComposer
 
   ColumnFilters<String> get agentId => $composableBuilder(
       column: $table.agentId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get internalOwner => $composableBuilder(
+      column: $table.internalOwner, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -21459,6 +22028,10 @@ class $$ChatConversationTableTableOrderingComposer
   ColumnOrderings<String> get agentId => $composableBuilder(
       column: $table.agentId, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get internalOwner => $composableBuilder(
+      column: $table.internalOwner,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -21495,6 +22068,9 @@ class $$ChatConversationTableTableAnnotationComposer
 
   GeneratedColumn<String> get agentId =>
       $composableBuilder(column: $table.agentId, builder: (column) => column);
+
+  GeneratedColumn<String> get internalOwner => $composableBuilder(
+      column: $table.internalOwner, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -21558,6 +22134,7 @@ class $$ChatConversationTableTableTableManager extends RootTableManager<
             Value<int> contentRevision = const Value.absent(),
             Value<String?> systemPrompt = const Value.absent(),
             Value<String?> agentId = const Value.absent(),
+            Value<String?> internalOwner = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -21570,6 +22147,7 @@ class $$ChatConversationTableTableTableManager extends RootTableManager<
             contentRevision: contentRevision,
             systemPrompt: systemPrompt,
             agentId: agentId,
+            internalOwner: internalOwner,
             createdAt: createdAt,
             updatedAt: updatedAt,
             rowid: rowid,
@@ -21582,6 +22160,7 @@ class $$ChatConversationTableTableTableManager extends RootTableManager<
             Value<int> contentRevision = const Value.absent(),
             Value<String?> systemPrompt = const Value.absent(),
             Value<String?> agentId = const Value.absent(),
+            Value<String?> internalOwner = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -21594,6 +22173,7 @@ class $$ChatConversationTableTableTableManager extends RootTableManager<
             contentRevision: contentRevision,
             systemPrompt: systemPrompt,
             agentId: agentId,
+            internalOwner: internalOwner,
             createdAt: createdAt,
             updatedAt: updatedAt,
             rowid: rowid,
@@ -22534,6 +23114,303 @@ typedef $$AgentRunTableTableProcessedTableManager = ProcessedTableManager<
     (AgentRunTableData, $$AgentRunTableTableReferences),
     AgentRunTableData,
     PrefetchHooks Function({bool agentRunEventTableRefs})>;
+typedef $$AgentRunHistoryTableTableCreateCompanionBuilder
+    = AgentRunHistoryTableCompanion Function({
+  required String sessionId,
+  required String hash,
+  Value<String?> previousHash,
+  required String messageJson,
+  Value<int> rowid,
+});
+typedef $$AgentRunHistoryTableTableUpdateCompanionBuilder
+    = AgentRunHistoryTableCompanion Function({
+  Value<String> sessionId,
+  Value<String> hash,
+  Value<String?> previousHash,
+  Value<String> messageJson,
+  Value<int> rowid,
+});
+
+class $$AgentRunHistoryTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentRunHistoryTableTable> {
+  $$AgentRunHistoryTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get hash => $composableBuilder(
+      column: $table.hash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get previousHash => $composableBuilder(
+      column: $table.previousHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get messageJson => $composableBuilder(
+      column: $table.messageJson, builder: (column) => ColumnFilters(column));
+}
+
+class $$AgentRunHistoryTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentRunHistoryTableTable> {
+  $$AgentRunHistoryTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get hash => $composableBuilder(
+      column: $table.hash, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get previousHash => $composableBuilder(
+      column: $table.previousHash,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get messageJson => $composableBuilder(
+      column: $table.messageJson, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentRunHistoryTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentRunHistoryTableTable> {
+  $$AgentRunHistoryTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get hash =>
+      $composableBuilder(column: $table.hash, builder: (column) => column);
+
+  GeneratedColumn<String> get previousHash => $composableBuilder(
+      column: $table.previousHash, builder: (column) => column);
+
+  GeneratedColumn<String> get messageJson => $composableBuilder(
+      column: $table.messageJson, builder: (column) => column);
+}
+
+class $$AgentRunHistoryTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentRunHistoryTableTable,
+    AgentRunHistoryTableData,
+    $$AgentRunHistoryTableTableFilterComposer,
+    $$AgentRunHistoryTableTableOrderingComposer,
+    $$AgentRunHistoryTableTableAnnotationComposer,
+    $$AgentRunHistoryTableTableCreateCompanionBuilder,
+    $$AgentRunHistoryTableTableUpdateCompanionBuilder,
+    (
+      AgentRunHistoryTableData,
+      BaseReferences<_$AppDatabase, $AgentRunHistoryTableTable,
+          AgentRunHistoryTableData>
+    ),
+    AgentRunHistoryTableData,
+    PrefetchHooks Function()> {
+  $$AgentRunHistoryTableTableTableManager(
+      _$AppDatabase db, $AgentRunHistoryTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentRunHistoryTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentRunHistoryTableTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentRunHistoryTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> sessionId = const Value.absent(),
+            Value<String> hash = const Value.absent(),
+            Value<String?> previousHash = const Value.absent(),
+            Value<String> messageJson = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentRunHistoryTableCompanion(
+            sessionId: sessionId,
+            hash: hash,
+            previousHash: previousHash,
+            messageJson: messageJson,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String sessionId,
+            required String hash,
+            Value<String?> previousHash = const Value.absent(),
+            required String messageJson,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentRunHistoryTableCompanion.insert(
+            sessionId: sessionId,
+            hash: hash,
+            previousHash: previousHash,
+            messageJson: messageJson,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentRunHistoryTableTable,
+                        AgentRunHistoryTableData>(table),
+                    BaseReferences<_$AppDatabase, $AgentRunHistoryTableTable,
+                        AgentRunHistoryTableData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AgentRunHistoryTableTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $AgentRunHistoryTableTable,
+        AgentRunHistoryTableData,
+        $$AgentRunHistoryTableTableFilterComposer,
+        $$AgentRunHistoryTableTableOrderingComposer,
+        $$AgentRunHistoryTableTableAnnotationComposer,
+        $$AgentRunHistoryTableTableCreateCompanionBuilder,
+        $$AgentRunHistoryTableTableUpdateCompanionBuilder,
+        (
+          AgentRunHistoryTableData,
+          BaseReferences<_$AppDatabase, $AgentRunHistoryTableTable,
+              AgentRunHistoryTableData>
+        ),
+        AgentRunHistoryTableData,
+        PrefetchHooks Function()>;
+typedef $$AgentArtifactCleanupTableTableCreateCompanionBuilder
+    = AgentArtifactCleanupTableCompanion Function({
+  required String id,
+  Value<int> rowid,
+});
+typedef $$AgentArtifactCleanupTableTableUpdateCompanionBuilder
+    = AgentArtifactCleanupTableCompanion Function({
+  Value<String> id,
+  Value<int> rowid,
+});
+
+class $$AgentArtifactCleanupTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentArtifactCleanupTableTable> {
+  $$AgentArtifactCleanupTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+}
+
+class $$AgentArtifactCleanupTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentArtifactCleanupTableTable> {
+  $$AgentArtifactCleanupTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentArtifactCleanupTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentArtifactCleanupTableTable> {
+  $$AgentArtifactCleanupTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+}
+
+class $$AgentArtifactCleanupTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentArtifactCleanupTableTable,
+    AgentArtifactCleanupTableData,
+    $$AgentArtifactCleanupTableTableFilterComposer,
+    $$AgentArtifactCleanupTableTableOrderingComposer,
+    $$AgentArtifactCleanupTableTableAnnotationComposer,
+    $$AgentArtifactCleanupTableTableCreateCompanionBuilder,
+    $$AgentArtifactCleanupTableTableUpdateCompanionBuilder,
+    (
+      AgentArtifactCleanupTableData,
+      BaseReferences<_$AppDatabase, $AgentArtifactCleanupTableTable,
+          AgentArtifactCleanupTableData>
+    ),
+    AgentArtifactCleanupTableData,
+    PrefetchHooks Function()> {
+  $$AgentArtifactCleanupTableTableTableManager(
+      _$AppDatabase db, $AgentArtifactCleanupTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentArtifactCleanupTableTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentArtifactCleanupTableTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentArtifactCleanupTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentArtifactCleanupTableCompanion(
+            id: id,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentArtifactCleanupTableCompanion.insert(
+            id: id,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentArtifactCleanupTableTable,
+                        AgentArtifactCleanupTableData>(table),
+                    BaseReferences<
+                        _$AppDatabase,
+                        $AgentArtifactCleanupTableTable,
+                        AgentArtifactCleanupTableData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AgentArtifactCleanupTableTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $AgentArtifactCleanupTableTable,
+        AgentArtifactCleanupTableData,
+        $$AgentArtifactCleanupTableTableFilterComposer,
+        $$AgentArtifactCleanupTableTableOrderingComposer,
+        $$AgentArtifactCleanupTableTableAnnotationComposer,
+        $$AgentArtifactCleanupTableTableCreateCompanionBuilder,
+        $$AgentArtifactCleanupTableTableUpdateCompanionBuilder,
+        (
+          AgentArtifactCleanupTableData,
+          BaseReferences<_$AppDatabase, $AgentArtifactCleanupTableTable,
+              AgentArtifactCleanupTableData>
+        ),
+        AgentArtifactCleanupTableData,
+        PrefetchHooks Function()>;
 typedef $$AgentRunEventTableTableCreateCompanionBuilder
     = AgentRunEventTableCompanion Function({
   Value<int> cursor,
@@ -26221,6 +27098,7 @@ typedef $$AgentWorkspaceTableTableCreateCompanionBuilder
   required String id,
   required String hostId,
   required String rootPath,
+  Value<Uint8List?> securityBookmark,
   required String cwd,
   Value<String> allowedRootsJson,
   Value<int> revision,
@@ -26231,6 +27109,7 @@ typedef $$AgentWorkspaceTableTableUpdateCompanionBuilder
   Value<String> id,
   Value<String> hostId,
   Value<String> rootPath,
+  Value<Uint8List?> securityBookmark,
   Value<String> cwd,
   Value<String> allowedRootsJson,
   Value<int> revision,
@@ -26279,6 +27158,10 @@ class $$AgentWorkspaceTableTableFilterComposer
 
   ColumnFilters<String> get rootPath => $composableBuilder(
       column: $table.rootPath, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<Uint8List> get securityBookmark => $composableBuilder(
+      column: $table.securityBookmark,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get cwd => $composableBuilder(
       column: $table.cwd, builder: (column) => ColumnFilters(column));
@@ -26333,6 +27216,10 @@ class $$AgentWorkspaceTableTableOrderingComposer
   ColumnOrderings<String> get rootPath => $composableBuilder(
       column: $table.rootPath, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<Uint8List> get securityBookmark => $composableBuilder(
+      column: $table.securityBookmark,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get cwd => $composableBuilder(
       column: $table.cwd, builder: (column) => ColumnOrderings(column));
 
@@ -26361,6 +27248,9 @@ class $$AgentWorkspaceTableTableAnnotationComposer
 
   GeneratedColumn<String> get rootPath =>
       $composableBuilder(column: $table.rootPath, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get securityBookmark => $composableBuilder(
+      column: $table.securityBookmark, builder: (column) => column);
 
   GeneratedColumn<String> get cwd =>
       $composableBuilder(column: $table.cwd, builder: (column) => column);
@@ -26425,6 +27315,7 @@ class $$AgentWorkspaceTableTableTableManager extends RootTableManager<
             Value<String> id = const Value.absent(),
             Value<String> hostId = const Value.absent(),
             Value<String> rootPath = const Value.absent(),
+            Value<Uint8List?> securityBookmark = const Value.absent(),
             Value<String> cwd = const Value.absent(),
             Value<String> allowedRootsJson = const Value.absent(),
             Value<int> revision = const Value.absent(),
@@ -26434,6 +27325,7 @@ class $$AgentWorkspaceTableTableTableManager extends RootTableManager<
             id: id,
             hostId: hostId,
             rootPath: rootPath,
+            securityBookmark: securityBookmark,
             cwd: cwd,
             allowedRootsJson: allowedRootsJson,
             revision: revision,
@@ -26443,6 +27335,7 @@ class $$AgentWorkspaceTableTableTableManager extends RootTableManager<
             required String id,
             required String hostId,
             required String rootPath,
+            Value<Uint8List?> securityBookmark = const Value.absent(),
             required String cwd,
             Value<String> allowedRootsJson = const Value.absent(),
             Value<int> revision = const Value.absent(),
@@ -26452,6 +27345,7 @@ class $$AgentWorkspaceTableTableTableManager extends RootTableManager<
             id: id,
             hostId: hostId,
             rootPath: rootPath,
+            securityBookmark: securityBookmark,
             cwd: cwd,
             allowedRootsJson: allowedRootsJson,
             revision: revision,
@@ -33822,6 +34716,11 @@ class $AppDatabaseManager {
       $$AgentMemoryTableTableTableManager(_db, _db.agentMemoryTable);
   $$AgentRunTableTableTableManager get agentRunTable =>
       $$AgentRunTableTableTableManager(_db, _db.agentRunTable);
+  $$AgentRunHistoryTableTableTableManager get agentRunHistoryTable =>
+      $$AgentRunHistoryTableTableTableManager(_db, _db.agentRunHistoryTable);
+  $$AgentArtifactCleanupTableTableTableManager get agentArtifactCleanupTable =>
+      $$AgentArtifactCleanupTableTableTableManager(
+          _db, _db.agentArtifactCleanupTable);
   $$AgentRunEventTableTableTableManager get agentRunEventTable =>
       $$AgentRunEventTableTableTableManager(_db, _db.agentRunEventTable);
   $$AgentCommandTableTableTableManager get agentCommandTable =>

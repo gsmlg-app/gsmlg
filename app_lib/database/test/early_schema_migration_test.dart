@@ -12,7 +12,7 @@ void main() {
     }));
     addTearDown(database.close);
 
-    expect(database.schemaVersion, 27);
+    expect(database.schemaVersion, 28);
     await database.into(database.chatConversationTable).insert(
           ChatConversationTableCompanion.insert(
             id: 'c1',

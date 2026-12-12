@@ -6,6 +6,7 @@ class AgentWorkspaceTable extends Table {
   TextColumn get id => text()();
   TextColumn get hostId => text()();
   TextColumn get rootPath => text()();
+  BlobColumn get securityBookmark => blob().nullable()();
   TextColumn get cwd => text()();
   TextColumn get allowedRootsJson => text().withDefault(const Constant('[]'))();
   IntColumn get revision => integer().withDefault(const Constant(1))();

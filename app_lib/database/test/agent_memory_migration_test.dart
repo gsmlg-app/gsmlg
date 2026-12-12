@@ -22,11 +22,13 @@ void main() {
       sqlite.execute(
         "INSERT INTO agent_definition_table VALUES ('a1', 'Bot', NULL, NULL, NULL, '{}', 0, NULL, 1767225600, 1767225600)",
       );
+      sqlite.execute(
+          'CREATE TABLE chat_conversation_table (id TEXT PRIMARY KEY)');
       sqlite.execute('PRAGMA user_version = 21');
     }));
     addTearDown(database.close);
 
-    expect(database.schemaVersion, 27);
+    expect(database.schemaVersion, 28);
     final agent =
         await database.select(database.agentDefinitionTable).getSingle();
     expect(agent.id, 'a1');

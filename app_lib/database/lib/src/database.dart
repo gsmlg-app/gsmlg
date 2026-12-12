@@ -63,6 +63,8 @@ part 'database.g.dart';
   AgentDefinitionTable,
   AgentMemoryTable,
   AgentRunTable,
+  AgentRunHistoryTable,
+  AgentArtifactCleanupTable,
   AgentRunEventTable,
   AgentCommandTable,
   AgentChildTable,
@@ -103,19 +105,23 @@ class AppDatabase extends _$AppDatabase {
   // These are described in the getting started guide: https://drift.simonbinder.eu/setup/
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
-  // Add this factory for tests
-  factory AppDatabase.forTesting() {
-    return AppDatabase(NativeDatabase.memory());
+  /// Widget tests can close query streams without a timer on their fake clock.
+  factory AppDatabase.forTesting({bool closeStreamsSynchronously = false}) {
+    return AppDatabase(DatabaseConnection(
+      NativeDatabase.memory(),
+      closeStreamsSynchronously: closeStreamsSynchronously,
+    ));
   }
 
   @override
-  int get schemaVersion => 27;
+  int get schemaVersion => 28;
 
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
       onCreate: (Migrator m) async {
         await m.createAll();
+        await _installWorkspaceBookmarkTriggers();
         await _installAgentRunIndexes();
         await _installChatRevisionTriggers();
       },
@@ -336,8 +342,60 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(agentChannelInboxTable);
           await m.createTable(agentGatewayRequestTable);
         }
+        if (from < 28) {
+          await m.createTable(agentRunHistoryTable);
+          await m.createTable(agentArtifactCleanupTable);
+          await _addColumnIfMissing(
+              m, agentWorkspaceTable, agentWorkspaceTable.securityBookmark);
+          await _addColumnIfMissing(
+              m, chatConversationTable, chatConversationTable.internalOwner);
+          await _installWorkspaceBookmarkTriggers();
+          await customStatement("""
+            WITH private_sessions(id, owner) AS (
+              SELECT 'scheduled:' || occurrence.id || ':session',
+                     COALESCE(json_extract(schedule.config_json, '\$.session'), '')
+              FROM agent_occurrence_table occurrence
+              JOIN agent_schedule_table schedule ON schedule.id = occurrence.schedule_id
+              WHERE COALESCE(json_extract(schedule.config_json, '\$.reuse'), 0) = 0
+            )
+            UPDATE chat_conversation_table
+            SET internal_owner = (SELECT owner FROM private_sessions WHERE private_sessions.id = chat_conversation_table.id)
+            WHERE internal_owner IS NULL AND id IN (SELECT id FROM private_sessions)
+          """);
+          if (from >= 27) {
+            // Pre-isolation document requests cannot resume in the paired chat.
+            await customStatement("""
+              UPDATE agent_run_table SET status='interrupted', stop_requested=1
+              WHERE status IN ('active','queued') AND run_id IN (
+                SELECT 'gateway:' || q.id FROM agent_gateway_request_table q
+                JOIN agent_channel_binding_table b ON b.id=q.binding_id
+                WHERE b.transport='gateway' AND b.session_id=agent_run_table.session_id
+              )
+            """);
+          }
+        }
       },
     );
+  }
+
+  Future<void> _installWorkspaceBookmarkTriggers() async {
+    // Deletion and scheduler cleanup also remove bindings directly. Revoke the
+    // persisted OS capability atomically with removal of its last grant.
+    for (final (name, event) in [
+      ('delete', 'DELETE'),
+      ('replace', 'UPDATE OF workspace_id'),
+    ]) {
+      await customStatement("""
+        CREATE TRIGGER IF NOT EXISTS agent_workspace_bookmark_$name
+        AFTER $event ON agent_workspace_binding_table
+        BEGIN
+          UPDATE agent_workspace_table SET security_bookmark = NULL
+          WHERE id = OLD.workspace_id AND security_bookmark IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM agent_workspace_binding_table
+                            WHERE workspace_id = OLD.workspace_id);
+        END
+      """);
+    }
   }
 
   Future<void> _installAgentRunIndexes() async {

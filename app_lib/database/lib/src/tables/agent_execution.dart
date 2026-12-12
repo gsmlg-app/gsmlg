@@ -1,5 +1,16 @@
 import 'package:drift/drift.dart';
 
+/// Immutable, session-scoped history prefixes shared by durable run requests.
+class AgentRunHistoryTable extends Table {
+  TextColumn get sessionId => text()();
+  TextColumn get hash => text()();
+  TextColumn get previousHash => text().nullable()();
+  TextColumn get messageJson => text()();
+
+  @override
+  Set<Column> get primaryKey => {sessionId, hash};
+}
+
 /// Sequence is the submission order, including requests for a busy session.
 class AgentRunTable extends Table {
   IntColumn get sequence => integer().autoIncrement()();
@@ -116,4 +127,12 @@ class AgentChildTable extends Table {
   List<Set<Column>> get uniqueKeys => [
         {parentRunId, spawnId}
       ];
+}
+
+/// Durable unlink queue for managed artifacts whose content rows were purged.
+class AgentArtifactCleanupTable extends Table {
+  TextColumn get id => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }

@@ -19,6 +19,10 @@ class ChatConversationTable extends Table {
   /// Owning agent definition id (null for legacy conversations).
   TextColumn get agentId => text().nullable()();
 
+  /// Hidden execution conversation. Null marks a user-visible chat. An empty
+  /// owner identifies a background task created without a source conversation.
+  TextColumn get internalOwner => text().nullable()();
+
   /// Timestamp when the conversation was created.
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 
