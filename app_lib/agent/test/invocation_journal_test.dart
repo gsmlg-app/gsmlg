@@ -161,6 +161,56 @@ void main() {
     },
   );
 
+  test(
+    'ordinary chat can decide a descendant approval only in its owning session',
+    () async {
+      for (final (id, parent, session) in [
+        ('child', runId, 'inner'),
+        ('grandchild', 'child', 'deep'),
+        ('foreign', null, 'elsewhere'),
+      ]) {
+        await db
+            .into(db.agentRunTable)
+            .insert(
+              AgentRunTableCompanion.insert(
+                runId: id,
+                parentRunId: Value(parent),
+                sessionId: session,
+                agentId: 'agent',
+                requestHash: 'hash',
+                requestJson: '{"approvalPolicy":"ask"}',
+                status: 'active',
+              ),
+            );
+      }
+      final wait = journal.begin('grandchild', 'deep-call', tool, args);
+      final foreign = journal.begin('foreign', 'other-call', tool, args);
+      final prompt =
+          (await journal.pending(sessionId).firstWhere((r) => r.isNotEmpty))
+              .single;
+      expect(prompt.sessionId, 'deep');
+      expect((await journal.pending('inner').first).single.id, prompt.id);
+      expect(
+        await journal.resolve(prompt.id, sessionId: sessionId, allow: true),
+        false,
+      );
+      expect(
+        await journal.resolve(
+          prompt.id,
+          sessionId: prompt.sessionId,
+          allow: true,
+        ),
+        true,
+      );
+      expect(await wait, {'allowed': true});
+      final other =
+          (await journal.pending('elsewhere').firstWhere((r) => r.isNotEmpty))
+              .single;
+      expect(other.id, isNot(prompt.id));
+      await journal.resolve(other.id, sessionId: other.sessionId, allow: false);
+      expect((await foreign)['denied'], isNotNull);
+    },
+  );
   test('delayed approval survives 30 seconds and is consumed once', () async {
     final claimed = journal.begin(runId, 'one', tool, args);
     final pending =

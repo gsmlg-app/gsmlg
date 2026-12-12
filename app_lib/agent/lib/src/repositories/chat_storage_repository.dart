@@ -9,12 +9,16 @@ import '../models/inference.dart';
 import '../models/message.dart';
 import '../models/model_config.dart';
 import '../services/agent_session_store.dart';
+import '../services/agent_artifact_store.dart';
+import '../services/agent_workspace_repository.dart';
 
 /// Repository for persisting chat data using Drift database.
 class ChatStorageRepository implements AgentSessionStore {
-  ChatStorageRepository(this._db);
+  ChatStorageRepository(this._db, {AgentArtifactStore? artifacts})
+    : _artifacts = artifacts ?? AgentWorkspaceRepository(_db).artifacts;
 
   final AppDatabase _db;
+  final AgentArtifactStore _artifacts;
 
   // ==========================================================================
   // Conversations
@@ -30,6 +34,7 @@ class ChatStorageRepository implements AgentSessionStore {
                     ? const Constant(true)
                     : t.agentId.equals(agentId),
               )
+              ..where((c) => c.internalOwner.isNull())
               ..where(
                 (c) => notExistsQuery(
                   _db.select(_db.agentChildTable)
@@ -167,8 +172,74 @@ class ChatStorageRepository implements AgentSessionStore {
   /// A bulk delete is atomic, including its associated schedule and channel grants.
   Future<void> deleteAllConversations() => _deleteSessions(null);
 
-  Future<void> _deleteSessions(String? id) => _db.transaction(() async {
-    await _requireSessionIdle(id);
+  Future<void> _deleteSessions(String? id) async {
+    await _db.transaction(() async {
+      if (id == null) {
+        await _requireSessionIdle(null);
+        await _deleteSessionRecords(null);
+        return;
+      }
+      final sessions = await _ownedSessions(id);
+      for (final session in sessions) {
+        await _requireSessionIdle(session);
+      }
+      for (final session in sessions) {
+        await _deleteSessionRecords(session);
+      }
+    });
+    await _artifacts.purgeDeletedFiles();
+  }
+
+  /// Before schema v28 a deletion could leave an executable request and event
+  /// stream behind. A v1 coordinator request and its conversation were inserted
+  /// together, so a missing conversation identifies a formerly deleted session.
+  Future<void> redactLegacyOrphans() => _db.transaction(() async {
+    final orphans = await _db.customSelect(r"""
+      SELECT DISTINCT r.session_id FROM agent_run_table r
+      WHERE NOT EXISTS (SELECT 1 FROM chat_conversation_table c WHERE c.id=r.session_id)
+        AND json_valid(r.request_json)
+        AND json_extract(r.request_json,'$.schemaVersion')=1
+        AND json_extract(r.request_json,'$.sessionId')=r.session_id
+        AND json_extract(r.request_json,'$.agentId')=r.agent_id
+    """).get();
+    final sessions = <String>{};
+    for (final row in orphans) {
+      sessions.addAll(await _ownedSessions(row.read<String>('session_id')));
+    }
+    for (final session in sessions) {
+      // Recovery runs before dispatch. No process can legitimately claim the
+      // old records or run a queued descendant of a deleted session again.
+      await (_db.update(_db.agentRunTable)..where(
+            (r) =>
+                r.sessionId.equals(session) &
+                r.status.isIn(['active', 'queued']),
+          ))
+          .write(
+            const AgentRunTableCompanion(
+              status: Value('interrupted'),
+              stopRequested: Value(true),
+            ),
+          );
+      await _deleteSessionRecords(session);
+    }
+  });
+
+  Future<List<String>> _ownedSessions(String owner) async {
+    // Hidden document, scheduler and child sessions can themselves own children.
+    final rows = await _db
+        .customSelect(
+          'WITH RECURSIVE owned(id) AS (SELECT ? UNION '
+          'SELECT c.id FROM chat_conversation_table c JOIN owned o ON c.internal_owner=o.id UNION '
+          'SELECT c.session_id FROM agent_child_table c JOIN agent_run_table r ON c.parent_run_id=r.run_id '
+          'JOIN owned o ON r.session_id=o.id) SELECT id FROM owned',
+          variables: [Variable.withString(owner)],
+        )
+        .get();
+    return [for (final r in rows) r.read<String>('id')];
+  }
+
+  Future<void> _deleteSessionRecords(String? id) async {
+    await _redactExecutions(id);
     await _db.customUpdate(
       "UPDATE agent_schedule_table SET enabled=0,next_at=NULL WHERE json_extract(config_json,'\$.session') IS NOT NULL "
       "AND (?='' OR json_extract(config_json,'\$.session')=?)",
@@ -200,7 +271,101 @@ class ChatStorageRepository implements AgentSessionStore {
     await state.go();
     await messages.go();
     await conversations.go();
-  });
+  }
+
+  /// Keep ownership, counters and statuses for audit. Prompts, output, command
+  /// payloads and immutable history snapshots have the conversation's lifetime.
+  Future<void> _redactExecutions(String? id) async {
+    final runs = _db.selectOnly(_db.agentRunTable)
+      ..addColumns([_db.agentRunTable.runId]);
+    final goals = _db.selectOnly(_db.agentGoalTable)
+      ..addColumns([_db.agentGoalTable.id]);
+    final bindings = _db.selectOnly(_db.agentChannelBindingTable)
+      ..addColumns([_db.agentChannelBindingTable.id]);
+    final jobs = _db.selectOnly(_db.agentShellJobTable)
+      ..addColumns([_db.agentShellJobTable.id]);
+    final history = _db.delete(_db.agentRunHistoryTable);
+    final requests = _db.update(_db.agentRunTable);
+    final goalRows = _db.update(_db.agentGoalTable);
+    final invocations = _db.update(_db.agentInvocationTable);
+    final children = _db.update(_db.agentChildTable);
+    final shell = _db.update(_db.agentShellJobTable);
+    if (id != null) {
+      runs.where(_db.agentRunTable.sessionId.equals(id));
+      goals.where(_db.agentGoalTable.sessionId.equals(id));
+      bindings.where(_db.agentChannelBindingTable.sessionId.equals(id));
+      jobs.where(_db.agentShellJobTable.sessionId.equals(id));
+      history.where((r) => r.sessionId.equals(id));
+      requests.where((r) => r.sessionId.equals(id));
+      goalRows.where((g) => g.sessionId.equals(id));
+      invocations.where((i) => i.sessionId.equals(id));
+      children.where((c) => c.sessionId.equals(id));
+      shell.where((j) => j.sessionId.equals(id));
+    }
+    await _artifacts.forgetSession(id);
+    await history.go();
+    await (_db.delete(
+      _db.agentRunEventTable,
+    )..where((e) => e.runId.isInQuery(runs))).go();
+    await requests.write(
+      const AgentRunTableCompanion(requestJson: Value('{"redacted":true}')),
+    );
+    await goalRows.write(
+      const AgentGoalTableCompanion(
+        contractJson: Value(
+          '{"schemaVersion":1,"outcome":"","verification":[],"boundaries":{}}',
+        ),
+        planJson: Value('[]'),
+        checksJson: Value('[]'),
+        waitJson: Value(null),
+      ),
+    );
+    await (_db.delete(
+      _db.agentCommandTable,
+    )..where((c) => c.goalId.isInQuery(goals))).go();
+    await (_db.update(_db.agentApprovalTable)..where(
+          (a) =>
+              a.runId.isInQuery(runs) &
+              a.status.isIn(['pending', 'allowed']) &
+              a.consumedAt.isNull(),
+        ))
+        .write(const AgentApprovalTableCompanion(status: Value('cancelled')));
+    await invocations.write(
+      const AgentInvocationTableCompanion(
+        arguments: Value('{}'),
+        receiptJson: Value(null),
+      ),
+    );
+    await children.write(const AgentChildTableCompanion(prompt: Value('')));
+    await shell.write(
+      const AgentShellJobTableCompanion(
+        command: Value('[]'),
+        cwd: Value(''),
+        failure: Value(null),
+      ),
+    );
+    await (_db.delete(
+      _db.agentShellLogTable,
+    )..where((l) => l.jobId.isInQuery(jobs))).go();
+    await (_db.delete(
+      _db.agentGatewayRequestTable,
+    )..where((r) => r.bindingId.isInQuery(bindings))).go();
+    await (_db.delete(
+      _db.agentChannelInboxTable,
+    )..where((r) => r.channelId.isInQuery(bindings))).go();
+    final occurrences = _db.selectOnly(_db.agentOccurrenceTable)
+      ..addColumns([_db.agentOccurrenceTable.id])
+      ..where(_db.agentOccurrenceTable.runId.isInQuery(runs));
+    await (_db.delete(
+      _db.agentDeliveryTable,
+    )..where((d) => d.occurrenceId.isInQuery(occurrences))).go();
+    await (_db.update(_db.agentOccurrenceTable)
+          ..where((o) => o.runId.isInQuery(runs) & o.status.equals('running')))
+        .write(const AgentOccurrenceTableCompanion(status: Value('cancelled')));
+    await (_db.update(_db.agentOccurrenceTable)
+          ..where((o) => o.runId.isInQuery(runs)))
+        .write(const AgentOccurrenceTableCompanion(resultJson: Value(null)));
+  }
 
   // ==========================================================================
   // Agent Session State

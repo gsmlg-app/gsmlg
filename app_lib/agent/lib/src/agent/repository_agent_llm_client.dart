@@ -8,6 +8,7 @@ import 'package:dio/dio.dart';
 import '../models/agent_metadata.dart';
 import '../models/inference.dart';
 import '../models/message.dart' as app_msg;
+import 'context_engine.dart';
 import '../models/model_config.dart' as app_cfg;
 import '../repositories/gemma_repository.dart';
 import '../repositories/local_model_access.dart';
@@ -196,16 +197,21 @@ class RepositoryAgentLlmClient implements LLMClient {
     CancelToken? cancelToken,
   }) async {
     if (beforeGeneration case final reserve?) {
-      final bytes = utf8
-          .encode(jsonEncode([for (final m in messages) m.toJson()]))
-          .length;
+      var bytes = 2;
+      var imageTokens = 0;
+      for (final message in messages) {
+        final size = AgentContextEngine.messageSize(message);
+        bytes += size.textBytes + 1;
+        imageTokens += size.images * config.imageTokenReserve;
+      }
       final schemaBytes = utf8
           .encode(
             jsonEncode([for (final tool in tools ?? <Tool>[]) tool.parameters]),
           )
           .length;
       await reserve(
-        (bytes + schemaBytes + 2) ~/ 3 +
+        imageTokens +
+            (bytes + schemaBytes + 2) ~/ 3 +
             (modelConfig.maxTokens ?? config.maxTokens),
       );
     }

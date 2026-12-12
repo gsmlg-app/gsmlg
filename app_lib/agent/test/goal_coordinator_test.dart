@@ -189,6 +189,49 @@ void main() {
   );
 
   test(
+    'a later failed verification wins when two jobs share a timestamp',
+    () async {
+      final ws = (await workspaces.current('agent', 'session'))!;
+      await create(
+        (runId, _) async {
+          for (final code in [0, 1]) {
+            await db
+                .into(db.agentShellJobTable)
+                .insert(
+                  AgentShellJobTableCompanion.insert(
+                    id: 'job-$code',
+                    agentId: 'agent',
+                    sessionId: 'session',
+                    workspaceId: ws.id,
+                    grantVersion: 'fixture',
+                    hostId: 'local',
+                    runId: runId,
+                    invocationId: 'verify-$code',
+                    taskId: const Value('goal'),
+                    lifetime: 'task',
+                    command: '["test",[]]',
+                    cwd: '.',
+                    status: code == 0 ? 'completed' : 'failed',
+                    exitCode: Value(code),
+                    startedAt: Value(DateTime.utc(2026)),
+                  ),
+                );
+          }
+          return complete;
+        },
+        steps: 1,
+        verification: [
+          {'kind': 'shellExit', 'command': 'test', 'args': <String>[]},
+        ],
+      );
+      final goal = await settled();
+      expect(goal.status, 'paused');
+      final gate = jsonDecode(goal.checksJson).single;
+      expect(gate['jobId'], 'job-1');
+      expect(gate['passed'], false);
+    },
+  );
+  test(
     'artifact gate rechecks stored bytes and accepts the repaired delivery',
     () async {
       final workspace = (await workspaces.current('agent', 'session'))!;

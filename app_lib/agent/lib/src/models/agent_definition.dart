@@ -129,6 +129,10 @@ Map<String, Object?> modelConfigToJson(ModelConfig config) => {
   'allowFallbackToLocal': config.allowFallbackToLocal,
   'acceptsTools': config.acceptsTools,
   'acceptsImages': config.acceptsImages,
+  if (config.imageTokenReserve != ModelConfig.defaultImageTokenReserve)
+    'imageTokenReserve': config.imageTokenReserve,
+  if (config.maxImageInputBytes != ModelConfig.defaultMaxImageInputBytes)
+    'maxImageInputBytes': config.maxImageInputBytes,
   'acceptsJson': config.acceptsJson,
   'retainProviderResponse': config.retainProviderResponse,
   if (config.contextWindowTokens != null)
@@ -186,6 +190,12 @@ ModelConfig modelConfigFromJson(Map<String, Object?>? json) {
     allowFallbackToLocal: json['allowFallbackToLocal'] as bool? ?? false,
     acceptsTools: json['acceptsTools'] as bool? ?? true,
     acceptsImages: json['acceptsImages'] as bool? ?? true,
+    imageTokenReserve:
+        json['imageTokenReserve'] as int? ??
+        ModelConfig.defaultImageTokenReserve,
+    maxImageInputBytes:
+        json['maxImageInputBytes'] as int? ??
+        ModelConfig.defaultMaxImageInputBytes,
     acceptsJson: json['acceptsJson'] as bool? ?? true,
     retainProviderResponse: json['retainProviderResponse'] as bool? ?? false,
     maxTokens: json['maxTokens'] as int? ?? defaults.maxTokens,

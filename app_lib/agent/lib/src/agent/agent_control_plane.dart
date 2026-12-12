@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:io';
 
 import 'package:app_database/app_database.dart';
 import 'package:app_secure_storage/app_secure_storage.dart';
+import 'package:app_logging/app_logging.dart';
 import 'package:isolate_orchestrator/isolate_orchestrator.dart';
 
 import '../isolate/agent_host.dart';
@@ -49,7 +51,10 @@ class AgentControlPlane {
       workspaces: workspaces,
       memory: memory,
       shell: shell,
-      sessionStore: ChatStorageRepository(database),
+      sessionStore: ChatStorageRepository(
+        database,
+        artifacts: workspaces.artifacts,
+      ),
       localLlm: localLlm,
     );
     host = AgentHost(
@@ -108,6 +113,14 @@ class AgentControlPlane {
   }
 
   Future<void> _start(bool desktopHost) async {
+    await workspaces.jobs.recover();
+    await runs.start();
+    try {
+      await workspaces.artifacts.purgeDeletedFiles();
+    } on FileSystemException catch (error, trace) {
+      // The unlink receipt survives. Other sessions can still resume.
+      AppLogger().e('Deferred private artifact deletion', error, trace);
+    }
     await goals.start();
     if (desktopHost && !_stopRequested) {
       channels.start();
@@ -138,6 +151,7 @@ class AgentControlPlane {
       host.dispose,
       services.close,
       workspaces.jobs.close,
+      workspaces.close,
     ];
     while (_closedPhases < shutdown.length) {
       await shutdown[_closedPhases]();

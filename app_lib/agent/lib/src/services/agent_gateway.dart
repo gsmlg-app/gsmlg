@@ -407,14 +407,15 @@ class AgentGateway {
         .customSelect(
           r'''
       SELECT e.cursor, e.revision, e.run_id, json_extract(e.event_json, '$.type') AS kind,
-        CASE WHEN substr(r.run_id, 1, length(?))=? THEN
+        CASE WHEN r.session_id=r.run_id AND substr(r.run_id, 1, length(?))=? THEN
           CASE json_extract(e.event_json, '$.type')
             WHEN 'turnCompleted' THEN substr(json_extract(e.event_json,'$.message.content'),1,2000)
             WHEN 'runCompleted' THEN substr(json_extract(e.event_json,'$.finalResponse.textOutput'),1,2000)
           END END AS answer
       FROM agent_run_event_table e JOIN agent_run_table r ON r.run_id=e.run_id
       LEFT JOIN agent_goal_table g ON g.id=r.goal_id
-      WHERE r.agent_id=? AND r.session_id=? AND (g.workspace_id=? OR substr(r.run_id,1,length(?))=?)
+      WHERE r.agent_id=? AND ((r.session_id=? AND g.workspace_id=?) OR
+        (r.session_id=r.run_id AND substr(r.run_id,1,length(?))=?))
       ORDER BY e.cursor DESC LIMIT 128
     ''',
           variables: [
@@ -451,9 +452,10 @@ class AgentGateway {
                   ..where(
                     (r) =>
                         r.agentId.equals(b.agentId) &
-                        r.sessionId.equals(b.sessionId) &
-                        (r.goalId.isIn(tasks.map((t) => t.id)) |
-                            r.runId.like('$prefix%')),
+                        ((r.sessionId.equals(b.sessionId) &
+                                r.goalId.isIn(tasks.map((t) => t.id))) |
+                            (r.sessionId.equalsExp(r.runId) &
+                                r.runId.like('$prefix%'))),
                   )
                   ..orderBy([(r) => OrderingTerm.desc(r.sequence)])
                   ..limit(100))
@@ -1110,7 +1112,7 @@ class AgentGateway {
                   (r) =>
                       r.runId.equals(target) &
                       r.agentId.equals(b.agentId) &
-                      r.sessionId.equals(b.sessionId),
+                      r.sessionId.equals(target),
                 ))
                 .getSingleOrNull();
         if (!target.startsWith(ownPrefix) ||
@@ -1143,7 +1145,7 @@ class AgentGateway {
             await (db.select(db.agentRunTable)..where(
                   (r) =>
                       r.runId.equals(target) &
-                      r.sessionId.equals(b.sessionId) &
+                      r.sessionId.equals(target) &
                       r.agentId.equals(b.agentId),
                 ))
                 .getSingleOrNull();
@@ -1180,7 +1182,8 @@ class AgentGateway {
       await runs!.submit(
         runId: runId,
         agentId: b.agentId,
-        sessionId: b.sessionId,
+        sessionId: runId,
+        internalOwner: b.sessionId,
         modelConfig: model.copyWith(
           acceptsTools: false,
           allowFallbackToCloud: false,

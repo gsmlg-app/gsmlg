@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:agent_runtime/agent_runtime.dart' as rt;
 import 'package:crypto/crypto.dart';
 
+import '../models/model_config.dart';
+
 class ContextWindowExceeded implements Exception {
   const ContextWindowExceeded(this.message);
   final String message;
@@ -27,6 +29,8 @@ class AgentContextEngine extends rt.AgentHook {
   AgentContextEngine({
     required this.window,
     this.archive,
+    this.imageTokenReserve = ModelConfig.defaultImageTokenReserve,
+    this.maxImageInputBytes = ModelConfig.defaultMaxImageInputBytes,
     required this.modelIdentity,
     required this.summarize,
     required this.persist,
@@ -34,17 +38,62 @@ class AgentContextEngine extends rt.AgentHook {
   });
 
   final int window;
+  final int imageTokenReserve;
+  final int maxImageInputBytes;
   final ArchiveContextPart? archive;
   final String modelIdentity;
   final Future<String> Function(String source, int outputLimit) summarize;
   final Future<void> Function(Map<String, dynamic> checkpoint) persist;
   final void Function() checkCancelled;
 
-  // Prefer an upper estimate for text in languages with byte-fallback tokens.
-  // Images are charged for their full encoded payload in the absence of a
-  // provider-specific image tokenizer.
   static int _bytes(Object value) => utf8.encode(jsonEncode(value)).length;
-  static int _cost(rt.LLMMessage m) => 8 + _bytes(m.toJson());
+
+  /// Count transport-free text separately from the model's visual input.
+  static ({int textBytes, int images}) messageSize(rt.LLMMessage message) {
+    if (message is rt.UserMessage) {
+      final text = message.contents.whereType<rt.TextPart>().toList();
+      return (
+        textBytes: _bytes(
+          rt.UserMessage(text, timestamp: message.timestamp).toJson(),
+        ),
+        images: message.contents.whereType<rt.ImagePart>().length,
+      );
+    }
+    return (textBytes: _bytes(message.toJson()), images: 0);
+  }
+
+  int _cost(rt.LLMMessage message) {
+    final size = messageSize(message);
+    return 8 + size.textBytes + size.images * imageTokenReserve;
+  }
+
+  // Base64 length represents transport bytes, independent of visual tokens.
+  static int _imageBytes(rt.ImagePart image) {
+    final data = image.base64Data;
+    final padding = data.endsWith('==')
+        ? 2
+        : data.endsWith('=')
+        ? 1
+        : 0;
+    return data.length * 3 ~/ 4 - padding;
+  }
+
+  bool _archiveImage(rt.ImagePart image, int historyLimit) =>
+      image.base64Data.length > historyLimit ||
+      _imageBytes(image) > maxImageInputBytes;
+
+  void _checkImageLimits(Iterable<rt.UserMessage> users) {
+    for (final user in users) {
+      for (final image in user.contents.whereType<rt.ImagePart>()) {
+        if (_imageBytes(image) > maxImageInputBytes) {
+          throw ContextWindowExceeded(
+            'Image exceeds the selected model’s input limit of $maxImageInputBytes bytes',
+          );
+        }
+      }
+    }
+  }
+
   static int _schema(rt.Tool t) =>
       8 +
       _bytes({
@@ -61,18 +110,30 @@ class AgentContextEngine extends rt.AgentHook {
   ) {
     checkCancelled();
     final limit = math.max<int>(512, window ~/ 4);
+    final latestUser = context.request.messages
+        .whereType<rt.UserMessage>()
+        .lastOrNull;
+    if (latestUser != null) _checkImageLimits([latestUser]);
     final archivePart = archive;
     if (archivePart != null &&
-        context.request.messages.any((m) => _requiresArchive(m, limit))) {
-      return _archiveAndProject(context, limit, archivePart);
+        context.request.messages.any(
+          (m) => _requiresArchive(m, limit, latestUser),
+        )) {
+      return _archiveAndProject(context, limit, latestUser, archivePart);
     }
     return _project(context);
   }
 
-  static bool _requiresArchive(rt.LLMMessage m, int limit) => switch (m) {
-    rt.UserMessage(:final contents) => contents.whereType<rt.ImagePart>().any(
-      (i) => i.base64Data.length > limit,
-    ),
+  bool _requiresArchive(
+    rt.LLMMessage m,
+    int limit,
+    rt.UserMessage? latestUser,
+  ) => switch (m) {
+    rt.UserMessage(:final contents) =>
+      !identical(m, latestUser) &&
+          contents.whereType<rt.ImagePart>().any(
+            (i) => _archiveImage(i, limit),
+          ),
     rt.FunctionExecutionResultMessage(:final results) => results.any(
       (r) => _bytes(r.toJson()) > limit,
     ),
@@ -82,12 +143,13 @@ class AgentContextEngine extends rt.AgentHook {
   Future<rt.ModelCallHookResult> _archiveAndProject(
     rt.ModelCallHookContext context,
     int limit,
+    rt.UserMessage? latestUser,
     ArchiveContextPart save,
   ) async {
     final messages = <rt.LLMMessage>[];
     for (final m in context.request.messages) {
       checkCancelled();
-      if (!_requiresArchive(m, limit)) {
+      if (!_requiresArchive(m, limit, latestUser)) {
         messages.add(m);
         continue;
       }
@@ -95,7 +157,7 @@ class AgentContextEngine extends rt.AgentHook {
         case rt.UserMessage(:final contents):
           final parts = <rt.UserContentPart>[];
           for (final part in contents) {
-            if (part is rt.ImagePart && part.base64Data.length > limit) {
+            if (part is rt.ImagePart && _archiveImage(part, limit)) {
               final ref = await save(
                 'media:${messages.length}:${parts.length}',
                 'image',
@@ -201,14 +263,17 @@ class AgentContextEngine extends rt.AgentHook {
       temperature: request.modelConfig.temperature,
       maxTokens: outputLimit,
     );
-    rt.ModelCallHookResult build(List<rt.LLMMessage> messages) =>
-        rt.ModelCallHookResult.proceed(
-          request: request.copyWith(
-            messages: [...system, ...messages],
-            tools: tools,
-            modelConfig: model,
-          ),
-        );
+    rt.ModelCallHookResult build(List<rt.LLMMessage> messages) {
+      _checkImageLimits(messages.whereType<rt.UserMessage>());
+      return rt.ModelCallHookResult.proceed(
+        request: request.copyWith(
+          messages: [...system, ...messages],
+          tools: tools,
+          modelConfig: model,
+        ),
+      );
+    }
+
     final checkpoint = context.agent.state.metadata['contextCheckpoint'];
     int priorCount = 0;
     String? priorSummary;
@@ -319,7 +384,7 @@ class AgentContextEngine extends rt.AgentHook {
       'schemaVersion': 1,
       'modelIdentity': modelIdentity,
       'window': window,
-      'estimator': 'utf8-upper-v1',
+      'estimator': 'utf8-plus-vision-v2',
       'promptVersion': 1,
       'coveredMessages': covered,
       'prefixHash': _hash(history.take(covered)),

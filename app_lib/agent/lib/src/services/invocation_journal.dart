@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:agent_runtime/agent_runtime.dart'
+    show AgentException, AgentExceptionCode;
 import 'package:app_database/app_database.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
@@ -57,16 +59,24 @@ class InvocationJournal {
     'vultr_list_servers',
   };
 
-  Future<AgentRunTableData> _owner(String runId) async {
+  Future<AgentRunTableData> _owner(String runId, {int? expectedEpoch}) async {
     final run =
-        await (db.select(db.agentRunTable)..where(
-              (r) =>
-                  r.runId.equals(runId) &
-                  r.status.equals('active') &
-                  r.stopRequested.equals(false),
-            ))
+        await (db.select(db.agentRunTable)
+              ..where((r) => r.runId.equals(runId) & r.status.equals('active')))
             .getSingleOrNull();
     if (run == null) throw StateError('Run no longer owns this session');
+    if (expectedEpoch != null && run.ownerEpoch != expectedEpoch) {
+      throw StateError('Stale run epoch');
+    }
+    if (run.stopRequested) {
+      if (expectedEpoch != null) {
+        throw const AgentException(
+          AgentExceptionCode.cancelled,
+          'Stopping run no longer owns this session',
+        );
+      }
+      throw StateError('Run no longer owns this session');
+    }
     return run;
   }
 
@@ -74,8 +84,8 @@ class InvocationJournal {
       (await _owner(runId)).ownerEpoch;
 
   Future<void> checkOwner(String runId, int? epoch) async {
-    final run = await _owner(runId);
-    if (run.ownerEpoch != epoch) throw StateError('Stale run epoch');
+    if (epoch == null) throw StateError('Stale run epoch');
+    final run = await _owner(runId, expectedEpoch: epoch);
     var child = run;
     while (child.parentRunId != null) {
       final parentId = child.parentRunId!;
@@ -171,6 +181,51 @@ class InvocationJournal {
   ) => db.transaction(() async {
     await checkOwner(runId, epoch);
     return write();
+  });
+
+  /// Cancellation can persist the unfinished turn while normal dispatch and
+  /// worker writes are fenced. Check identity and insert in one transaction.
+  Future<void> commitCancelledPartial(
+    String runId,
+    int? epoch,
+    String sessionId,
+    String messageId,
+    Future<void> Function() write,
+  ) => db.transaction(() async {
+    final run =
+        await (db.select(db.agentRunTable)..where(
+              (r) =>
+                  r.runId.equals(runId) &
+                  r.status.equals('active') &
+                  r.sessionId.equals(sessionId),
+            ))
+            .getSingleOrNull();
+    if (run == null || run.ownerEpoch != epoch) {
+      throw StateError('Stale cancellation owner');
+    }
+    if (!run.stopRequested) await checkOwner(runId, epoch);
+    final turn = await db
+        .customSelect(
+          r"SELECT json_extract(event_json,'$.messageId') AS message_id FROM agent_run_event_table "
+          r"WHERE run_id=? AND owner_epoch=? AND json_extract(event_json,'$.type')='turnStarted' "
+          "ORDER BY cursor DESC LIMIT 1",
+          variables: [
+            Variable.withString(runId),
+            Variable.withInt(run.ownerEpoch),
+          ],
+        )
+        .getSingleOrNull();
+    final expected =
+        turn?.readNullable<String>('message_id') ?? '$runId:turn:0';
+    final existing = await (db.select(
+      db.chatMessageTable,
+    )..where((m) => m.id.equals(messageId))).getSingleOrNull();
+    if (expected != messageId || existing != null) {
+      throw StateError(
+        'Cancellation can only insert the pending assistant turn',
+      );
+    }
+    await write();
   });
 
   /// A cumulative control prefix survives compaction and covers subsequent
@@ -627,33 +682,35 @@ class InvocationJournal {
     }
   }
 
-  Stream<List<({String id, String tool, String arguments})>> pending(
-    String sessionId,
-  ) {
-    final approval = db.agentApprovalTable;
-    final call = db.agentInvocationTable;
-    final query =
-        db.select(approval).join([
-          innerJoin(
-            call,
-            call.runId.equalsExp(approval.runId) &
-                call.invocationId.equalsExp(approval.invocationId),
-          ),
-        ])..where(
-          approval.sessionId.equals(sessionId) &
-              approval.status.equals('pending'),
-        );
-    return query.watch().map(
-      (rows) => [
-        for (final item in rows)
-          (
-            id: item.readTable(approval).id,
-            tool: item.readTable(call).toolName,
-            arguments: item.readTable(call).arguments,
-          ),
-      ],
-    );
-  }
+  Stream<List<({String id, String sessionId, String tool, String arguments})>>
+  pending(String sessionId) => db
+      .customSelect(
+        'WITH RECURSIVE owned(run_id) AS ('
+        'SELECT run_id FROM agent_run_table WHERE session_id=? '
+        'UNION SELECT r.run_id FROM agent_run_table r JOIN owned ON r.parent_run_id=owned.run_id'
+        ') SELECT a.id,a.session_id,i.tool_name,i.arguments FROM owned '
+        'JOIN agent_approval_table a USING(run_id) '
+        'JOIN agent_invocation_table i ON i.run_id=a.run_id AND i.invocation_id=a.invocation_id '
+        "WHERE a.status='pending' ORDER BY a.rowid",
+        variables: [Variable.withString(sessionId)],
+        readsFrom: {
+          db.agentRunTable,
+          db.agentApprovalTable,
+          db.agentInvocationTable,
+        },
+      )
+      .watch()
+      .map(
+        (rows) => [
+          for (final row in rows)
+            (
+              id: row.read<String>('id'),
+              sessionId: row.read<String>('session_id'),
+              tool: row.read<String>('tool_name'),
+              arguments: row.read<String>('arguments'),
+            ),
+        ],
+      );
 
   Future<bool> resolve(
     String id, {

@@ -79,7 +79,12 @@ class MainProvider extends StatelessWidget {
       providers: [
         ...terminalRepositories(database),
         RepositoryProvider<AgentWorkspaceRepository>(
-          create: (_) => AgentWorkspaceRepository(database),
+          create: (_) => AgentWorkspaceRepository(
+            database,
+            bookmarks: !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS
+                ? WorkspaceBookmarks()
+                : null,
+          ),
         ),
         RepositoryProvider<EditorFileService>(
           create: (context) {
@@ -126,7 +131,10 @@ class MainProvider extends StatelessWidget {
           ),
         ),
         RepositoryProvider<ChatStorageRepository>(
-          create: (context) => ChatStorageRepository(database),
+          create: (context) => ChatStorageRepository(
+            database,
+            artifacts: context.read<AgentWorkspaceRepository>().artifacts,
+          ),
         ),
         RepositoryProvider<AgentRepository>(
           create: (context) => AgentRepository(database),

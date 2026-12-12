@@ -13,6 +13,7 @@ import '../services/invocation_journal.dart';
 import '../agent/memory_provider.dart';
 import '../agent/shell_service.dart';
 import '../models/inference.dart';
+import '../models/message.dart' show AssistantMessage;
 import '../models/wire_codecs.dart';
 import '../services/agent_session_store.dart';
 import '../services/agent_workspace_repository.dart';
@@ -129,7 +130,8 @@ class AgentServicesServer {
         if (op != opCancel &&
             op != opLocalLlmStop &&
             op != opShellCleanupRun &&
-            op != opFinishInvocation) {
+            op != opFinishInvocation &&
+            op != opSessionSaveCancelledPartial) {
           await journal?.checkOwner(runId, ownerEpoch);
         }
         if (!identical(_runPorts[runId], port)) {
@@ -191,6 +193,8 @@ class AgentServicesServer {
     }
     _workspaceContexts.remove(runId);
     _runPorts.remove(runId)?.close();
+    // A fallback can be using local inference regardless of the primary model.
+    unawaited(cancelStreamsForRuns({runId}));
   }
 
   /// Stops serving: cancels active generations and shell calls and tells every
@@ -242,15 +246,13 @@ class AgentServicesServer {
     await Future.wait([for (final entry in active) entry.cancel()]);
   }
 
-  /// Cancels only active local generations belonging to [runIds] (or legacy
-  /// streams without a runId), avoiding cancelling a healthy run that
-  /// subsequently acquired the local model lease.
+  /// Cancels only active local generations belonging to [runIds].
   Future<void> cancelStreamsForRuns(Set<String> runIds) async {
     if (runIds.isEmpty) return;
     final matchingKeys = <(SendPort, int)>[];
     for (final entry in _streams.entries) {
       final streamRunId = entry.value.runId;
-      if (streamRunId == null || runIds.contains(streamRunId)) {
+      if (runIds.contains(streamRunId)) {
         matchingKeys.add(entry.key);
       }
     }
@@ -272,6 +274,7 @@ class AgentServicesServer {
     final op = m['op'] as String?;
     if (!bound &&
         (journal != null ||
+            op == opSessionSaveCancelledPartial ||
             op == opMcpCall ||
             op == opMcpDiscover ||
             op == opScheduleOperation ||
@@ -563,6 +566,8 @@ class AgentServicesServer {
     String session,
     _RunMcpBinding binding,
   ) => _workspaceContexts.putIfAbsent(runId, () async {
+    // The remote document session receives its explicitly reviewed excerpt only.
+    if (runId.startsWith('gateway:') && session == runId) return {};
     final snapshot =
         await workspaces?.context(agent, session) ?? <String, dynamic>{};
     final skill = (binding.allowedTools?.contains('read_skill') ?? true)
@@ -617,6 +622,7 @@ class AgentServicesServer {
           a['invocationId'] as String,
           a['toolName'] as String,
           Map<String, dynamic>.from(a['arguments'] as Map),
+          effectiveParentTools: _mcpBindings[a['runId']]!.allowedTools,
         );
       case opPrepareInvocation:
         await journal?.prepare(
@@ -908,6 +914,36 @@ class AgentServicesServer {
         if (store != null) {
           await _checkStateRevision(store, a);
           await store.deleteAgentState(a['sessionId'] as String);
+        }
+        return null;
+      case opSessionSaveCancelledPartial:
+        final store = _sessionStore;
+        if (store == null) return null;
+        final info = a['responseInfo'] as Map?;
+        final response = info == null
+            ? null
+            : chatResponseInfoFromWire(info.cast());
+        final partial = AssistantMessage(
+          id: a['messageId'] as String,
+          conversationId: a['sessionId'] as String,
+          content: a['content'] as String,
+          thinkingContent: a['thought'] as String?,
+          timestamp: DateTime.fromMicrosecondsSinceEpoch(a['timestamp'] as int),
+          completedSuccessfully: false,
+          responseInfo: response,
+          tokenCount: response?.outputTokens,
+        );
+        final control = journal;
+        if (control == null) {
+          await store.saveMessage(partial);
+        } else {
+          await control.commitCancelledPartial(
+            a['runId'] as String,
+            a['ownerEpoch'] as int?,
+            partial.conversationId,
+            partial.id,
+            () => store.saveMessage(partial),
+          );
         }
         return null;
       case opSessionSaveMessage:

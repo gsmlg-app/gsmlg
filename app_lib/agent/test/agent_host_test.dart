@@ -15,6 +15,7 @@ import 'support/desktop_agent_fixtures.dart';
 class _HangingLocal implements LocalLlmGateway {
   final started = Completer<void>();
   final cancelled = Completer<void>();
+  late StreamController<ChatGenerationChunk> controller;
 
   @override
   Stream<ChatGenerationChunk> generate(
@@ -23,7 +24,6 @@ class _HangingLocal implements LocalLlmGateway {
     List<Map<String, dynamic>> tools = const [],
     String? runId,
   }) {
-    late final StreamController<ChatGenerationChunk> controller;
     controller = StreamController(
       onListen: () {
         controller.add(const ChatTextChunk('partial'));
@@ -139,6 +139,16 @@ void main() {
         applicationSupport: () async => temp,
       );
       await workspace.bind(agentId: 'a', sessionId: 'desktop', root: root.path);
+      await AgentRepository(db).save(
+        AgentDefinition(
+          id: 'a',
+          name: 'Project assistant',
+          instructions: 'Keep the fixture project report concise.',
+          config: const ModelConfig(),
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        ),
+      );
       final history = rt.AgentState(sessionId: 'desktop');
       for (var turn = 0; turn < 12; turn++) {
         history.history.messages.addAll([
@@ -298,6 +308,17 @@ void main() {
         greaterThan(0),
       );
       final replay = await runs.eventsAfter('$task:run:1', 0);
+      expect(
+        llm.requests
+            .expand((r) => r['messages'] as List)
+            .where((m) => m['role'] == 'system')
+            .any(
+              (m) => m['content'].toString().contains(
+                'Keep the fixture project report concise.',
+              ),
+            ),
+        isTrue,
+      );
       expect(replay.last.cursor, greaterThan(replay.first.cursor));
     },
     skip: Platform.isWindows,
@@ -351,8 +372,53 @@ void main() {
         ),
       );
       await db.customStatement(
-        'UPDATE agent_run_table SET owner_epoch=1 WHERE run_id=?',
+        'UPDATE agent_run_table SET stop_requested=1 WHERE run_id=?',
         ['owner'],
+      );
+      final partial = AssistantMessage(
+        id: 'owner:turn:0',
+        content: 'unfinished',
+        conversationId: 's',
+        timestamp: DateTime.utc(2026),
+      );
+      final stopped = throwsA(
+        predicate((e) => e.toString().contains('no longer owns')),
+      );
+      await expectLater(first.saveMessage(partial), stopped);
+      await expectLater(
+        first.beginInvocation('late', 'memory_search', '{}'),
+        stopped,
+      );
+      await expectLater(
+        first.generate([], config: const ModelConfig()).drain<void>(),
+        stopped,
+      );
+      await expectLater(
+        first.saveCancelledPartial(partial.copyWith(id: 'unrelated')),
+        throwsA(
+          predicate((e) => e.toString().contains('pending assistant turn')),
+        ),
+      );
+      await first.saveCancelledPartial(partial);
+      await expectLater(
+        first.saveCancelledPartial(partial.copyWith(content: 'overwrite')),
+        throwsA(
+          predicate((e) => e.toString().contains('pending assistant turn')),
+        ),
+      );
+      final saved =
+          (await storage.loadMessages('s')).single as AssistantMessage;
+      expect(saved.content, 'unfinished');
+      expect(saved.completedSuccessfully, false);
+      await db.customStatement(
+        'UPDATE agent_run_table SET owner_epoch=1,stop_requested=0 WHERE run_id=?',
+        ['owner'],
+      );
+      await expectLater(
+        first.saveCancelledPartial(partial),
+        throwsA(
+          predicate((e) => e.toString().contains('Stale cancellation owner')),
+        ),
       );
       await expectLater(
         first.generate([], config: const ModelConfig()).drain<void>(),
@@ -476,6 +542,7 @@ void main() {
         AgentDefinition(
           id: 'monitor',
           name: 'Monitor',
+          instructions: 'Use the maintenance checklist for this monitor.',
           createdAt: now,
           updatedAt: now,
           config: ModelConfig(
@@ -532,6 +599,15 @@ void main() {
       expect(receipt.remoteId, 'fixture-ack');
       expect(receipt.attempts, 2);
       expect(llm.requests, hasLength(2));
+      for (final request in llm.requests) {
+        expect(
+          (request['messages'] as List)
+              .where((m) => m['role'] == 'system')
+              .map((m) => m['content'])
+              .join(' '),
+          contains('Use the maintenance checklist for this monitor.'),
+        );
+      }
       expect(
         (await db.select(db.agentRunTable).get())
             .map((r) => r.sessionId)
@@ -790,6 +866,132 @@ void main() {
     },
   );
 
+  test(
+    'losing a remote-primary worker releases its running local fallback',
+    () async {
+      await host.dispose();
+      await services.close();
+      final local = _HangingLocal();
+      services = AgentServicesServer(
+        secrets: secrets,
+        data: FixtureToolData(),
+        localLlm: local,
+      );
+      host = newHost();
+      final unavailable = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(() => unavailable.close(force: true));
+      unavailable.listen((request) async {
+        await request.drain<void>();
+        request.response.statusCode = HttpStatus.serviceUnavailable;
+        await request.response.close();
+      });
+      final terminal = host
+          .runStream(
+            agentId: 'fallback',
+            runId: 'fallback-run',
+            sessionId: 's',
+            userPrompt: 'hi',
+            historyMessages: const [],
+            allowedTools: {},
+            modelConfig: ModelConfig(
+              inferenceMode: ChatInferenceMode.remote,
+              remoteBaseUrl: 'http://127.0.0.1:${unavailable.port}/v1',
+              remoteModel: 'fixture',
+              remoteAccountId: 7,
+              allowFallbackToLocal: true,
+              fallbackTargets: const [ModelConfig()],
+            ),
+          )
+          .last;
+      await local.started.future.timeout(const Duration(seconds: 10));
+      await hub.getByName('agent:fallback')!.kill(graceful: false);
+      expect(await terminal, isA<AgentRunFailedEvent>());
+      await local.cancelled.future.timeout(const Duration(seconds: 2));
+    },
+  );
+
+  for (final finishBeforeNotification in [false, true]) {
+    test(
+      finishBeforeNotification
+          ? 'a model finishing between the durable stop and worker notification preserves the reply'
+          : 'coordinator stop preserves the streamed response in storage and terminal replay',
+      () async {
+        await host.dispose();
+        await services.close();
+        final db = AppDatabase.forTesting();
+        final store = ChatStorageRepository(db);
+        final local = _HangingLocal();
+        services = AgentServicesServer(
+          secrets: secrets,
+          data: FixtureToolData(),
+          localLlm: local,
+          journal: InvocationJournal(db),
+          sessionStore: store,
+        );
+        host = newHost();
+        final runs = RunCoordinator(db, host);
+        addTearDown(() async {
+          await runs.close();
+          await db.close();
+        });
+        llm.mode = 'hang';
+        final firstChunk = Completer<void>();
+        final result = runs
+            .runStream(
+              agentId: 'a',
+              runId: 'stop-me',
+              sessionId: 's',
+              historyMessages: const [],
+              userPrompt: 'keep the unfinished reply',
+              allowedTools: {},
+              modelConfig: finishBeforeNotification
+                  ? const ModelConfig()
+                  : ModelConfig(
+                      inferenceMode: ChatInferenceMode.remote,
+                      remoteModel: 'fixture',
+                      remoteAccountId: 7,
+                      remoteBaseUrl: llm.baseUrl,
+                    ),
+            )
+            .map((event) {
+              if (event is ModelChunkReceivedEvent &&
+                  event.textChunk == 'partial' &&
+                  !firstChunk.isCompleted) {
+                firstChunk.complete();
+              }
+              return event;
+            })
+            .last;
+        await firstChunk.future.timeout(const Duration(seconds: 10));
+        if (finishBeforeNotification) {
+          await db.customStatement(
+            'UPDATE agent_run_table SET stop_requested=1 WHERE run_id=?',
+            ['stop-me'],
+          );
+          await local.controller.close();
+        } else {
+          await runs.stop('stop-me');
+        }
+        final ended = await result.timeout(const Duration(seconds: 5));
+        expect(ended, isA<AgentRunCancelledEvent>(), reason: ended.toString());
+        expect(
+          (ended as AgentRunCancelledEvent).partialMessage?.content,
+          'partial',
+        );
+        final stored = (await store.loadMessages(
+          's',
+        )).whereType<AssistantMessage>().single;
+        expect(stored.content, 'partial');
+        expect(stored.completedSuccessfully, false);
+        final replay =
+            await runs.observe('stop-me').last as AgentRunCancelledEvent;
+        expect(replay.partialMessage?.id, stored.id);
+      },
+    );
+  }
   test('idle timeout stops the worker; the next run respawns it', () async {
     await host.dispose();
     host = newHost(idleTimeout: const Duration(milliseconds: 300));

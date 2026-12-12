@@ -269,6 +269,78 @@ void main() {
   );
 
   test(
+    'restoring the control plane wakes a goal waiting on a lost process without a jobs UI',
+    () async {
+      await db
+          .into(db.agentShellJobTable)
+          .insert(
+            AgentShellJobTableCompanion.insert(
+              id: 'orphan',
+              agentId: 'a',
+              sessionId: 's',
+              workspaceId: workspace.id,
+              grantVersion: binding.grantVersion,
+              hostId: 'local',
+              runId: 'old',
+              invocationId: 'call',
+              taskId: const Value('g'),
+              lifetime: 'task',
+              command: '["verify",[]]',
+              cwd: project.path,
+              status: 'running',
+            ),
+          );
+      await db
+          .into(db.agentGoalTable)
+          .insert(
+            AgentGoalTableCompanion.insert(
+              id: 'g',
+              agentId: 'a',
+              sessionId: 's',
+              workspaceId: Value(workspace.id),
+              contractJson: '{"boundaries":{}}',
+              planJson: '[]',
+              budgetJson: '{"maxSteps":0,"elapsedMs":600000}',
+              checksJson: '[]',
+              waitJson: const Value(
+                '{"references":[{"kind":"job","id":"orphan"}]}',
+              ),
+              status: 'waiting',
+              modelConfigJson: '{}',
+            ),
+          );
+      final hub = IsolateHub();
+      final memory = ScopedMemoryProvider();
+      final plane = AgentControlPlane(
+        database: db,
+        hub: hub,
+        vault: _EmptyVault(),
+        localLlm: _Unused(),
+        memory: memory,
+        workspaces: repository,
+        learning: AgentLearningService(db, memory, workspaces: repository),
+        journal: InvocationJournal(db),
+      );
+      try {
+        await plane.start(desktopHost: false);
+        expect(
+          (await db.select(db.agentShellJobTable).getSingle()).status,
+          'unknown',
+        );
+        final goal = await plane.goals
+            .forSession('s')
+            .map((rows) => rows.single)
+            .firstWhere((g) => g.status == 'paused')
+            .timeout(const Duration(seconds: 3));
+        expect(jsonDecode(goal.waitJson!)['reason'], contains('budget'));
+      } finally {
+        await plane.close();
+        await hub.stop();
+      }
+    },
+  );
+
+  test(
     'orderly desktop host shutdown drains running jobs and closes ingress',
     () async {
       final hub = IsolateHub();

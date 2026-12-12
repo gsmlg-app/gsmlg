@@ -622,6 +622,8 @@ class ModelConfig extends Equatable {
     this.allowFallbackToLocal = false,
     this.acceptsTools = true,
     this.acceptsImages = true,
+    this.imageTokenReserve = defaultImageTokenReserve,
+    this.maxImageInputBytes = defaultMaxImageInputBytes,
     this.acceptsJson = true,
     this.retainProviderResponse = false,
     this.maxTokens = 2048,
@@ -683,6 +685,12 @@ class ModelConfig extends Equatable {
   final bool allowFallbackToLocal;
   final bool acceptsTools;
   final bool acceptsImages;
+
+  /// Per-image reservation when the model’s visual tokenizer is unavailable.
+  static const defaultImageTokenReserve = 1536;
+  static const defaultMaxImageInputBytes = 16 * 1024 * 1024;
+  final int imageTokenReserve;
+  final int maxImageInputBytes;
   final bool acceptsJson;
   final bool retainProviderResponse;
 
@@ -771,6 +779,8 @@ class ModelConfig extends Equatable {
     allowFallbackToLocal,
     acceptsTools,
     acceptsImages,
+    imageTokenReserve,
+    maxImageInputBytes,
     acceptsJson,
     retainProviderResponse,
     maxTokens,
@@ -859,6 +869,8 @@ class ModelConfig extends Equatable {
     bool? allowFallbackToLocal,
     bool? acceptsTools,
     bool? acceptsImages,
+    int? imageTokenReserve,
+    int? maxImageInputBytes,
     bool? acceptsJson,
     bool? retainProviderResponse,
     int? maxTokens,
@@ -890,6 +902,8 @@ class ModelConfig extends Equatable {
       allowFallbackToLocal: allowFallbackToLocal ?? this.allowFallbackToLocal,
       acceptsTools: acceptsTools ?? this.acceptsTools,
       acceptsImages: acceptsImages ?? this.acceptsImages,
+      imageTokenReserve: imageTokenReserve ?? this.imageTokenReserve,
+      maxImageInputBytes: maxImageInputBytes ?? this.maxImageInputBytes,
       acceptsJson: acceptsJson ?? this.acceptsJson,
       retainProviderResponse:
           retainProviderResponse ?? this.retainProviderResponse,
@@ -939,6 +953,9 @@ class ModelConfig extends Equatable {
   List<String> validate() {
     final errors = <String>[];
 
+    if (imageTokenReserve < 1 || maxImageInputBytes < 1) {
+      errors.add('Image token and byte limits must be positive');
+    }
     if (maxTokens < 1 || maxTokens > 8192) {
       errors.add('Max tokens must be between 1 and 8192');
     }

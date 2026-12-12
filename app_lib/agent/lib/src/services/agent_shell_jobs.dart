@@ -26,6 +26,8 @@ class AgentShellJobs {
   late final Future<void> _recovered = _recover();
   static const maxLogBytes = 32 * 1024 * 1024;
 
+  Future<void> recover() => _recovered;
+
   Future<void> _recover() async {
     await (_db.update(
       _db.agentShellJobTable,

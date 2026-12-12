@@ -31,7 +31,8 @@ class AgentScheduleClock {
 
   static DateTime nextCron(String expression, String zone, DateTime after) {
     final location = AgentScheduleClock.location(zone);
-    if (expression.trim().split(RegExp(r'\s+')).length != 5) {
+    final fields = expression.trim().split(RegExp(r'\s+'));
+    if (fields.length != 5) {
       throw const FormatException('Cron requires five fields');
     }
     final schedule = Schedule.parse(expression.trim());
@@ -52,12 +53,39 @@ class AgentScheduleClock {
       utc.hour,
       utc.minute + 1,
     );
-    // UTC iteration retains both occurrences of a repeated wall-clock minute.
     final limit = DateTime.utc(utc.year + 5, utc.month, utc.day);
+    final bothDaysRestricted =
+        !fields[2].startsWith('*') && !fields[4].startsWith('*');
     while (date.isBefore(limit)) {
-      final local = tz.TZDateTime.from(date, location);
-      if (schedule.shouldRunAt(local)) return date;
-      date = date.add(const Duration(minutes: 1));
+      final interval = location.lookupTimeZone(date.millisecondsSinceEpoch);
+      final offset = interval.timeZone.offset;
+      // Do calendar arithmetic in a fixed-offset interval. Re-evaluate at
+      // the next transition so skipped and repeated local times stay exact.
+      final wall = date.add(offset);
+      final day = schedule.days!.contains(wall.day);
+      final weekday = schedule.weekdays!.contains(wall.weekday);
+      DateTime next;
+      if (!schedule.months!.contains(wall.month)) {
+        next = DateTime.utc(wall.year, wall.month + 1);
+      } else if (!(bothDaysRestricted ? day || weekday : day && weekday)) {
+        next = DateTime.utc(wall.year, wall.month, wall.day + 1);
+      } else {
+        next = DateTime.utc(wall.year, wall.month, wall.day + 1);
+        for (final hour in schedule.hours!) {
+          if (hour < wall.hour) continue;
+          final minute = schedule.minutes!
+              .where((m) => hour > wall.hour || m >= wall.minute)
+              .firstOrNull;
+          if (minute == null) continue;
+          next = DateTime.utc(wall.year, wall.month, wall.day, hour, minute);
+          break;
+        }
+      }
+      final candidate = next.subtract(offset);
+      if (!candidate.isAfter(date)) return date;
+      date = candidate.millisecondsSinceEpoch < interval.end
+          ? candidate
+          : DateTime.fromMillisecondsSinceEpoch(interval.end, isUtc: true);
     }
     throw const FormatException(
       'No matching occurrence in the next five years',
@@ -659,6 +687,9 @@ class AgentScheduler {
       deferDispatch: true,
       runId: runId,
       sessionId: session,
+      internalOwner: c['reuse'] == true
+          ? null
+          : (c['session'] as String? ?? ''),
       agentId: agent!.id,
       modelConfig: c['localModelOnly'] == true
           ? agent.config.copyWith(
@@ -668,6 +699,13 @@ class AgentScheduler {
             )
           : agent.config,
       historyMessages: [
+        if (agent.instructions?.trim().isNotEmpty ?? false)
+          SystemMessage(
+            id: '$runId:instructions',
+            conversationId: session,
+            timestamp: due,
+            content: agent.instructions!,
+          ),
         if (c['heartbeat'] == true)
           SystemMessage(
             id: '$id:monitor',

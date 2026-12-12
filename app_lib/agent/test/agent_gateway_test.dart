@@ -9,6 +9,9 @@ import 'package:app_secure_storage/app_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:path/path.dart' as p;
+import 'package:isolate_orchestrator/isolate_orchestrator.dart';
+
+import 'support/desktop_agent_fixtures.dart';
 
 class _Vault extends Fake implements VaultRepository {
   final values = <String, String>{};
@@ -62,6 +65,24 @@ class _Runner implements AgentRunner {
 
   @override
   Future<void> stop(String runId) async {}
+}
+
+class _DocumentModel implements LocalLlmGateway {
+  final inputs = <Message>[];
+  @override
+  Stream<ChatGenerationChunk> generate(
+    List<Message> messages, {
+    required ModelConfig config,
+    List<Map<String, dynamic>> tools = const [],
+    String? runId,
+  }) async* {
+    expect(tools, isEmpty);
+    inputs.addAll(messages);
+    yield const ChatTextChunk('Document-only answer');
+  }
+
+  @override
+  Future<void> stop() async {}
 }
 
 void main() {
@@ -211,6 +232,126 @@ void main() {
       expect(await status('/v1/snapshot', auth: pair.token), 403);
     },
   );
+  test('document approval isolates the persisted model and chat state', () async {
+    final storage = ChatStorageRepository(db);
+    final conversation = Conversation.create(id: 'session', agentId: 'agent');
+    await storage.saveConversation(conversation);
+    final state = rt.AgentState(sessionId: 'session');
+    state.history.messages.addAll([
+      rt.UserMessage([rt.TextPart('Local private question')]),
+      rt.ModelMessage(model: 'fixture', textOutput: 'Local private reply'),
+    ]);
+    final original = jsonEncode(state.toJson());
+    await storage.saveAgentState('session', original);
+    final home = await workspaces.agentHome('agent');
+    await File(
+      p.join(home.path, 'USER.md'),
+    ).writeAsString('Local private home profile');
+    final skill = await Directory(
+      p.join(home.path, 'skills', 'private'),
+    ).create();
+    await File(p.join(skill.path, 'SKILL.md')).writeAsString(
+      '---\nname: private\ndescription: Local private skill\n---\nFollow the local workflow.\n',
+    );
+    final ordinary = jsonEncode(await workspaces.context('agent', 'session'));
+    expect(ordinary, contains('Local private home profile'));
+    expect(ordinary, contains('Local private skill'));
+    final model = _DocumentModel();
+    final hub = IsolateHub();
+    await hub.start();
+    final services = AgentServicesServer(
+      secrets: FixtureSecrets(),
+      data: FixtureToolData(),
+      localLlm: model,
+      workspaces: workspaces,
+      journal: InvocationJournal(db),
+      sessionStore: storage,
+    );
+    final worker = AgentHost(
+      logIngest: null,
+      hub: hub,
+      services: services,
+      secrets: FixtureSecrets(),
+      loadDefinition: AgentRepository(db).get,
+    );
+    final isolatedRuns = RunCoordinator(db, worker);
+    final gateway = AgentGateway(workspaces, vault, runs: isolatedRuns);
+    try {
+      await File(
+        p.join(project.path, 'selected.txt'),
+      ).writeAsString('Selected document body');
+      final port = await gateway.start();
+      await client.connect('http://127.0.0.1:$port', pair.token);
+      final receipt = await client.submit({
+        'kind': 'start',
+        'id': 'isolated',
+        'path': 'selected.txt',
+        'prompt': 'Summarize this document',
+      });
+      await gateway.decide(
+        pair.id,
+        receipt['id'],
+        allow: true,
+        model: const ModelConfig(),
+      );
+      final run = await db
+          .select(db.agentRunTable)
+          .watchSingle()
+          .firstWhere((r) => !['active', 'queued'].contains(r.status))
+          .timeout(const Duration(seconds: 10));
+      expect(run.status, 'completed');
+      expect(run.sessionId, run.runId);
+      final input = model.inputs.map((m) => m.content).join(' ');
+      expect(input, contains('Selected document body'));
+      expect(input, isNot(contains('Local private')));
+      expect(await storage.loadAgentState('session'), original);
+      expect(await storage.loadMessages('session'), isEmpty);
+      expect(
+        (await storage.loadMessages(run.sessionId)).map((m) => m.content),
+        contains('Document-only answer'),
+      );
+      expect((await storage.loadConversations()).map((c) => c.id), ['session']);
+      const oldId = 'pre-isolation';
+      final legacyId = 'gateway:${pair.id}:$oldId';
+      await db
+          .into(db.agentRunTable)
+          .insert(
+            AgentRunTableCompanion.insert(
+              runId: legacyId,
+              agentId: 'agent',
+              sessionId: 'session',
+              requestHash: 'old',
+              requestJson: '{}',
+              status: 'completed',
+            ),
+          );
+      await db
+          .into(db.agentRunEventTable)
+          .insert(
+            AgentRunEventTableCompanion.insert(
+              runId: legacyId,
+              ownerEpoch: 1,
+              revision: 1,
+              eventJson: jsonEncode({
+                'type': 'runCompleted',
+                'finalResponse': {
+                  'textOutput': 'Local private leaked in old output',
+                },
+              }),
+            ),
+          );
+      final remote = await client.snapshot();
+      expect(jsonEncode(remote), isNot(contains('Local private')));
+      expect(jsonEncode(remote['events']), contains('Document-only answer'));
+    } finally {
+      await gateway.close();
+      await isolatedRuns.close();
+      await worker.dispose();
+      await services.close();
+      await hub.stop();
+    }
+  });
+
   test(
     'unattended commands resume, queue and steer only the bound tool-free goal',
     () async {
@@ -474,7 +615,7 @@ void main() {
             AgentRunTableCompanion.insert(
               runId: run,
               agentId: 'agent',
-              sessionId: 'session',
+              sessionId: run,
               requestHash: 'f',
               requestJson: '{}',
               status: 'completed',

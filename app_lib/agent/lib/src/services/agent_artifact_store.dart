@@ -72,24 +72,39 @@ class AgentArtifactStore {
           })
           .pipe(file.openWrite());
       final digest = (await sha256.bind(file.openRead()).single).toString();
-      await database
-          .into(database.agentArtifactTable)
-          .insert(
-            AgentArtifactTableCompanion.insert(
-              id: id,
-              agentId: agentId,
-              sessionId: sessionId,
-              workspaceId: workspaceId,
-              hostId: hostId,
-              runId: runId,
-              taskId: Value(taskId),
-              invocationId: invocationId,
-              name: name,
-              mediaType: mediaType,
-              sizeBytes: size,
-              contentHash: digest,
-            ),
-          );
+      await database.transaction(() async {
+        // A lost worker's streamed upload can finish after its session was
+        // deleted. Check again at publication while holding the writer lock.
+        final removed =
+            await (database.selectOnly(database.agentRunTable)
+                  ..addColumns([database.agentRunTable.runId])
+                  ..where(
+                    database.agentRunTable.runId.equals(runId) &
+                        database.agentRunTable.requestJson.equals(
+                          '{"redacted":true}',
+                        ),
+                  ))
+                .getSingleOrNull();
+        if (removed != null) throw StateError('Artifact session was deleted');
+        await database
+            .into(database.agentArtifactTable)
+            .insert(
+              AgentArtifactTableCompanion.insert(
+                id: id,
+                agentId: agentId,
+                sessionId: sessionId,
+                workspaceId: workspaceId,
+                hostId: hostId,
+                runId: runId,
+                taskId: Value(taskId),
+                invocationId: invocationId,
+                name: name,
+                mediaType: mediaType,
+                sizeBytes: size,
+                contentHash: digest,
+              ),
+            );
+      });
       return {
         'id': id,
         'name': name,
@@ -100,6 +115,42 @@ class AgentArtifactStore {
     } catch (_) {
       await file.delete();
       rethrow;
+    }
+  }
+
+  /// Remove access and retain only the opaque unlink receipts in the same
+  /// transaction as conversation deletion. A host crash cannot lose a receipt.
+  Future<void> forgetSession(String? sessionId) async {
+    final artifacts = database.agentArtifactTable;
+    final cleanup = database.agentArtifactCleanupTable;
+    final query = database.delete(artifacts);
+    if (sessionId != null) query.where((a) => a.sessionId.equals(sessionId));
+    await database.customUpdate(
+      'INSERT OR IGNORE INTO agent_artifact_cleanup_table(id) '
+      'SELECT id FROM agent_artifact_table WHERE (? IS NULL OR session_id=?)',
+      variables: [Variable<String>(sessionId), Variable<String>(sessionId)],
+      updates: {cleanup},
+    );
+    await query.go();
+  }
+
+  /// Unlink only the private objects whose database records have been removed.
+  /// A failed unlink leaves its receipt for a later retry, including on restart.
+  Future<void> purgeDeletedFiles() async {
+    final cleanup = database.agentArtifactCleanupTable;
+    final pending = await database.select(cleanup).get();
+    if (pending.isEmpty) return;
+    final directory = await _directory();
+    for (final row in pending) {
+      if (RegExp(r'^[0-9a-f]{40}$').hasMatch(row.id)) {
+        final file = File(p.join(directory.path, row.id));
+        try {
+          await file.delete();
+        } on PathNotFoundException {
+          // A previous cleanup already unlinked this id before a crash.
+        }
+      }
+      await (database.delete(cleanup)..where((r) => r.id.equals(row.id))).go();
     }
   }
 

@@ -198,6 +198,7 @@ class ChatAgentRuntime {
     this.gemmaRepository,
     this.storageRepository,
     AgentSessionStore? sessionStore,
+    this.saveCancelledPartial,
     this.shellService,
     this.invocations,
     this.archiveContextPart,
@@ -218,6 +219,7 @@ class ChatAgentRuntime {
   final GemmaRepository? gemmaRepository;
   final ChatStorageRepository? storageRepository;
   final AgentSessionStore? sessionStore;
+  final Future<void> Function(app_msg.AssistantMessage)? saveCancelledPartial;
   final ShellExecutionService? shellService;
   final InvocationControl? invocations;
   final ArchiveContextPart? archiveContextPart;
@@ -456,9 +458,8 @@ class ChatAgentRuntime {
         ).encode(),
       );
       activeTurnPersisted = true;
-      if (effectiveStore != null) {
-        await trackWrite(() => effectiveStore.saveMessage(partial));
-      }
+      final save = saveCancelledPartial ?? effectiveStore?.saveMessage;
+      if (save != null) await trackWrite(() => save(partial));
       return partial;
     }
 
@@ -725,6 +726,8 @@ class ChatAgentRuntime {
         app_cfg.ModelConfig target,
       ) => AgentContextEngine(
         window: target.effectiveContextWindow,
+        imageTokenReserve: target.imageTokenReserve,
+        maxImageInputBytes: target.maxImageInputBytes,
         archive: archiveContextPart,
         modelIdentity: target.routeIdentity,
         checkCancelled: checkContextCancellation,
@@ -852,6 +855,7 @@ class ChatAgentRuntime {
       );
 
       rt.ModelMessage? finalResponse;
+      var handlingError = false;
       agentSub = agentStream.listen(
         (event) {
           switch (event.eventType) {
@@ -897,14 +901,17 @@ class ChatAgentRuntime {
           }
         },
         onError: (Object err, StackTrace st) async {
+          if (handlingError) return;
+          handlingError = true;
           final effectiveErr = persistenceError ?? err;
           final effectiveSt = persistenceStackTrace ?? st;
           final isCancelled =
+              effectiveErr is rt.AgentException &&
+                  effectiveErr.code == rt.AgentExceptionCode.cancelled ||
               persistenceError == null &&
-              (effectiveCancelToken.isCancelled ||
-                  (err is rt.AgentException &&
-                      err.code == rt.AgentExceptionCode.cancelled) ||
-                  (err is DioException && err.type == DioExceptionType.cancel));
+                  (effectiveCancelToken.isCancelled ||
+                      (err is DioException &&
+                          err.type == DioExceptionType.cancel));
 
           if (!eventController.isClosed) {
             if (isCancelled) {
@@ -949,6 +956,7 @@ class ChatAgentRuntime {
           await cleanup();
         },
         onDone: () async {
+          if (handlingError) return;
           if (!eventController.isClosed) {
             emit(
               AgentRunCompletedEvent(

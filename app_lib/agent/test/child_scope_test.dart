@@ -47,6 +47,93 @@ class _Runner implements AgentRunner {
 
 void main() {
   test(
+    'bound skill delegation persists the effective tool intersection',
+    () async {
+      final db = AppDatabase.forTesting();
+      final temp = await Directory.systemTemp.createTemp('skill-child');
+      final spaces = AgentWorkspaceRepository(
+        db,
+        applicationSupport: () async => temp,
+      );
+      final runs = RunCoordinator(db, _Runner());
+      final bridge = AgentServicesServer(
+        secrets: FixtureSecrets(),
+        data: FixtureToolData(),
+        localLlm: FixtureNoLocal(),
+        workspaces: spaces,
+        journal: InvocationJournal(db),
+      )..children = ChildRunService(runs);
+      addTearDown(() async {
+        await bridge.close();
+        await runs.close();
+        await db.close();
+        await temp.delete(recursive: true);
+      });
+      final project = await Directory('${temp.path}/project').create();
+      final skill = await Directory(
+        '${project.path}/.agents/skills/delegate',
+      ).create(recursive: true);
+      await File('${skill.path}/SKILL.md').writeAsString(
+        '---\nname: delegate\ndescription: Delegate inspection\nallowed-tools: [spawn_agent, read_file]\n---\nRead the selected file.',
+      );
+      await spaces.bind(agentId: 'a', sessionId: 's', root: project.path);
+      final grant = {'read_file', 'read_skill', 'spawn_agent', 'write_file'};
+      await runs.submit(
+        runId: 'parent',
+        sessionId: 's',
+        agentId: 'a',
+        modelConfig: const ModelConfig(),
+        historyMessages: const [],
+        userPrompt: r'$delegate',
+        allowedTools: grant,
+        approvalPolicy: RunApprovalPolicy.fullAccess,
+        deferDispatch: true,
+      );
+      await (db.update(db.agentRunTable)
+            ..where((r) => r.runId.equals('parent')))
+          .write(const AgentRunTableCompanion(status: Value('active')));
+      final client = AgentServicesClient(
+        bridge.bindRun(
+          'parent',
+          'a',
+          's',
+          ownerEpoch: 0,
+          allowedTools: grant,
+          userPrompt: r'$delegate',
+        ),
+      );
+      addTearDown(client.close);
+      final effective = (await client.workspaceContext())['skillTools'] as List;
+      expect(effective, contains('spawn_agent'));
+      expect(effective, isNot(contains('write_file')));
+      for (final explicit in [false, true]) {
+        final args = {
+          'name': 'child',
+          'goal': 'inspect',
+          if (explicit) 'tools': ['write_file', 'read_file'],
+        };
+        final key = '1:spawn-$explicit';
+        expect(
+          (await client.beginInvocation(
+            key,
+            'spawn_agent',
+            jsonEncode(args),
+          ))['allowed'],
+          true,
+        );
+        final child = await client.childOperation('spawn_agent', key, args);
+        await runs.observe(child['childRunId']).last;
+        final row = await (db.select(
+          db.agentRunTable,
+        )..where((r) => r.runId.equals(child['childRunId']))).getSingle();
+        expect(
+          jsonDecode(row.requestJson)['allowedTools'],
+          unorderedEquals(explicit ? ['read_file'] : effective),
+        );
+      }
+    },
+  );
+  test(
     'alternate role instructions use the parent private stores and goal tree budget',
     () async {
       final db = AppDatabase.forTesting();

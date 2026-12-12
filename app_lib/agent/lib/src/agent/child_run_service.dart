@@ -48,8 +48,9 @@ class ChildRunService {
     String parentId,
     String invocation,
     String tool,
-    Map<String, dynamic> args,
-  ) async {
+    Map<String, dynamic> args, {
+    Set<String>? effectiveParentTools,
+  }) async {
     Future<AgentRunTableData> activeParent() =>
         (db.select(db.agentRunTable)..where(
               (r) =>
@@ -118,6 +119,7 @@ class ChildRunService {
             .toSet();
         final scopes = [
           ?inherited,
+          ?effectiveParentTools,
           if (agentId != parent.agentId)
             ?(await AgentRepository(
               db,
@@ -242,6 +244,13 @@ class ChildRunService {
             throw StateError('Child still running');
           }
           await _requireCapacity(parent, current.rootRunId, current.depth);
+          final previousTools = (request['allowedTools'] as List?)
+              ?.cast<String>()
+              .toSet();
+          final allowedTools = effectiveParentTools == null
+              ? previousTools
+              : previousTools?.intersection(effectiveParentTools) ??
+                    effectiveParentTools;
           await runs.submit(
             deferDispatch: true,
             runId: runId,
@@ -253,15 +262,10 @@ class ChildRunService {
             modelConfig: modelConfigFromWire(
               (request['modelConfig'] as Map).cast(),
             ),
-            historyMessages: [
-              for (final m in request['history'] as List)
-                messageFromWire((m as Map).cast()),
-            ],
+            historyMessages: await runs.requestHistory(previous),
             userPrompt: message,
             maxTurns: 12,
-            allowedTools: (request['allowedTools'] as List?)
-                ?.cast<String>()
-                .toSet(),
+            allowedTools: allowedTools,
             approvalPolicy: RunApprovalPolicy.values.byName(
               request['approvalPolicy'],
             ),

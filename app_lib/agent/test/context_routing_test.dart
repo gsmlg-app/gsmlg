@@ -242,6 +242,7 @@ void main() {
             ),
           ],
         ),
+        rt.UserMessage.text('Review earlier attachments'),
       ]);
       final engine = AgentContextEngine(
         window: 8192,
@@ -342,6 +343,100 @@ void main() {
           throwsStateError,
         );
       }
+    },
+  );
+
+  test(
+    'vision routes keep the entire current PNG in the provider request',
+    () async {
+      // This checked-in terminal screenshot is larger than the old 6 KiB cutoff.
+      final image = await File(
+        '../ssh/media/showcase-1-serverbox.2.png',
+      ).readAsBytes();
+      expect(image.length, greaterThan(6144));
+      final endpoints = <String>[];
+      final reserves = <int>[];
+      final repo = RemoteLlmRepository(
+        secrets: _Secrets(),
+        client: MockClient((request) async {
+          final data = jsonDecode(request.body) as Map;
+          endpoints.add(request.url.host);
+          final user = (data['messages'] as List).last as Map;
+          final content = user['content'] as List;
+          final imagePart = content.singleWhere(
+            (p) => p['type'] == 'image_url',
+          );
+          expect(
+            imagePart['image_url']['url'],
+            'data:image/png;base64,${base64Encode(image)}',
+          );
+          return http.Response(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'role': 'assistant', 'content': 'Terminal'},
+                  'finish_reason': 'stop',
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(repo.dispose);
+      const vision = ModelConfig(
+        inferenceMode: ChatInferenceMode.remote,
+        remoteModel: 'vision',
+        remoteAccountId: 0,
+        remoteBaseUrl: 'http://vision.test/v1',
+        remoteStreamingEnabled: false,
+        maxTokens: 256,
+      );
+      final runtime = ChatAgentRuntime(
+        remoteRepository: repo,
+        toolExecutor: _CountedTool(),
+        reserveGeneration: (_, tokens) async => reserves.add(tokens),
+        archiveContextPart: (_, _, _, _) async =>
+            throw StateError('Current image archived'),
+      );
+      final input = UserMessage(
+        id: 'input',
+        conversationId: 's',
+        timestamp: DateTime.utc(2026),
+        content: 'Inspect the screenshot',
+        imageBytes: image,
+      );
+      for (final target in [
+        vision,
+        vision.copyWith(
+          remoteBaseUrl: 'http://limited.test/v1',
+          remoteModel: 'limited',
+          maxImageInputBytes: image.length - 1,
+          fallbackTargets: [vision],
+        ),
+      ]) {
+        final events = await runtime
+            .runStream(
+              runId: 'r',
+              sessionId: 's',
+              modelConfig: target,
+              historyMessages: [input],
+              userPrompt: input.content,
+              allowedTools: {},
+            )
+            .toList();
+        expect(
+          events.last,
+          isA<AgentRunCompletedEvent>(),
+          reason: events.last.toString(),
+        );
+      }
+      expect(endpoints, ['vision.test', 'vision.test']);
+      expect(reserves, hasLength(2));
+      expect(
+        reserves,
+        everyElement(inInclusiveRange(vision.imageTokenReserve, 4096)),
+      );
     },
   );
 

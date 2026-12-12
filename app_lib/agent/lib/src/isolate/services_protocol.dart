@@ -6,6 +6,8 @@
 library;
 
 import 'dart:convert';
+import 'package:agent_runtime/agent_runtime.dart'
+    show AgentException, AgentExceptionCode;
 import 'package:crypto/crypto.dart';
 
 String? agentStateRevision(String? state) =>
@@ -30,6 +32,7 @@ const opSessionLoadState = 'session.loadState';
 const opSessionSaveState = 'session.saveState';
 const opSessionDeleteState = 'session.deleteState';
 const opSessionSaveMessage = 'session.saveMessage';
+const opSessionSaveCancelledPartial = 'session.saveCancelledPartial';
 const opSessionDeleteMessage = 'session.deleteMessage';
 const opSessionLoadMessages = 'session.loadMessages';
 const opPrepareInvocation = 'invocation.prepare';
@@ -48,7 +51,9 @@ const servicesTimeoutType = 'AgentServicesTimeout';
 
 Map<String, Object?> errorToWire(Object e) => {
   'type': e.runtimeType.toString(),
-  'message': e.toString(),
+  'message': e is AgentException ? e.message : e.toString(),
+  if (e is AgentException && e.code == AgentExceptionCode.cancelled)
+    'cancelled': true,
 };
 
 const opArchiveContext = 'context.archive';

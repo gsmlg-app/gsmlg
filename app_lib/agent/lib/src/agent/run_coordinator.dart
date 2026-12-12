@@ -17,6 +17,7 @@ import '../models/model_config.dart';
 import '../models/wire_codecs.dart';
 import 'agent_event.dart';
 import 'agent_invocation.dart';
+import 'run_history.dart';
 import 'child_run_service.dart' show recordedChildSummary;
 import 'agent_runner.dart';
 
@@ -31,6 +32,9 @@ class RunCoordinator implements AgentRunner {
   final _sessions = <String, Future<void>>{};
   final _claims = <String, int>{};
   final _live = StreamController<_Notification>.broadcast(sync: true);
+  late final Future<void> _legacyCleanup = ChatStorageRepository(
+    db,
+  ).redactLegacyOrphans();
   Future<void>? _recovery;
   bool _closed = false;
 
@@ -38,9 +42,20 @@ class RunCoordinator implements AgentRunner {
     db.agentRunTable,
   )..where((r) => r.runId.equals(id))).getSingleOrNull();
 
+  Stream<({String sessionId, String runId})> get settledRuns => _live.stream
+      .where((update) => _terminal(update.event) != null)
+      .map(
+        (update) =>
+            (sessionId: update.event.sessionId, runId: update.event.runId),
+      );
+
+  Future<List<Message>> requestHistory(AgentRunTableData row) =>
+      RunHistory(db).load(row.sessionId, jsonDecode(row.requestJson) as Map);
+
   Future<void> start() => _recovery ??= _recover();
 
   Future<void> _recover() async {
+    await _legacyCleanup;
     final interrupted = await (db.select(
       db.agentRunTable,
     )..where((r) => r.status.equals('active'))).get();
@@ -250,13 +265,14 @@ class RunCoordinator implements AgentRunner {
     String? goalId,
     Set<String> allowedChildAgents = const {},
     String? parentRunId,
+    String? internalOwner,
     bool continuation = false,
     bool deferDispatch = false,
     RunApprovalPolicy approvalPolicy = RunApprovalPolicy.headless,
   }) async {
     await start();
     if (_closed) throw StateError('Run coordinator closed');
-    final request = jsonEncode({
+    final metadata = <String, dynamic>{
       'schemaVersion': 1,
       'goalId': goalId,
       'instanceId': instanceId,
@@ -268,17 +284,51 @@ class RunCoordinator implements AgentRunner {
       'sessionId': sessionId,
       'modelConfig': modelConfig.toWire(),
       'generationId': generationId ?? runId,
-      'history': [for (final message in historyMessages) message.toWire()],
+      'history': const [],
+      'internalOwner': ?internalOwner,
       'userPrompt': userPrompt,
       'maxTurns': maxTurns,
       'approvalPolicy': approvalPolicy.name,
       'allowedTools': allowedTools == null
           ? null
           : (allowedTools.toList()..sort()),
-    });
-    final hash = sha256.convert(utf8.encode(request)).toString();
+    };
     await db.transaction(() async {
       final old = await _get(runId);
+      if (old != null &&
+          (jsonDecode(old.requestJson) as Map)['redacted'] == true) {
+        throw StateError('Run belonged to a deleted conversation');
+      }
+      // v1 rows used the entire input as their idempotency hash.
+      final legacy =
+          old != null &&
+          (jsonDecode(old.requestJson) as Map)['schemaVersion'] == 1;
+      final snapshot = <String, dynamic>{...metadata};
+      if (legacy) {
+        snapshot.remove('internalOwner');
+        snapshot['history'] = [for (final m in historyMessages) m.toWire()];
+      } else {
+        snapshot['schemaVersion'] = 2;
+        final messages = historyMessages
+            .where((m) => m is! SystemMessage)
+            .toList();
+        snapshot['history'] = [
+          for (final m in historyMessages.whereType<SystemMessage>())
+            m.toWire(),
+        ];
+        if (messages.isNotEmpty) {
+          snapshot['historyHead'] = await RunHistory(
+            db,
+          ).save(sessionId, messages);
+          snapshot['historyCount'] = messages.length;
+          snapshot['systemPositions'] = [
+            for (var i = 0; i < historyMessages.length; i++)
+              if (historyMessages[i] is SystemMessage) i,
+          ];
+        }
+      }
+      final request = jsonEncode(snapshot);
+      final hash = sha256.convert(utf8.encode(request)).toString();
       if (old != null) {
         if (old.requestHash != hash) {
           throw StateError('Conflicting content for start command $runId');
@@ -294,6 +344,9 @@ class RunCoordinator implements AgentRunner {
           conversation.agentId != agentId) {
         throw StateError('Conversation belongs to another agent');
       }
+      if (conversation != null && conversation.internalOwner != internalOwner) {
+        throw StateError('Conversation belongs to another execution scope');
+      }
       if (conversation == null) {
         await storage.saveConversation(
           Conversation.create(
@@ -301,6 +354,13 @@ class RunCoordinator implements AgentRunner {
             agentId: agentId == '_unowned' ? null : agentId,
           ),
         );
+        if (internalOwner != null) {
+          await (db.update(
+            db.chatConversationTable,
+          )..where((c) => c.id.equals(sessionId))).write(
+            ChatConversationTableCompanion(internalOwner: Value(internalOwner)),
+          );
+        }
       }
       if (!continuation) {
         final trailing = historyMessages.lastOrNull;
@@ -406,7 +466,7 @@ class RunCoordinator implements AgentRunner {
     _claims[row.runId] = row.ownerEpoch;
     try {
       final req = jsonDecode(row.requestJson) as Map<String, dynamic>;
-      if (req['schemaVersion'] != 1) {
+      if (![1, 2].contains(req['schemaVersion'])) {
         throw const FormatException('Unsupported start command');
       }
       final stream = runner.runStream(
@@ -418,10 +478,7 @@ class RunCoordinator implements AgentRunner {
         modelConfig: modelConfigFromWire(
           req['modelConfig'] as Map<String, dynamic>,
         ),
-        historyMessages: [
-          for (final m in req['history'] as List)
-            messageFromWire(m as Map<String, dynamic>),
-        ],
+        historyMessages: await RunHistory(db).load(row.sessionId, req),
         userPrompt: req['userPrompt'] as String,
         maxTurns: req['maxTurns'] as int,
         allowedTools: (req['allowedTools'] as List?)?.cast<String>().toSet(),
@@ -523,13 +580,18 @@ class RunCoordinator implements AgentRunner {
     return row.copyWith(revision: revision, status: status ?? row.status);
   }
 
-  Future<List<AgentRunEventTableData>> eventsAfter(String runId, int cursor) =>
-      (db.select(db.agentRunEventTable)
-            ..where(
-              (e) => e.runId.equals(runId) & e.cursor.isBiggerThanValue(cursor),
-            )
-            ..orderBy([(e) => OrderingTerm.asc(e.cursor)]))
-          .get();
+  Future<List<AgentRunEventTableData>> eventsAfter(
+    String runId,
+    int cursor,
+  ) async {
+    await _legacyCleanup;
+    return (db.select(db.agentRunEventTable)
+          ..where(
+            (e) => e.runId.equals(runId) & e.cursor.isBiggerThanValue(cursor),
+          )
+          ..orderBy([(e) => OrderingTerm.asc(e.cursor)]))
+        .get();
+  }
 
   /// Subscribe before reading persisted history to avoid losing an event at
   /// the replay/live boundary. Cursor values are global and can have gaps.

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:agent_runtime/agent_runtime.dart'
+    show AgentException, AgentExceptionCode;
 import 'package:app_database/app_database.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:app_logging/app_logging.dart' show LogContext;
@@ -27,7 +29,8 @@ import 'wire.dart' show RemoteAgentError;
 /// `AgentServicesTimeout` if the server does not acknowledge it within
 /// [timeout], has no total timeout once started, and sends a cancel when its
 /// subscription is cancelled or the client is closed. Server
-/// errors are thrown as [RemoteAgentError]. Call [close] when done.
+/// cancellation is preserved across the bridge. Other server errors are
+/// thrown as [RemoteAgentError]. Call [close] when done.
 class AgentServicesClient
     implements
         SecretReader,
@@ -137,8 +140,14 @@ class AgentServicesClient
     _server.send({'id': id, 'op': opCancel, 'reply': _port.sendPort});
   }
 
-  RemoteAgentError _remoteError(Object? e) {
+  Object _remoteError(Object? e) {
     final m = (e as Map).cast<String, Object?>();
+    if (m['cancelled'] == true) {
+      return AgentException(
+        AgentExceptionCode.cancelled,
+        m['message'] as String,
+      );
+    }
     return RemoteAgentError(
       type: m['type'] as String,
       message: m['message'] as String,
@@ -477,6 +486,17 @@ class AgentServicesClient
   @override
   Future<void> saveMessage(Message message) async {
     await _call(opSessionSaveMessage, {'message': message.toWire()});
+  }
+
+  Future<void> saveCancelledPartial(AssistantMessage message) async {
+    await _call(opSessionSaveCancelledPartial, {
+      'sessionId': message.conversationId,
+      'messageId': message.id,
+      'content': message.content,
+      'thought': message.thinkingContent,
+      'timestamp': message.timestamp.microsecondsSinceEpoch,
+      'responseInfo': message.responseInfo?.toWire(),
+    });
   }
 
   @override

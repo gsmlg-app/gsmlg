@@ -22,6 +22,29 @@ class _Queue extends RunCoordinator {
 }
 
 void main() {
+  test('calendar skips to annual dates and uses cron day alternatives', () {
+    DateTime next(String expression, DateTime after) =>
+        AgentScheduleClock.nextCron(expression, 'UTC', after);
+    expect(
+      next('0 9 1 * 1', DateTime.utc(2026, 12, 1, 9)),
+      DateTime.utc(2026, 12, 7, 9),
+    );
+    expect(
+      next('0 9 1 * 1', DateTime.utc(2026, 12, 31)),
+      DateTime.utc(2027, 1, 1, 9),
+    );
+    expect(
+      next('0 9 * * 1', DateTime.utc(2026, 12, 31)),
+      DateTime.utc(2027, 1, 4, 9),
+    );
+    expect(
+      next('0 9 1 * *', DateTime.utc(2026, 12, 7)),
+      DateTime.utc(2027, 1, 1, 9),
+    );
+    expect(next('0 0 29 2 *', DateTime.utc(2025)), DateTime.utc(2028, 2, 29));
+    expect(() => next('0 0 31 2 *', DateTime.utc(2026)), throwsFormatException);
+  });
+
   late AppDatabase db;
   late AgentWorkspaceRepository spaces;
   late _Queue queue;

@@ -313,6 +313,7 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
       ),
       remoteRepository: run.remote,
       sessionStore: services,
+      saveCancelledPartial: services.saveCancelledPartial,
       invocations: services,
       steerForTurn: services.steerForTurn,
       reserveGeneration: services.reserveGeneration,

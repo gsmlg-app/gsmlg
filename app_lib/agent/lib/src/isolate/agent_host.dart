@@ -124,7 +124,6 @@ class AgentHost implements AgentRunner {
       agentId: agentId,
       runId: runId,
       sessionId: sessionId,
-      local: modelConfig.inferenceMode == ChatInferenceMode.local,
       onFirstToken: onFirstToken,
     );
     run.controller = StreamController<ChatAgentEvent>(
@@ -497,14 +496,8 @@ class AgentHost implements AgentRunner {
     for (final slot in _workers.values) {
       if (slot.isolateId == isolateId) slot.isolateId = null;
     }
-    final lostRunIds = <String>{};
-    final lostLocalRunIds = <String>{};
     for (final run in _runs.values.toList()) {
       if (run.isolateId != isolateId) continue;
-      lostRunIds.add(run.runId);
-      if (run.local && !run.cancelRequested) {
-        lostLocalRunIds.add(run.runId);
-      }
       _fail(
         run,
         RemoteAgentError(
@@ -512,15 +505,6 @@ class AgentHost implements AgentRunner {
           message: 'Agent isolate ${workerName(run.agentId)} lost: $reason',
         ),
       );
-    }
-    // Cancel only the lost runs' bridged local generations so a previously
-    // stopped worker dying late cannot abort a healthy run that has since
-    // acquired the local model lease.
-    if (lostLocalRunIds.isNotEmpty) {
-      unawaited(_services.cancelStreamsForRuns(lostLocalRunIds));
-    }
-    if (lostRunIds.isNotEmpty) {
-      unawaited(_services.cleanupShellRuns(lostRunIds));
     }
   }
 
@@ -602,7 +586,6 @@ class _HostRun {
     required this.agentId,
     required this.runId,
     required this.sessionId,
-    required this.local,
     required this.onFirstToken,
   });
 
@@ -610,8 +593,6 @@ class _HostRun {
   final String runId;
   final String sessionId;
 
-  /// Uses the main-isolate local model through the services bridge.
-  final bool local;
   final void Function()? onFirstToken;
   late final StreamController<ChatAgentEvent> controller;
   ReceivePort? port;

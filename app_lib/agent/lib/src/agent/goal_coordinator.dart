@@ -604,6 +604,10 @@ class GoalCoordinator {
             now.status != goal.status) {
           return;
         }
+        final definition = await (db.select(
+          db.agentDefinitionTable,
+        )..where((a) => a.id.equals(goal.agentId))).getSingleOrNull();
+        final instructions = definition?.instructions;
         await runs.submit(
           deferDispatch: true,
           allowedChildAgents: (bounds['allowedChildAgents'] as List? ?? [])
@@ -616,6 +620,13 @@ class GoalCoordinator {
           modelConfig: modelConfigFromWire(jsonDecode(goal.modelConfigJson)),
           continuation: goal.attempts > 0 && queued == null,
           historyMessages: [
+            if (instructions != null && instructions.trim().isNotEmpty)
+              SystemMessage(
+                id: '$runId:instructions',
+                conversationId: goal.sessionId,
+                timestamp: goal.createdAt,
+                content: instructions,
+              ),
             SystemMessage(
               id: '$runId:control',
               content:
@@ -1075,7 +1086,10 @@ class GoalCoordinator {
                           j.sessionId.equals(goal.sessionId) &
                           j.workspaceId.equals(goal.workspaceId ?? ''),
                     )
-                    ..orderBy([(j) => OrderingTerm.desc(j.startedAt)]))
+                    ..orderBy([
+                      (j) => OrderingTerm.desc(j.startedAt),
+                      (j) => OrderingTerm.desc(j.rowId),
+                    ]))
                   .get();
           final job = jobs.where((j) {
             final signature = jsonDecode(j.command) as List;
