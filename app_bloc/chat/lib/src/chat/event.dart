@@ -4,6 +4,11 @@ sealed class ChatEvent {
   const ChatEvent();
 }
 
+final class _ChatRefreshTranscript extends ChatEvent {
+  const _ChatRefreshTranscript(this.id);
+  final String id;
+}
+
 final class ChatLoadConversation extends ChatEvent {
   const ChatLoadConversation({required this.id});
   final String id;

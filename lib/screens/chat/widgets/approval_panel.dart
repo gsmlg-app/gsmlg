@@ -5,8 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class ApprovalPanel extends StatelessWidget {
-  const ApprovalPanel({super.key, this.sessionId});
+  const ApprovalPanel({
+    super.key,
+    this.sessionId,
+    this.includeDescendants = false,
+  });
   final String? sessionId;
+  final bool includeDescendants;
 
   @override
   Widget build(BuildContext context) {
@@ -19,16 +24,17 @@ class ApprovalPanel extends StatelessWidget {
       stream: journal.pending(sessionId),
       builder: (context, snapshot) {
         if (snapshot.hasError) return Text(snapshot.error.toString());
-        final requests = snapshot.data;
-        if (requests == null || requests.isEmpty) {
+        final request = snapshot.data
+            ?.where((r) => includeDescendants || r.sessionId == sessionId)
+            .firstOrNull;
+        if (request == null) {
           return const SizedBox.shrink();
         }
-        final request = requests.first;
         Future<void> decide(bool allow) async {
           try {
             await journal.resolve(
               request.id,
-              sessionId: sessionId,
+              sessionId: request.sessionId,
               allow: allow,
             );
           } catch (error) {

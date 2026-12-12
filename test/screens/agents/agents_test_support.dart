@@ -60,7 +60,10 @@ Future<GoRouter> pumpChatRoutes(
   required ChatBloc chatBloc,
   required SharedPreferences preferences,
   ToolExecutor? toolExecutor,
+  InvocationJournal? journal,
   GemmaModelBloc? gemmaModelBloc,
+  AgentWorkspaceRepository? workspaces,
+  GoalCoordinator? goals,
   bool settle = true,
 }) async {
   final gemma = gemmaModelBloc ?? MockGemmaModelBloc();
@@ -75,7 +78,11 @@ Future<GoRouter> pumpChatRoutes(
   await tester.pumpWidget(
     MultiRepositoryProvider(
       providers: [
+        if (workspaces != null) RepositoryProvider.value(value: workspaces),
+        if (goals != null) RepositoryProvider.value(value: goals),
         RepositoryProvider<SharedPreferences>.value(value: preferences),
+        if (journal != null)
+          RepositoryProvider<InvocationJournal>.value(value: journal),
         RepositoryProvider<ToolExecutor>.value(
           value: toolExecutor ?? ToolExecutor(),
         ),
@@ -106,12 +113,14 @@ Future<GoRouter> pumpChatRoutes(
 /// active agent `a1` and its stored conversation `c1` ("Release notes").
 class RealChatHarness {
   RealChatHarness._(
+    this.database,
     this.preferences,
     this.settingsBloc,
     this.chatBloc,
     this.tools,
   );
 
+  final AppDatabase database;
   final SharedPreferences preferences;
   final ChatSettingsBloc settingsBloc;
   final ChatBloc chatBloc;
@@ -130,7 +139,7 @@ class RealChatHarness {
     );
     SharedPreferences.setMockInitialValues({'chat_active_agent_id': 'a1'});
     final preferences = await SharedPreferences.getInstance();
-    final database = AppDatabase.forTesting();
+    final database = AppDatabase.forTesting(closeStreamsSynchronously: true);
     final storage = ChatStorageRepository(database);
     final agentRepository = AgentRepository(database);
     final tools = ToolExecutor();
@@ -168,7 +177,13 @@ class RealChatHarness {
           ),
         ),
       );
-      return RealChatHarness._(preferences, settingsBloc, chatBloc, tools);
+      return RealChatHarness._(
+        database,
+        preferences,
+        settingsBloc,
+        chatBloc,
+        tools,
+      );
     });
     addTearDown(() async {
       await tester.runAsync(() async {

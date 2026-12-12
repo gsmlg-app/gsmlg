@@ -536,25 +536,14 @@ class _ChatScreenState extends State<ChatScreen> {
             BlocBuilder<ChatBloc, ChatState>(
               builder: (context, state) {
                 final session = state.conversation;
-                final settings = _sessionSettings(
-                  context.watch<ChatSettingsBloc>().state,
-                );
                 return IconButton(
                   icon: const Icon(Icons.flag_outlined),
                   tooltip: context.l10n.agentGoals,
                   onPressed: session == null
                       ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => GoalScreen(
-                              sessionId: session.id,
-                              agentId:
-                                  session.agentId ?? ChatBloc.unownedAgentId,
-                              config: settings.config,
-                              allowedTools: settings.activeAgent?.allowedTools
-                                  ?.toSet(),
-                            ),
-                          ),
+                      : () => context.pushNamed(
+                          GoalScreen.name,
+                          pathParameters: {'sessionId': session.id},
                         ),
                 );
               },
@@ -567,15 +556,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   tooltip: context.l10n.agentWorkspace,
                   onPressed: conversation == null
                       ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ChatWorkspaceScreen(
-                              agentId:
-                                  conversation.agentId ??
-                                  ChatBloc.unownedAgentId,
-                              sessionId: conversation.id,
-                            ),
-                          ),
+                      : () => context.pushNamed(
+                          ChatWorkspaceScreen.name,
+                          pathParameters: {'sessionId': conversation.id},
                         ),
                 );
               },
@@ -611,7 +594,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         body: Column(
           children: [
-            const ApprovalPanel(),
+            const ApprovalPanel(includeDescendants: true),
             BlocBuilder<ChatSettingsBloc, ChatSettingsState>(
               builder: (context, globalSettings) {
                 context.watch<ChatBloc>();

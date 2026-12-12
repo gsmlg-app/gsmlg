@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app_agent/app_agent.dart';
 import 'package:chat_bloc/chat_bloc.dart';
+import 'package:app_database/app_database.dart';
 import 'package:agent_runtime/agent_runtime.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,6 +14,64 @@ const _remoteConfig = ModelConfig(
     remoteModel: 'model');
 
 void main() {
+  test(
+      'an external settled turn refreshes the cached transcript without changing selection',
+      () async {
+    final database = AppDatabase.forTesting();
+    final storage = ChatStorageRepository(database);
+    final runner = _Runner([]);
+    final coordinator = RunCoordinator(database, runner);
+    final bloc = ChatBloc(
+        gemmaRepository: _Local([]),
+        remoteRepository: _Remote(),
+        storageRepository: storage,
+        agentRepository: AgentRepository(database),
+        toolExecutor: ToolExecutor(),
+        agentRunner: coordinator);
+    addTearDown(() async {
+      await bloc.close();
+      await coordinator.close();
+      await runner.close();
+      await database.close();
+    });
+    for (final id in ['a', 'b']) {
+      await storage
+          .saveConversation(Conversation.create(id: id, agentId: 'agent'));
+      final selected = _wait(bloc, (s) => s.conversation?.id == id);
+      bloc.add(ChatLoadConversation(id: id));
+      await selected;
+    }
+    final started = runner.starts.stream.first;
+    await coordinator.submit(
+        runId: 'external',
+        sessionId: 'a',
+        agentId: 'agent',
+        modelConfig: _remoteConfig,
+        historyMessages: const [],
+        userPrompt: 'Host question');
+    await started;
+    await storage.saveMessage(AssistantMessage(
+        id: 'answer',
+        conversationId: 'a',
+        content: 'Host answer',
+        timestamp: DateTime.now()));
+    final synced = _wait(
+        bloc,
+        (s) => s
+            .sessionFor('a')!
+            .conversation
+            .messages
+            .any((m) => m.id == 'answer'));
+    runner.runs['a']!.add(AgentRunCompletedEvent(
+        runId: 'external', sessionId: 'a', finalResponse: null));
+    await synced;
+    expect(bloc.state.conversation?.id, 'b');
+    final selected = _wait(bloc, (s) => s.conversation?.id == 'a');
+    bloc.add(const ChatLoadConversation(id: 'a'));
+    expect((await selected).conversation!.messages.map((m) => m.content),
+        ['Host question', 'Host answer']);
+  });
+
   test('runs go through the AgentRunner with the owning agent id', () async {
     final f = _Fixture(agents: [
       AgentDefinition(

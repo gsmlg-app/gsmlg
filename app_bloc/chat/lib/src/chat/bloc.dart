@@ -47,6 +47,16 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     on<ChatRenameConversation>(_onRenameConversation);
     _initLifecycleListener();
     on<ChatLoadConversation>(_onLoadConversation);
+    on<_ChatRefreshTranscript>(_refreshTranscript);
+    if (agentRunner is RunCoordinator) {
+      _settlements = agentRunner.settledRuns.listen((run) {
+        if (!_closing &&
+            state.sessions.containsKey(run.sessionId) &&
+            _tasks[run.sessionId]?.runId != run.runId) {
+          _invalidateTranscript(run.sessionId);
+        }
+      });
+    }
     on<ChatNewConversation>(_onNewConversation);
     on<ChatUpdateDraft>(_onUpdateDraft);
     on<ChatConfigureSession>(_onConfigureSession);
@@ -97,6 +107,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   final _uuid = const Uuid();
   final _tasks = <String, _GenerationTask>{};
   late final StreamSubscription<LocalInferenceActivity> _inferenceActivity;
+  StreamSubscription<({String sessionId, String runId})>? _settlements;
+  final _pendingTranscripts = <String, Object>{};
+
   final _mutating = <String>{};
   final _deferredDeletes = <String>{};
   final _deleted = <String>{};
@@ -146,6 +159,51 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         drafts: drafts,
         selectId: select ? id : null,
         history: updateHistory ? _historyWith(session.conversation) : null);
+    if (!session.isBusy && _pendingTranscripts.containsKey(id)) {
+      add(_ChatRefreshTranscript(id));
+    }
+  }
+
+  void _invalidateTranscript(String id) {
+    _pendingTranscripts[id] = Object();
+    if (state.sessions[id]?.isBusy == false) add(_ChatRefreshTranscript(id));
+  }
+
+  Future<void> _refreshTranscript(
+      _ChatRefreshTranscript event, Emitter<ChatState> emit) async {
+    final id = event.id;
+    final token = _pendingTranscripts[id];
+    if (token == null ||
+        state.sessions[id]?.isBusy != false ||
+        _deleted.contains(id)) {
+      return;
+    }
+    Conversation? stored;
+    try {
+      stored = await _storageRepository.loadConversation(id);
+    } catch (error) {
+      if (!_closing && _pendingTranscripts[id] == token) {
+        final current = state.sessions[id];
+        if (current != null && !current.isBusy) {
+          _pendingTranscripts.remove(id);
+          _putSession(
+              current.copyWith(
+                  errorMessage: 'Failed to load conversation: $error'),
+              emit);
+        }
+      }
+      return;
+    }
+    if (_closing || _pendingTranscripts[id] != token) return;
+    final session = state.sessions[id];
+    if (session?.isBusy == true) {
+      // Retry when the foreground run settles.
+      return;
+    }
+    _pendingTranscripts.remove(id);
+    if (session == null || stored == null || _deleted.contains(id)) return;
+    _putSession(session.copyWith(conversation: stored), emit,
+        updateHistory: true);
   }
 
   List<Conversation> _historyWith(Conversation conversation) {
@@ -161,6 +219,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     if (_deleted.contains(event.id)) return;
     final cached = state.sessions[event.id];
     if (cached != null) {
+      if (_agentRunner is RunCoordinator && !cached.isBusy) {
+        _pendingTranscripts[event.id] = Object();
+      }
       _putSession(cached.copyWith(hasUnreadResponse: false), emit,
           select: true);
       return;
@@ -1866,6 +1927,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   @override
   Future<void> close() async {
     _closing = true;
+    await _settlements?.cancel();
+    _pendingTranscripts.clear();
     await _inferenceActivity.cancel();
     ++_titleEpoch;
     _lifecycleListener?.dispose();

@@ -12,6 +12,9 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform, kIsWeb;
 
 class GoalScreen extends StatefulWidget {
+  static const name = 'ChatGoals';
+  static const path = 'sessions/:sessionId/goals';
+
   const GoalScreen({
     super.key,
     required this.sessionId,
