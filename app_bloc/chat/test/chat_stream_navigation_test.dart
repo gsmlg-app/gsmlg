@@ -15,7 +15,8 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     final storedConfig = const BackplaneSettings(accountId: 1).modelConfig(
         'chosen-model',
-        base: const ModelConfig(temperature: 0.35));
+        base: const ModelConfig(
+            temperature: 0.35, remoteThinkingEffort: RemoteThinkingEffort.max));
     await preferences.setString('backplane_settings',
         jsonEncode(const BackplaneSettings(accountId: 1).toJson()));
     await preferences.setString('chat_active_agent_id', 'agent-1');
@@ -67,6 +68,7 @@ void main() {
     expect(first.remoteAccountId, 1);
     expect(first.remoteBaseUrl, 'https://backplane.gsmlg.net/v1');
     expect(first.temperature, 0.35);
+    expect(first.remoteThinkingEffort, RemoteThinkingEffort.max);
     expect(first.managedRemoteId, 'backplane');
 
     await preferences.setString(
@@ -82,6 +84,7 @@ void main() {
     expect(second.remoteApiType, RemoteLlmApiType.openAiChatCompletions);
     expect(second.remoteModel, 'chosen-model');
     expect(second.temperature, 0.35);
+    expect(second.remoteThinkingEffort, RemoteThinkingEffort.max);
     expect(second.remoteUsesDummyToken, isFalse);
 
     service.accountMissing = true;
@@ -450,6 +453,10 @@ class _FakeBackplaneService implements BackplaneServiceRepository {
 }
 
 class _FakeChatStorageRepository implements ChatStorageRepository {
+  // This in-memory store has no legacy execution records.
+  @override
+  Future<void> redactLegacyOrphans() async {}
+
   @override
   Future<bool> updateAutomaticTitle(
           Conversation snapshot, String title) async =>

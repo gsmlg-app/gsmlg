@@ -408,9 +408,19 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     if (owner != null && conversation.agentId == null) {
       conversation = conversation.copyWith(agentId: owner);
     }
+    // A send can arrive with a different active agent. Only take the
+    // composer's effort from the owner of this conversation.
+    final ownerConfig = session.agentId == owner ? session.config : null;
+    final selection = agentId == null || agentId == owner
+        ? config ?? ownerConfig
+        : ownerConfig;
     final task = _GenerationTask(
         id: id,
         runId: _uuid.v4(),
+        remoteThinkingEffort:
+            selection?.inferenceMode == ChatInferenceMode.remote
+                ? selection!.remoteThinkingEffort
+                : null,
         thinkingEnabled: session.thinkingEnabled ?? false,
         systemPrompt: session.config == null
             ? conversation.systemPrompt
@@ -1906,20 +1916,21 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         .modelConfig(agentConfig.remoteModel, base: config);
   }
 
-  /// Runs use the owning agent's config, instructions, thinking and tool
-  /// allow-list (null = all tools). Without a stored owner the session's
-  /// settings apply unchanged.
+  /// Refresh the owner's model, instructions and tools without resetting
+  /// the remote thinking effort chosen for this conversation.
   Future<void> _applyOwner(_GenerationTask task) async {
     final id = task.agentId;
     final agent = id == null ? null : await _agentRepository.get(id);
     task.allowedTools = agent?.allowedTools?.toSet();
     if (agent == null) return;
     final config = agent.config;
-    // A local agent without a model runs on the model the screen resolved.
-    task.config = config.inferenceMode == ChatInferenceMode.local &&
-            config.localModelId == null
-        ? config.copyWith(localModelId: task.config?.localModelId)
-        : config;
+    task.config = switch (config.inferenceMode) {
+      ChatInferenceMode.remote =>
+        config.copyWith(remoteThinkingEffort: task.remoteThinkingEffort),
+      ChatInferenceMode.local when config.localModelId == null =>
+        config.copyWith(localModelId: task.config?.localModelId),
+      ChatInferenceMode.local => config,
+    };
     task.systemPrompt = agent.instructions;
     task.thinkingEnabled = agent.thinkingEnabled;
   }
@@ -1956,11 +1967,13 @@ class _GenerationTask {
       required this.conversation,
       required this.config,
       required this.tools,
+      this.remoteThinkingEffort,
       required this.thinkingEnabled,
       required this.systemPrompt,
       this.agentId});
   final String id;
   final String? agentId;
+  final RemoteThinkingEffort? remoteThinkingEffort;
   Set<String>? allowedTools;
   final String runId;
   RunApprovalPolicy approvalPolicy = RunApprovalPolicy.ask;

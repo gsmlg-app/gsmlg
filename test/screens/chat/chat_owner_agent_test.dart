@@ -164,6 +164,55 @@ void main() {
     await tester.pump(Duration.zero);
   }, timeout: const Timeout(Duration(seconds: 20)));
 
+  testWidgets('sending keeps the effort picked in the conversation composer', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.pump(tester, '/chat/conversation?id=c2');
+    await h.settle(
+      tester,
+      () =>
+          h.chatBloc.state.conversation?.id == 'c2' &&
+          h.settingsBloc.state.activeAgentId == 'b2',
+    );
+
+    await tester.tap(find.byTooltip('Thinking: Off'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Max').last);
+    await tester.pumpAndSettle();
+    await h.settle(
+      tester,
+      () => inputBar(tester).thinkingEffort == RemoteThinkingEffort.max,
+    );
+    expect(
+      h.chatBloc.state.currentSession!.config!.remoteThinkingEffort,
+      RemoteThinkingEffort.max,
+    );
+    expect(inputBar(tester).thinkingEffort, RemoteThinkingEffort.max);
+
+    await tester.tapAt(const Offset(10, 150));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'Review this');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    await h.settle(
+      tester,
+      () =>
+          h.chatBloc.state.messages.whereType<UserMessage>().isNotEmpty &&
+          !h.chatBloc.state.isBusy,
+    );
+    expect(
+      h.chatBloc.state.messages.whereType<UserMessage>().single.content,
+      'Review this',
+    );
+    expect(find.byTooltip('Thinking: Max'), findsOneWidget);
+    expect(
+      h.settingsBloc.state.config.remoteThinkingEffort,
+      RemoteThinkingEffort.off,
+    );
+  });
+
   testWidgets('opening another agent\'s session makes its owner active', (
     tester,
   ) async {

@@ -91,6 +91,74 @@ void main() {
     expect(f.runner.runs['b']!.agentId, ChatBloc.unownedAgentId);
   });
 
+  test('remote effort stays with the session across sends and regeneration',
+      () async {
+    final defaults = _remoteConfig.copyWith(
+        remoteProvider: RemoteLlmProvider.deepSeek,
+        remoteThinkingEffort: RemoteThinkingEffort.high);
+    final f = _Fixture(agents: [
+      AgentDefinition(
+          id: 'x',
+          name: 'X',
+          config: defaults,
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026)),
+    ]);
+    addTearDown(f.close);
+    for (final id in ['a', 'b']) {
+      await f.storage
+          .saveConversation(Conversation.create(id: id, agentId: 'x'));
+    }
+    await f.sendAndWait(
+        const ChatLoadConversation(id: 'a'), (s) => s.conversation?.id == 'a');
+
+    Future<void> select(RemoteThinkingEffort effort) => f.sendAndWait(
+        ChatConfigureSession(
+            conversationId: 'a',
+            agentId: 'x',
+            config: defaults.copyWith(remoteThinkingEffort: effort),
+            thinkingEnabled: effort != RemoteThinkingEffort.off),
+        (s) => s.sessionFor('a')?.config?.remoteThinkingEffort == effort);
+
+    Future<void> run(ChatEvent event, RemoteThinkingEffort effort) async {
+      await f.sendAndWait(
+          event,
+          (s) =>
+              s.status == ChatStatus.streaming || s.status == ChatStatus.error);
+      expect(f.bloc.state.status, ChatStatus.streaming,
+          reason: f.bloc.state.errorMessage);
+      final run = f.runner.runs['a']!;
+      expect(run.config.remoteThinkingEffort, effort);
+      expect(
+          f.bloc.state.sessionFor('a')!.config!.remoteThinkingEffort, effort);
+      final done =
+          _wait(f.bloc, (s) => s.sessionFor('a')?.status == ChatStatus.ready);
+      run.add(ModelChunkReceivedEvent(
+          runId: run.runId, sessionId: 'a', turnIndex: 0, textChunk: 'ok'));
+      run.add(AgentRunCompletedEvent(
+          runId: run.runId, sessionId: 'a', finalResponse: null));
+      await done;
+      expect(
+          f.bloc.state.sessionFor('a')!.config!.remoteThinkingEffort, effort);
+    }
+
+    await select(RemoteThinkingEffort.max);
+    await run(
+        const ChatSendMessage(content: 'first'), RemoteThinkingEffort.max);
+    await run(const ChatSendMessage(content: 'next'), RemoteThinkingEffort.max);
+    await run(
+        const ChatSendMessage(
+            content: 'other active agent', agentId: 'y', config: _remoteConfig),
+        RemoteThinkingEffort.max);
+    await run(const ChatRegenerateResponse(), RemoteThinkingEffort.max);
+    await select(RemoteThinkingEffort.off);
+    await run(
+        const ChatSendMessage(content: 'disable'), RemoteThinkingEffort.off);
+    await f.start('b');
+    expect(f.runner.runs['b']!.config.remoteThinkingEffort,
+        RemoteThinkingEffort.high);
+  });
+
   test('a local owner without a model keeps the screen-resolved model id',
       () async {
     final f = _Fixture(agents: [
@@ -471,6 +539,11 @@ class _Storage implements ChatStorageRepository {
   @override
   Future<void> deleteAgentState(String sessionId) async {
     agentStates.remove(sessionId);
+  }
+
+  @override
+  Future<void> deleteMessage(String id) async {
+    messages.remove(id);
   }
 
   Completer<void>? blockAssistant;
