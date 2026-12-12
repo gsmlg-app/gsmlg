@@ -4,6 +4,8 @@
 
 Open a conversation and select **Workspace** from its toolbar. On desktop, **Choose project folder** grants that conversation access to the selected directory. The panel shows the host and root, applicable project instructions, files, artifacts and retained processes. On iOS and Android, **Use app workspace** selects an application-owned directory for the agent.
 
+On macOS the picker saves an app-scoped bookmark so the host can reopen the project after relaunch. If macOS can no longer resolve the grant, open **Workspace** and select the original folder again.
+
 - Open a text file to inspect or edit it. The editor and Agent file tools check the revision observed at read time. If another writer changes the file, reopen it and review both versions before saving. Large previews are read-only.
 - Use **git status** and **git diff** to inspect a desktop project. The diff includes staged and working-tree changes. Git queries have time and output limits.
 - Select an artifact to preview it. On desktop, the download action writes a new file at a location you select. Artifact records keep the originating agent, session, workspace, run and tool invocation.
@@ -19,7 +21,7 @@ Open **Workspace** and expand a process to see its command, status, recent stdou
 | Task | An authorized subsequent run of the same active goal can continue reading or writing the job. Goal cleanup stops it. |
 | Session | Enable the session job switch before requesting this lifetime. The job can outlive its originating run. Revoking this permission or disconnecting the workspace stops the corresponding live jobs. |
 
-Output is stored in ordered chunks with a cursor and a 32 MiB cap per retained job. After an unexpected host exit, the next host retains the old log and reports an unfinished job as **Unknown**. A stored identifier cannot signal or reconnect to a process.
+Output is stored in ordered chunks with a cursor and a 32 MiB cap per retained job. After an unexpected host exit, the next host retains the old log and marks an unfinished job **Unknown** before it resumes goals waiting for that job. A stored identifier cannot signal or reconnect to a process.
 
 | Platform | Close and restore | Explicit shutdown |
 | --- | --- | --- |
@@ -39,7 +41,7 @@ Explicit shutdown awaits the Gateway, scheduler, agent runtime and owned process
 
 ## Read, schedule and review
 
-The remote project browser uses the host's workspace file policy. Open a directory or file, or preview an artifact. To ask about a particular document, select it, enter a task message and choose **Start task** or **Queue for later**. The host displays the requested action for local review. The read-task profile captures a bounded excerpt and uses the locally selected on-device model with an empty tool allowlist and cloud fallback disabled.
+The remote project browser uses the host's workspace file policy. Open a directory or file, or preview an artifact. To ask about a particular document, select it, enter a task message and choose **Start task** or **Queue for later**. The host displays the requested action for local review. The read-task profile captures a bounded excerpt and uses the locally selected on-device model with an empty tool allowlist and cloud fallback disabled. Each approved document question runs in a private session. The paired conversation authorizes access, and the requesting device can read the answer from its run.
 
 The remote view shows run status, responses, tasks, pending approvals, artifacts, schedules and submitted requests. It can request a stop or steering change for its own read task. To steer an active read task, the host stops that run and submits the revised question as a new bounded run. A failed or cancelled original read task can be resubmitted using its approved source and prompt. For a bound persistent goal, pause, interrupt and cancel use the goal revision selected by the client. A changed revision requires a fresh request.
 

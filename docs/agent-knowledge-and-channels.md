@@ -24,7 +24,7 @@ The host pools initialized MCP connections by scope and resolved configuration. 
 
 ## Desktop schedules
 
-In the conversation’s Automation screen, choose Once, Interval or Cron. A one-time start uses ISO 8601 with an explicit UTC offset. Cron expressions use the selected IANA time zone. Settings include active hours, catch-up after sleep, overlap, timeout, zero to three inference retries and reuse of the current conversation. A fresh private session is the default. Recent occurrences and notification status appear under each schedule.
+In the conversation’s Automation screen, choose Once, Interval or Cron. A one-time start uses ISO 8601 with an explicit UTC offset. Cron expressions use the selected IANA time zone. When both day fields are restricted, either field can match. For example, `0 9 1 * 1` runs at 09:00 each Monday and on the first day of each month. Settings include active hours, catch-up after sleep, overlap, timeout, zero to three inference retries and reuse of the current conversation. A fresh private session is the default. Recent occurrences and notification status appear under each schedule.
 
 A missed series catches up once. All retries share the original occurrence and deadline. An inference failure is eligible only before the first tool invocation. Delivery retries use the saved result, up to five attempts. Each notification has a durable claim to keep simultaneous wakes from sending it twice. A provider that accepted a message immediately before a crash may receive a retry after the claim expires.
 

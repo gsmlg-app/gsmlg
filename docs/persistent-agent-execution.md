@@ -6,7 +6,7 @@ The implementation starts from a clean main at e491715b2f9590cad34eeb8edcb7c78b8
 
 | Stage | Implementation in this branch | Verification |
 | --- | --- | --- |
-| M0 | Scoped memory writes, new execution tables and incremental migration from schema 24 through 27. | Populated v24 fixture, earlier schema upgrades, fresh database, old chat and terminal records. |
+| M0 | Scoped memory writes, new execution tables and incremental migration from schema 24 through 28. | Populated v24 fixture, earlier schema upgrades, fresh database, old chat and terminal records. |
 | M1 | A control plane independent of Flutter owns commands, observer replay, session claims, service ports and inference admission. | Real worker isolates, on-disk restart faults and concurrent native generations with a counted backend. |
 | M2 | Separate agent and project roots, revision-checked edits, bounded artifacts, process ownership and invocation approvals. | Real project files, subprocesses, detached observers, a 31-second approval and a late conflicting save from Toolbox Editor. |
 | M3 | A durable goal can run several attempts, revise its plan, wait on an identified activity and respond to user commands. Parent and child have distinct sessions. | Goal, child-scope, recovery and desktop workflow tests. Only a parked goal can receive a local contract revision. |
@@ -94,7 +94,15 @@ Run the mobile fixture on an isolated device with `flutter test --no-pub -d <dev
 
 The source baseline is `e491715b`. Database and memory migration commits are `5ed65169`, `5935d4ed`, `0caf6f9c` and `ffc5b09a`. Workspace execution is in `44711325`, model and context control in `c508dded`, knowledge and MCP in `fe8b400d`, coordinator and child ownership in `526af28e`, and scheduling and Gateway in `95ab052d`. Local contract revisions and stagnant retry control are in `2bff67ef`. UI and native window controls are in `d8109d70`. Integration fixes and review regressions are in `f172b479`. Full artifact checksum verification is in `91cb27bc`. Language coverage and user-facing status translations are in `ed4827bc` and `13bd4fa2`. Run `git log --oneline e491715b..feat/persistent-agent-goals` for follow-up integration and regression commits. See [Workspace and remote access](agent-workspace-and-remote.md) for pairing, protocol, window controls and job limits and [Agent knowledge and channels](agent-knowledge-and-channels.md) for setup, versioning and delivery recovery.
 
-### Verification counts
+### Conversation and run storage in schema 28
+
+Run requests reference immutable, session-owned history nodes. Each appended message shares the preceding chain across runs. Older requests retain their inline decoding and retry identity. Fresh automation sessions and Gateway document sessions have an internal owner and stay out of chat history. Explicitly reusing a conversation keeps the scheduled turn visible there.
+
+Deleting a conversation redacts its execution requests and removes replay events, history snapshots and private artifact metadata for its owned sessions. The host retries pending private artifact file deletions on startup. Files exported to a project or another user-chosen destination have their own lifetime.
+
+The schema 28 review was verified against `30081d15` plus the working-tree fixes. The full Agent package passed 309 tests in a serial run with the bundled GGUF model and native library. The conditional disabled-build case passed in its separate three-test suite. The database, Chat BLoC, provider and Chat/Agents/Editor screen suites passed 20, 90, 6 and 124 tests respectively. The macOS desktop goal integration passed. A signed sandbox probe used the production bookmark bridge across two processes, and a vision fixture received a byte-identical PNG. The interactive folder picker and live vision-model interpretation were outside these checks.
+
+### Verification counts before the schema 28 review fixes
 
 | Check | Result |
 | --- | --- |
