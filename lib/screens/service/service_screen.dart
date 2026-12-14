@@ -128,6 +128,17 @@ class ServiceScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                AppGridTile(
+                  onTap: () => context.menuGo('/service/gao-knowledge'),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.library_books_outlined, size: 48),
+                      const SizedBox(height: 8),
+                      Text(context.l10n.knowledgeTitle),
+                    ],
+                  ),
+                ),
               ],
             ),
           ],

@@ -3,6 +3,7 @@ import 'package:gsmlg/screens/service/audio/audio_screen.dart';
 import 'package:gsmlg/screens/service/domain/add_zone_screen.dart';
 import 'package:gsmlg/screens/service/domain/domain_screen.dart';
 import 'package:gsmlg/screens/service/domain/zone_detail_screen.dart';
+import 'package:gsmlg/screens/service/gao_knowledge/gao_knowledge_screen.dart';
 import 'package:gsmlg/screens/service/github/github_repo_screen.dart';
 import 'package:gsmlg/screens/service/github/github_screen.dart';
 import 'package:gsmlg/screens/service/service_screen.dart';
@@ -21,6 +22,28 @@ GoRoute serviceRoutes() {
       );
     },
     routes: [
+      GoRoute(
+        name: GaoKnowledgeScreen.name,
+        path: GaoKnowledgeScreen.path,
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          restorationId: state.pageKey.value,
+          child: const GaoKnowledgeScreen(),
+        ),
+        routes: [
+          GoRoute(
+            name: GaoKnowledgeScreen.bundleName,
+            path: ':replicaId',
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              restorationId: state.pageKey.value,
+              child: GaoKnowledgeScreen(
+                replicaId: state.pathParameters['replicaId']!,
+              ),
+            ),
+          ),
+        ],
+      ),
       GoRoute(
         name: DomainScreen.name,
         path: DomainScreen.path,

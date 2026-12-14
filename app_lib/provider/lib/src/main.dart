@@ -10,6 +10,8 @@ import 'dart:isolate' show SendPort;
 import 'package:app_database/app_database.dart';
 import 'package:app_duckdb/app_duckdb.dart' show LogStore;
 import 'package:app_editor/app_editor.dart';
+import 'package:app_knowledge/app_knowledge.dart';
+import 'package:knowledge_bloc/knowledge_bloc.dart';
 import 'package:app_secure_storage/app_secure_storage.dart';
 import 'package:audio_bloc/audio_bloc.dart';
 import 'package:auth_bloc/auth_bloc.dart';
@@ -112,6 +114,12 @@ class MainProvider extends StatelessWidget {
         RepositoryProvider<IsolateHub>.value(value: hub),
         RepositoryProvider<LogStore>.value(value: logStore),
         RepositoryProvider<VaultRepository>(create: (context) => vault),
+        RepositoryProvider<KnowledgeRepository>(
+          lazy: false,
+          create: (_) =>
+              KnowledgeRepository(database: database, vault: vault)..start(),
+          dispose: (repository) => repository.dispose(),
+        ),
         RepositoryProvider<GemmaRepository>(
           create: (context) => GemmaRepository(),
         ),
@@ -244,6 +252,10 @@ class MainProvider extends StatelessWidget {
           BlocProvider<NavigationBloc>(create: (context) => NavigationBloc()),
           BlocProvider<DmThemeBloc>(
             create: (context) => DmThemeBloc(prefs: sharedPrefs),
+          ),
+          BlocProvider<KnowledgeBloc>(
+            create: (context) =>
+                KnowledgeBloc(repository: context.read<KnowledgeRepository>()),
           ),
           BlocProvider<AuthBloc>(create: (context) => AuthBloc()),
           BlocProvider<WhoisBloc>(create: (context) => WhoisBloc(database)),

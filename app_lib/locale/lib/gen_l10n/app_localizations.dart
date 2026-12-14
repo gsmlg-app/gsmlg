@@ -4584,6 +4584,366 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore version'**
   String get agentLearningRollback;
+
+  /// No description provided for @knowledgeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GaoKnowledge'**
+  String get knowledgeTitle;
+
+  /// No description provided for @knowledgeIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a bundle to download all its files, edit them offline and sync changes across devices.'**
+  String get knowledgeIntro;
+
+  /// No description provided for @knowledgeAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add connection'**
+  String get knowledgeAdd;
+
+  /// No description provided for @knowledgeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection name'**
+  String get knowledgeName;
+
+  /// No description provided for @knowledgeBundle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bundle ID'**
+  String get knowledgeBundle;
+
+  /// No description provided for @knowledgeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin URL'**
+  String get knowledgeAdmin;
+
+  /// No description provided for @knowledgeS3.
+  ///
+  /// In en, this message translates to:
+  /// **'S3 endpoint'**
+  String get knowledgeS3;
+
+  /// No description provided for @knowledgeToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync token'**
+  String get knowledgeToken;
+
+  /// No description provided for @knowledgeAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'S3 access key ID'**
+  String get knowledgeAccess;
+
+  /// No description provided for @knowledgeSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'S3 secret key'**
+  String get knowledgeSecret;
+
+  /// No description provided for @knowledgeAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback endpoints and mTLS'**
+  String get knowledgeAdvanced;
+
+  /// No description provided for @knowledgeFallbackAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback Admin URL'**
+  String get knowledgeFallbackAdmin;
+
+  /// No description provided for @knowledgeFallbackS3.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback S3 endpoint'**
+  String get knowledgeFallbackS3;
+
+  /// No description provided for @knowledgeCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Client certificate (PEM)'**
+  String get knowledgeCertificate;
+
+  /// No description provided for @knowledgePrivateKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Client private key (PEM)'**
+  String get knowledgePrivateKey;
+
+  /// No description provided for @knowledgePair.
+  ///
+  /// In en, this message translates to:
+  /// **'Provide both endpoints or both certificate files together.'**
+  String get knowledgePair;
+
+  /// No description provided for @knowledgeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This field is required.'**
+  String get knowledgeRequired;
+
+  /// No description provided for @knowledgeCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Update credentials'**
+  String get knowledgeCredentials;
+
+  /// No description provided for @knowledgeDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get knowledgeDisconnect;
+
+  /// No description provided for @knowledgeDisconnectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the credentials and stop syncing? Local files and pending changes will stay on this device.'**
+  String get knowledgeDisconnectHint;
+
+  /// No description provided for @knowledgeDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get knowledgeDisconnected;
+
+  /// No description provided for @knowledgeSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get knowledgeSync;
+
+  /// No description provided for @knowledgeSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get knowledgeSyncing;
+
+  /// No description provided for @knowledgePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get knowledgePaused;
+
+  /// No description provided for @knowledgeReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Available offline'**
+  String get knowledgeReady;
+
+  /// No description provided for @knowledgeSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced at last check'**
+  String get knowledgeSynced;
+
+  /// No description provided for @knowledgeLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last check · {time}'**
+  String knowledgeLast(String time);
+
+  /// No description provided for @knowledgeInventory.
+  ///
+  /// In en, this message translates to:
+  /// **'Inventory'**
+  String get knowledgeInventory;
+
+  /// No description provided for @knowledgeVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get knowledgeVerified;
+
+  /// No description provided for @knowledgeUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Not verified'**
+  String get knowledgeUnverified;
+
+  /// No description provided for @knowledgePages.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading inventory · {count} pages'**
+  String knowledgePages(int count);
+
+  /// No description provided for @knowledgeFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get knowledgeFiles;
+
+  /// No description provided for @knowledgePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending uploads'**
+  String get knowledgePending;
+
+  /// No description provided for @knowledgeUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting confirmation'**
+  String get knowledgeUncertain;
+
+  /// No description provided for @knowledgeConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts'**
+  String get knowledgeConflicts;
+
+  /// No description provided for @knowledgeWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for download'**
+  String get knowledgeWaiting;
+
+  /// No description provided for @knowledgeEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No files here yet.'**
+  String get knowledgeEmpty;
+
+  /// No description provided for @knowledgeNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New text file'**
+  String get knowledgeNew;
+
+  /// No description provided for @knowledgePath.
+  ///
+  /// In en, this message translates to:
+  /// **'Bundle-relative path'**
+  String get knowledgePath;
+
+  /// No description provided for @knowledgeImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import file'**
+  String get knowledgeImport;
+
+  /// No description provided for @knowledgeReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace from file'**
+  String get knowledgeReplace;
+
+  /// No description provided for @knowledgeExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export file'**
+  String get knowledgeExport;
+
+  /// No description provided for @knowledgeRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename or move'**
+  String get knowledgeRename;
+
+  /// No description provided for @knowledgeConfirmDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {path}? This change will sync to other devices.'**
+  String knowledgeConfirmDelete(String path);
+
+  /// No description provided for @knowledgeConfirmReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace {path} with the selected file?'**
+  String knowledgeConfirmReplace(String path);
+
+  /// No description provided for @knowledgeDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get knowledgeDeleted;
+
+  /// No description provided for @knowledgeCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Review conflict'**
+  String get knowledgeCompare;
+
+  /// No description provided for @knowledgeLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get knowledgeLocal;
+
+  /// No description provided for @knowledgeRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'On the server'**
+  String get knowledgeRemote;
+
+  /// No description provided for @knowledgeKeepLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep local'**
+  String get knowledgeKeepLocal;
+
+  /// No description provided for @knowledgeKeepRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Use remote'**
+  String get knowledgeKeepRemote;
+
+  /// No description provided for @knowledgeKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get knowledgeKeepBoth;
+
+  /// No description provided for @knowledgeBinary.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview unavailable. Export this file to open it in another app.'**
+  String get knowledgeBinary;
+
+  /// No description provided for @knowledgeError.
+  ///
+  /// In en, this message translates to:
+  /// **'The operation failed. Check your connection and local storage, then try again.'**
+  String get knowledgeError;
+
+  /// No description provided for @knowledgeErrorCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync needs attention · {code}'**
+  String knowledgeErrorCode(String code);
+
+  /// No description provided for @knowledgeStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The file changed. Reopen it or save your edits under another name.'**
+  String get knowledgeStale;
+
+  /// No description provided for @knowledgeInvalidPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an unused relative path without hidden names or empty segments.'**
+  String get knowledgeInvalidPath;
+
+  /// No description provided for @knowledgeInvalidConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the bundle ID, credentials and endpoint URLs. Use HTTPS for remote connections.'**
+  String get knowledgeInvalidConnection;
+
+  /// No description provided for @knowledgeOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · local changes are kept'**
+  String get knowledgeOffline;
+
+  /// No description provided for @knowledgeScopeChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Account or storage changed. Verify the original credentials or create a separate connection.'**
+  String get knowledgeScopeChanged;
 }
 
 class _AppLocalizationsDelegate

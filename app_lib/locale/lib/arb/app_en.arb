@@ -1114,5 +1114,100 @@
   "agentLearningDismiss": "Dismiss",
   "agentLearningLock": "Lock",
   "agentLearningUnlock": "Unlock",
-  "agentLearningRollback": "Restore version"
+  "agentLearningRollback": "Restore version",
+  "knowledgeTitle": "GaoKnowledge",
+  "knowledgeIntro": "Connect a bundle to download all its files, edit them offline and sync changes across devices.",
+  "knowledgeAdd": "Add connection",
+  "knowledgeName": "Connection name",
+  "knowledgeBundle": "Bundle ID",
+  "knowledgeAdmin": "Admin URL",
+  "knowledgeS3": "S3 endpoint",
+  "knowledgeToken": "Sync token",
+  "knowledgeAccess": "S3 access key ID",
+  "knowledgeSecret": "S3 secret key",
+  "knowledgeAdvanced": "Fallback endpoints and mTLS",
+  "knowledgeFallbackAdmin": "Fallback Admin URL",
+  "knowledgeFallbackS3": "Fallback S3 endpoint",
+  "knowledgeCertificate": "Client certificate (PEM)",
+  "knowledgePrivateKey": "Client private key (PEM)",
+  "knowledgePair": "Provide both endpoints or both certificate files together.",
+  "knowledgeRequired": "This field is required.",
+  "knowledgeCredentials": "Update credentials",
+  "knowledgeDisconnect": "Disconnect",
+  "knowledgeDisconnectHint": "Remove the credentials and stop syncing? Local files and pending changes will stay on this device.",
+  "knowledgeDisconnected": "Disconnected",
+  "knowledgeSync": "Sync now",
+  "knowledgeSyncing": "Syncing…",
+  "knowledgePaused": "Paused",
+  "knowledgeReady": "Available offline",
+  "knowledgeSynced": "Synced at last check",
+  "knowledgeLast": "Last check · {time}",
+  "@knowledgeLast": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "knowledgeInventory": "Inventory",
+  "knowledgeVerified": "Verified",
+  "knowledgeUnverified": "Not verified",
+  "knowledgePages": "Reading inventory · {count} pages",
+  "@knowledgePages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "knowledgeFiles": "Files",
+  "knowledgePending": "Pending uploads",
+  "knowledgeUncertain": "Awaiting confirmation",
+  "knowledgeConflicts": "Conflicts",
+  "knowledgeWaiting": "Waiting for download",
+  "knowledgeEmpty": "No files here yet.",
+  "knowledgeNew": "New text file",
+  "knowledgePath": "Bundle-relative path",
+  "knowledgeImport": "Import file",
+  "knowledgeReplace": "Replace from file",
+  "knowledgeExport": "Export file",
+  "knowledgeRename": "Rename or move",
+  "knowledgeConfirmDelete": "Delete {path}? This change will sync to other devices.",
+  "@knowledgeConfirmDelete": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "knowledgeConfirmReplace": "Replace {path} with the selected file?",
+  "@knowledgeConfirmReplace": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "knowledgeDeleted": "Deleted",
+  "knowledgeCompare": "Review conflict",
+  "knowledgeLocal": "On this device",
+  "knowledgeRemote": "On the server",
+  "knowledgeKeepLocal": "Keep local",
+  "knowledgeKeepRemote": "Use remote",
+  "knowledgeKeepBoth": "Keep both",
+  "knowledgeBinary": "Preview unavailable. Export this file to open it in another app.",
+  "knowledgeError": "The operation failed. Check your connection and local storage, then try again.",
+  "knowledgeErrorCode": "Sync needs attention · {code}",
+  "@knowledgeErrorCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "knowledgeStale": "The file changed. Reopen it or save your edits under another name.",
+  "knowledgeInvalidPath": "Choose an unused relative path without hidden names or empty segments.",
+  "knowledgeInvalidConnection": "Check the bundle ID, credentials and endpoint URLs. Use HTTPS for remote connections.",
+  "knowledgeOffline": "Offline · local changes are kept",
+  "knowledgeScopeChanged": "Account or storage changed. Verify the original credentials or create a separate connection."
 }

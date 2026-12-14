@@ -35,6 +35,8 @@ dependencies:
   monitor_bloc: any
   tts_dataset_bloc: any
   app_database: any
+  app_knowledge: any
+  knowledge_bloc: any
   app_duckdb: any
   isolate_orchestrator: any
   app_secure_storage: any

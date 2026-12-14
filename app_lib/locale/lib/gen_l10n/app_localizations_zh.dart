@@ -2392,6 +2392,197 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get agentLearningRollback => '恢复版本';
+
+  @override
+  String get knowledgeTitle => 'GaoKnowledge';
+
+  @override
+  String get knowledgeIntro => '连接知识库，下载全部文件，离线编辑并在设备间同步更改。';
+
+  @override
+  String get knowledgeAdd => '添加连接';
+
+  @override
+  String get knowledgeName => '连接名称';
+
+  @override
+  String get knowledgeBundle => 'Bundle ID';
+
+  @override
+  String get knowledgeAdmin => 'Admin 地址';
+
+  @override
+  String get knowledgeS3 => 'S3 端点';
+
+  @override
+  String get knowledgeToken => '同步令牌';
+
+  @override
+  String get knowledgeAccess => 'S3 访问密钥 ID';
+
+  @override
+  String get knowledgeSecret => 'S3 私有密钥';
+
+  @override
+  String get knowledgeAdvanced => '备用端点和 mTLS';
+
+  @override
+  String get knowledgeFallbackAdmin => '备用 Admin 地址';
+
+  @override
+  String get knowledgeFallbackS3 => '备用 S3 端点';
+
+  @override
+  String get knowledgeCertificate => '客户端证书 (PEM)';
+
+  @override
+  String get knowledgePrivateKey => '客户端私钥 (PEM)';
+
+  @override
+  String get knowledgePair => '请成对提供备用端点或证书和私钥。';
+
+  @override
+  String get knowledgeRequired => '此项必填。';
+
+  @override
+  String get knowledgeCredentials => '更新凭据';
+
+  @override
+  String get knowledgeDisconnect => '断开连接';
+
+  @override
+  String get knowledgeDisconnectHint => '移除凭据并停止同步？本地文件和未同步的更改仍保留在此设备。';
+
+  @override
+  String get knowledgeDisconnected => '已断开';
+
+  @override
+  String get knowledgeSync => '立即同步';
+
+  @override
+  String get knowledgeSyncing => '正在同步…';
+
+  @override
+  String get knowledgePaused => '已暂停';
+
+  @override
+  String get knowledgeReady => '可离线使用';
+
+  @override
+  String get knowledgeSynced => '上次检查已同步';
+
+  @override
+  String knowledgeLast(String time) {
+    return '上次检查 · $time';
+  }
+
+  @override
+  String get knowledgeInventory => '清单';
+
+  @override
+  String get knowledgeVerified => '已验证';
+
+  @override
+  String get knowledgeUnverified => '未验证';
+
+  @override
+  String knowledgePages(int count) {
+    return '正在读取清单 · $count 页';
+  }
+
+  @override
+  String get knowledgeFiles => '文件';
+
+  @override
+  String get knowledgePending => '待上传';
+
+  @override
+  String get knowledgeUncertain => '待确认';
+
+  @override
+  String get knowledgeConflicts => '冲突';
+
+  @override
+  String get knowledgeWaiting => '待下载';
+
+  @override
+  String get knowledgeEmpty => '此目录暂无文件。';
+
+  @override
+  String get knowledgeNew => '新建文本文件';
+
+  @override
+  String get knowledgePath => '知识库相对路径';
+
+  @override
+  String get knowledgeImport => '导入文件';
+
+  @override
+  String get knowledgeReplace => '用文件替换';
+
+  @override
+  String get knowledgeExport => '导出文件';
+
+  @override
+  String get knowledgeRename => '重命名或移动';
+
+  @override
+  String knowledgeConfirmDelete(String path) {
+    return '删除 $path？此更改将同步到其他设备。';
+  }
+
+  @override
+  String knowledgeConfirmReplace(String path) {
+    return '用所选文件替换 $path？';
+  }
+
+  @override
+  String get knowledgeDeleted => '已删除';
+
+  @override
+  String get knowledgeCompare => '查看冲突';
+
+  @override
+  String get knowledgeLocal => '本地版本';
+
+  @override
+  String get knowledgeRemote => '远端版本';
+
+  @override
+  String get knowledgeKeepLocal => '保留本地';
+
+  @override
+  String get knowledgeKeepRemote => '采用远端';
+
+  @override
+  String get knowledgeKeepBoth => '两份都留';
+
+  @override
+  String get knowledgeBinary => '无法预览。请导出文件并用其他应用打开。';
+
+  @override
+  String get knowledgeError => '操作失败，请检查连接和本地存储后重试。';
+
+  @override
+  String knowledgeErrorCode(String code) {
+    return '同步需要处理 · $code';
+  }
+
+  @override
+  String get knowledgeStale => '文件已更改，请重新打开或将更改另存为其他文件。';
+
+  @override
+  String get knowledgeInvalidPath => '请选择未占用的相对路径，不能包含隐藏名称或空路径段。';
+
+  @override
+  String get knowledgeInvalidConnection =>
+      '请检查 Bundle ID、凭据和端点地址。远程连接需使用 HTTPS。';
+
+  @override
+  String get knowledgeOffline => '离线 · 本地更改已保留';
+
+  @override
+  String get knowledgeScopeChanged => '账号或存储已变更。请核对原凭据，或另建连接。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -3882,6 +4073,197 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get agentLearningRollback => '恢复版本';
+
+  @override
+  String get knowledgeTitle => 'GaoKnowledge';
+
+  @override
+  String get knowledgeIntro => '连接知识库，下载全部文件，离线编辑并在设备间同步更改。';
+
+  @override
+  String get knowledgeAdd => '添加连接';
+
+  @override
+  String get knowledgeName => '连接名称';
+
+  @override
+  String get knowledgeBundle => 'Bundle ID';
+
+  @override
+  String get knowledgeAdmin => 'Admin 地址';
+
+  @override
+  String get knowledgeS3 => 'S3 端点';
+
+  @override
+  String get knowledgeToken => '同步令牌';
+
+  @override
+  String get knowledgeAccess => 'S3 访问密钥 ID';
+
+  @override
+  String get knowledgeSecret => 'S3 私有密钥';
+
+  @override
+  String get knowledgeAdvanced => '备用端点和 mTLS';
+
+  @override
+  String get knowledgeFallbackAdmin => '备用 Admin 地址';
+
+  @override
+  String get knowledgeFallbackS3 => '备用 S3 端点';
+
+  @override
+  String get knowledgeCertificate => '客户端证书 (PEM)';
+
+  @override
+  String get knowledgePrivateKey => '客户端私钥 (PEM)';
+
+  @override
+  String get knowledgePair => '请成对提供备用端点或证书和私钥。';
+
+  @override
+  String get knowledgeRequired => '此项必填。';
+
+  @override
+  String get knowledgeCredentials => '更新凭据';
+
+  @override
+  String get knowledgeDisconnect => '断开连接';
+
+  @override
+  String get knowledgeDisconnectHint => '移除凭据并停止同步？本地文件和未同步的更改仍保留在此设备。';
+
+  @override
+  String get knowledgeDisconnected => '已断开';
+
+  @override
+  String get knowledgeSync => '立即同步';
+
+  @override
+  String get knowledgeSyncing => '正在同步…';
+
+  @override
+  String get knowledgePaused => '已暂停';
+
+  @override
+  String get knowledgeReady => '可离线使用';
+
+  @override
+  String get knowledgeSynced => '上次检查已同步';
+
+  @override
+  String knowledgeLast(String time) {
+    return '上次检查 · $time';
+  }
+
+  @override
+  String get knowledgeInventory => '清单';
+
+  @override
+  String get knowledgeVerified => '已验证';
+
+  @override
+  String get knowledgeUnverified => '未验证';
+
+  @override
+  String knowledgePages(int count) {
+    return '正在读取清单 · $count 页';
+  }
+
+  @override
+  String get knowledgeFiles => '文件';
+
+  @override
+  String get knowledgePending => '待上传';
+
+  @override
+  String get knowledgeUncertain => '待确认';
+
+  @override
+  String get knowledgeConflicts => '冲突';
+
+  @override
+  String get knowledgeWaiting => '待下载';
+
+  @override
+  String get knowledgeEmpty => '此目录暂无文件。';
+
+  @override
+  String get knowledgeNew => '新建文本文件';
+
+  @override
+  String get knowledgePath => '知识库相对路径';
+
+  @override
+  String get knowledgeImport => '导入文件';
+
+  @override
+  String get knowledgeReplace => '用文件替换';
+
+  @override
+  String get knowledgeExport => '导出文件';
+
+  @override
+  String get knowledgeRename => '重命名或移动';
+
+  @override
+  String knowledgeConfirmDelete(String path) {
+    return '删除 $path？此更改将同步到其他设备。';
+  }
+
+  @override
+  String knowledgeConfirmReplace(String path) {
+    return '用所选文件替换 $path？';
+  }
+
+  @override
+  String get knowledgeDeleted => '已删除';
+
+  @override
+  String get knowledgeCompare => '查看冲突';
+
+  @override
+  String get knowledgeLocal => '本地版本';
+
+  @override
+  String get knowledgeRemote => '远端版本';
+
+  @override
+  String get knowledgeKeepLocal => '保留本地';
+
+  @override
+  String get knowledgeKeepRemote => '采用远端';
+
+  @override
+  String get knowledgeKeepBoth => '两份都留';
+
+  @override
+  String get knowledgeBinary => '无法预览。请导出文件并用其他应用打开。';
+
+  @override
+  String get knowledgeError => '操作失败，请检查连接和本地存储后重试。';
+
+  @override
+  String knowledgeErrorCode(String code) {
+    return '同步需要处理 · $code';
+  }
+
+  @override
+  String get knowledgeStale => '文件已更改，请重新打开或将更改另存为其他文件。';
+
+  @override
+  String get knowledgeInvalidPath => '请选择未占用的相对路径，不能包含隐藏名称或空路径段。';
+
+  @override
+  String get knowledgeInvalidConnection =>
+      '请检查 Bundle ID、凭据和端点地址。远程连接需使用 HTTPS。';
+
+  @override
+  String get knowledgeOffline => '离线 · 本地更改已保留';
+
+  @override
+  String get knowledgeScopeChanged => '账号或存储已变更。请核对原凭据，或另建连接。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5205,4 +5587,195 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get agentLearningRollback => '還原版本';
+
+  @override
+  String get knowledgeTitle => 'GaoKnowledge';
+
+  @override
+  String get knowledgeIntro => '連接知識庫，下載全部檔案，離線編輯並在裝置間同步變更。';
+
+  @override
+  String get knowledgeAdd => '新增連線';
+
+  @override
+  String get knowledgeName => '連線名稱';
+
+  @override
+  String get knowledgeBundle => 'Bundle ID';
+
+  @override
+  String get knowledgeAdmin => 'Admin 位址';
+
+  @override
+  String get knowledgeS3 => 'S3 端點';
+
+  @override
+  String get knowledgeToken => '同步權杖';
+
+  @override
+  String get knowledgeAccess => 'S3 存取金鑰 ID';
+
+  @override
+  String get knowledgeSecret => 'S3 私密金鑰';
+
+  @override
+  String get knowledgeAdvanced => '備用端點與 mTLS';
+
+  @override
+  String get knowledgeFallbackAdmin => '備用 Admin 位址';
+
+  @override
+  String get knowledgeFallbackS3 => '備用 S3 端點';
+
+  @override
+  String get knowledgeCertificate => '用戶端憑證 (PEM)';
+
+  @override
+  String get knowledgePrivateKey => '用戶端私密金鑰 (PEM)';
+
+  @override
+  String get knowledgePair => '請成對提供備用端點或憑證與私密金鑰。';
+
+  @override
+  String get knowledgeRequired => '此欄位必填。';
+
+  @override
+  String get knowledgeCredentials => '更新認證資料';
+
+  @override
+  String get knowledgeDisconnect => '中斷連線';
+
+  @override
+  String get knowledgeDisconnectHint => '移除認證資料並停止同步？本機檔案和未同步的變更仍保留在此裝置。';
+
+  @override
+  String get knowledgeDisconnected => '已中斷';
+
+  @override
+  String get knowledgeSync => '立即同步';
+
+  @override
+  String get knowledgeSyncing => '正在同步…';
+
+  @override
+  String get knowledgePaused => '已暫停';
+
+  @override
+  String get knowledgeReady => '可離線使用';
+
+  @override
+  String get knowledgeSynced => '上次檢查已同步';
+
+  @override
+  String knowledgeLast(String time) {
+    return '上次檢查 · $time';
+  }
+
+  @override
+  String get knowledgeInventory => '清單';
+
+  @override
+  String get knowledgeVerified => '已驗證';
+
+  @override
+  String get knowledgeUnverified => '未驗證';
+
+  @override
+  String knowledgePages(int count) {
+    return '正在讀取清單 · $count 頁';
+  }
+
+  @override
+  String get knowledgeFiles => '檔案';
+
+  @override
+  String get knowledgePending => '待上傳';
+
+  @override
+  String get knowledgeUncertain => '待確認';
+
+  @override
+  String get knowledgeConflicts => '衝突';
+
+  @override
+  String get knowledgeWaiting => '待下載';
+
+  @override
+  String get knowledgeEmpty => '此目錄尚無檔案。';
+
+  @override
+  String get knowledgeNew => '新增文字檔';
+
+  @override
+  String get knowledgePath => '知識庫相對路徑';
+
+  @override
+  String get knowledgeImport => '匯入檔案';
+
+  @override
+  String get knowledgeReplace => '以檔案取代';
+
+  @override
+  String get knowledgeExport => '匯出檔案';
+
+  @override
+  String get knowledgeRename => '重新命名或移動';
+
+  @override
+  String knowledgeConfirmDelete(String path) {
+    return '刪除 $path？此變更將同步到其他裝置。';
+  }
+
+  @override
+  String knowledgeConfirmReplace(String path) {
+    return '以所選檔案取代 $path？';
+  }
+
+  @override
+  String get knowledgeDeleted => '已刪除';
+
+  @override
+  String get knowledgeCompare => '檢視衝突';
+
+  @override
+  String get knowledgeLocal => '本機版本';
+
+  @override
+  String get knowledgeRemote => '遠端版本';
+
+  @override
+  String get knowledgeKeepLocal => '保留本機版本';
+
+  @override
+  String get knowledgeKeepRemote => '採用遠端版本';
+
+  @override
+  String get knowledgeKeepBoth => '兩份都留';
+
+  @override
+  String get knowledgeBinary => '無法預覽。請匯出檔案並以其他應用程式開啟。';
+
+  @override
+  String get knowledgeError => '操作失敗，請檢查連線與本機儲存空間後重試。';
+
+  @override
+  String knowledgeErrorCode(String code) {
+    return '同步需要處理 · $code';
+  }
+
+  @override
+  String get knowledgeStale => '檔案已變更，請重新開啟或將變更另存成其他檔案。';
+
+  @override
+  String get knowledgeInvalidPath => '請選擇未使用的相對路徑，不能包含隱藏名稱或空路徑段。';
+
+  @override
+  String get knowledgeInvalidConnection =>
+      '請檢查 Bundle ID、認證資料與端點位址。遠端連線需使用 HTTPS。';
+
+  @override
+  String get knowledgeOffline => '離線 · 本機變更已保留';
+
+  @override
+  String get knowledgeScopeChanged => '帳號或儲存位置已變更。請核對原認證資料，或另建連線。';
 }

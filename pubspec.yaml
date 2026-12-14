@@ -37,6 +37,7 @@ workspace:
   - app_widget/log_viewer
   - app_lib/database
   - app_lib/knowledge
+  - app_bloc/knowledge
   - app_api/gao_knowledge
   - app_lib/theme
   - app_lib/locale
@@ -187,6 +188,7 @@ dependencies:
   anthropic_compatible: any
   app_database: any
   app_knowledge: any
+  knowledge_bloc: any
   app_theme: any
   app_locale: any
   app_provider: any

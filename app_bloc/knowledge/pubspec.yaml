@@ -1,0 +1,19 @@
+name: knowledge_bloc
+description: GaoKnowledge offline library and synchronization state.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ">=3.8.0 <4.0.0"
+resolution: workspace
+
+dependencies:
+  app_knowledge: any
+  flutter:
+    sdk: flutter
+  bloc: ^9.2.1
+  equatable: ^3.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

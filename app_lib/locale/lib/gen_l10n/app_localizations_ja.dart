@@ -2435,4 +2435,203 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get agentLearningRollback => 'このバージョンを復元';
+
+  @override
+  String get knowledgeTitle => 'GaoKnowledge';
+
+  @override
+  String get knowledgeIntro =>
+      'Connect a bundle to download all its files, edit them offline and sync changes across devices.';
+
+  @override
+  String get knowledgeAdd => 'Add connection';
+
+  @override
+  String get knowledgeName => 'Connection name';
+
+  @override
+  String get knowledgeBundle => 'Bundle ID';
+
+  @override
+  String get knowledgeAdmin => 'Admin URL';
+
+  @override
+  String get knowledgeS3 => 'S3 endpoint';
+
+  @override
+  String get knowledgeToken => 'Sync token';
+
+  @override
+  String get knowledgeAccess => 'S3 access key ID';
+
+  @override
+  String get knowledgeSecret => 'S3 secret key';
+
+  @override
+  String get knowledgeAdvanced => 'Fallback endpoints and mTLS';
+
+  @override
+  String get knowledgeFallbackAdmin => 'Fallback Admin URL';
+
+  @override
+  String get knowledgeFallbackS3 => 'Fallback S3 endpoint';
+
+  @override
+  String get knowledgeCertificate => 'Client certificate (PEM)';
+
+  @override
+  String get knowledgePrivateKey => 'Client private key (PEM)';
+
+  @override
+  String get knowledgePair =>
+      'Provide both endpoints or both certificate files together.';
+
+  @override
+  String get knowledgeRequired => 'This field is required.';
+
+  @override
+  String get knowledgeCredentials => 'Update credentials';
+
+  @override
+  String get knowledgeDisconnect => 'Disconnect';
+
+  @override
+  String get knowledgeDisconnectHint =>
+      'Remove the credentials and stop syncing? Local files and pending changes will stay on this device.';
+
+  @override
+  String get knowledgeDisconnected => 'Disconnected';
+
+  @override
+  String get knowledgeSync => 'Sync now';
+
+  @override
+  String get knowledgeSyncing => 'Syncing…';
+
+  @override
+  String get knowledgePaused => 'Paused';
+
+  @override
+  String get knowledgeReady => 'Available offline';
+
+  @override
+  String get knowledgeSynced => 'Synced at last check';
+
+  @override
+  String knowledgeLast(String time) {
+    return 'Last check · $time';
+  }
+
+  @override
+  String get knowledgeInventory => 'Inventory';
+
+  @override
+  String get knowledgeVerified => 'Verified';
+
+  @override
+  String get knowledgeUnverified => 'Not verified';
+
+  @override
+  String knowledgePages(int count) {
+    return 'Reading inventory · $count pages';
+  }
+
+  @override
+  String get knowledgeFiles => 'Files';
+
+  @override
+  String get knowledgePending => 'Pending uploads';
+
+  @override
+  String get knowledgeUncertain => 'Awaiting confirmation';
+
+  @override
+  String get knowledgeConflicts => 'Conflicts';
+
+  @override
+  String get knowledgeWaiting => 'Waiting for download';
+
+  @override
+  String get knowledgeEmpty => 'No files here yet.';
+
+  @override
+  String get knowledgeNew => 'New text file';
+
+  @override
+  String get knowledgePath => 'Bundle-relative path';
+
+  @override
+  String get knowledgeImport => 'Import file';
+
+  @override
+  String get knowledgeReplace => 'Replace from file';
+
+  @override
+  String get knowledgeExport => 'Export file';
+
+  @override
+  String get knowledgeRename => 'Rename or move';
+
+  @override
+  String knowledgeConfirmDelete(String path) {
+    return 'Delete $path? This change will sync to other devices.';
+  }
+
+  @override
+  String knowledgeConfirmReplace(String path) {
+    return 'Replace $path with the selected file?';
+  }
+
+  @override
+  String get knowledgeDeleted => 'Deleted';
+
+  @override
+  String get knowledgeCompare => 'Review conflict';
+
+  @override
+  String get knowledgeLocal => 'On this device';
+
+  @override
+  String get knowledgeRemote => 'On the server';
+
+  @override
+  String get knowledgeKeepLocal => 'Keep local';
+
+  @override
+  String get knowledgeKeepRemote => 'Use remote';
+
+  @override
+  String get knowledgeKeepBoth => 'Keep both';
+
+  @override
+  String get knowledgeBinary =>
+      'Preview unavailable. Export this file to open it in another app.';
+
+  @override
+  String get knowledgeError =>
+      'The operation failed. Check your connection and local storage, then try again.';
+
+  @override
+  String knowledgeErrorCode(String code) {
+    return 'Sync needs attention · $code';
+  }
+
+  @override
+  String get knowledgeStale =>
+      'The file changed. Reopen it or save your edits under another name.';
+
+  @override
+  String get knowledgeInvalidPath =>
+      'Choose an unused relative path without hidden names or empty segments.';
+
+  @override
+  String get knowledgeInvalidConnection =>
+      'Check the bundle ID, credentials and endpoint URLs. Use HTTPS for remote connections.';
+
+  @override
+  String get knowledgeOffline => 'Offline · local changes are kept';
+
+  @override
+  String get knowledgeScopeChanged =>
+      'Account or storage changed. Verify the original credentials or create a separate connection.';
 }
