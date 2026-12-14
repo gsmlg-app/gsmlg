@@ -36,6 +36,8 @@ workspace:
   - app_bloc/log_viewer
   - app_widget/log_viewer
   - app_lib/database
+  - app_lib/knowledge
+  - app_api/gao_knowledge
   - app_lib/theme
   - app_lib/locale
   - app_lib/provider
@@ -178,11 +180,13 @@ dependencies:
   editor_bloc: any
   cloudflare_dns: any
   route53: any
+  gao_knowledge_api: any
   github_api: any
   vultr_api: any
   openai_compatible: any
   anthropic_compatible: any
   app_database: any
+  app_knowledge: any
   app_theme: any
   app_locale: any
   app_provider: any
