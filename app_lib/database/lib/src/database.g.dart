@@ -21068,6 +21068,2566 @@ class VncHostsCompanion extends UpdateCompanion<VncHost> {
   }
 }
 
+class $KnowledgeReplicasTable extends KnowledgeReplicas
+    with TableInfo<$KnowledgeReplicasTable, ReplicaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $KnowledgeReplicasTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _bundleMeta = const VerificationMeta('bundle');
+  @override
+  late final GeneratedColumn<String> bundle = GeneratedColumn<String>(
+      'bundle', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _adminMeta = const VerificationMeta('admin');
+  @override
+  late final GeneratedColumn<String> admin = GeneratedColumn<String>(
+      'admin', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _s3Meta = const VerificationMeta('s3');
+  @override
+  late final GeneratedColumn<String> s3 = GeneratedColumn<String>(
+      's3', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _fallbackAdminMeta =
+      const VerificationMeta('fallbackAdmin');
+  @override
+  late final GeneratedColumn<String> fallbackAdmin = GeneratedColumn<String>(
+      'fallback_admin', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _fallbackS3Meta =
+      const VerificationMeta('fallbackS3');
+  @override
+  late final GeneratedColumn<String> fallbackS3 = GeneratedColumn<String>(
+      'fallback_s3', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<String> scope = GeneratedColumn<String>(
+      'scope', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _cursorMeta = const VerificationMeta('cursor');
+  @override
+  late final GeneratedColumn<String> cursor = GeneratedColumn<String>(
+      'cursor', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _baselineCursorMeta =
+      const VerificationMeta('baselineCursor');
+  @override
+  late final GeneratedColumn<String> baselineCursor = GeneratedColumn<String>(
+      'baseline_cursor', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _pagesMeta = const VerificationMeta('pages');
+  @override
+  late final GeneratedColumn<int> pages = GeneratedColumn<int>(
+      'pages', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _rebuildingMeta =
+      const VerificationMeta('rebuilding');
+  @override
+  late final GeneratedColumn<bool> rebuilding = GeneratedColumn<bool>(
+      'rebuilding', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("rebuilding" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _pausedMeta = const VerificationMeta('paused');
+  @override
+  late final GeneratedColumn<bool> paused = GeneratedColumn<bool>(
+      'paused', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("paused" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _connectedMeta =
+      const VerificationMeta('connected');
+  @override
+  late final GeneratedColumn<bool> connected = GeneratedColumn<bool>(
+      'connected', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("connected" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _caughtUpMeta =
+      const VerificationMeta('caughtUp');
+  @override
+  late final GeneratedColumn<bool> caughtUp = GeneratedColumn<bool>(
+      'caught_up', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("caught_up" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _s3ReadyMeta =
+      const VerificationMeta('s3Ready');
+  @override
+  late final GeneratedColumn<bool> s3Ready = GeneratedColumn<bool>(
+      's3_ready', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("s3_ready" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _errorMeta = const VerificationMeta('error');
+  @override
+  late final GeneratedColumn<String> error = GeneratedColumn<String>(
+      'error', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _lastSyncMeta =
+      const VerificationMeta('lastSync');
+  @override
+  late final GeneratedColumn<DateTime> lastSync = GeneratedColumn<DateTime>(
+      'last_sync', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        name,
+        bundle,
+        admin,
+        s3,
+        fallbackAdmin,
+        fallbackS3,
+        scope,
+        cursor,
+        baselineCursor,
+        pages,
+        rebuilding,
+        paused,
+        connected,
+        caughtUp,
+        s3Ready,
+        error,
+        lastSync
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'knowledge_replicas';
+  @override
+  VerificationContext validateIntegrity(Insertable<ReplicaRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('bundle')) {
+      context.handle(_bundleMeta,
+          bundle.isAcceptableOrUnknown(data['bundle']!, _bundleMeta));
+    } else if (isInserting) {
+      context.missing(_bundleMeta);
+    }
+    if (data.containsKey('admin')) {
+      context.handle(
+          _adminMeta, admin.isAcceptableOrUnknown(data['admin']!, _adminMeta));
+    } else if (isInserting) {
+      context.missing(_adminMeta);
+    }
+    if (data.containsKey('s3')) {
+      context.handle(_s3Meta, s3.isAcceptableOrUnknown(data['s3']!, _s3Meta));
+    } else if (isInserting) {
+      context.missing(_s3Meta);
+    }
+    if (data.containsKey('fallback_admin')) {
+      context.handle(
+          _fallbackAdminMeta,
+          fallbackAdmin.isAcceptableOrUnknown(
+              data['fallback_admin']!, _fallbackAdminMeta));
+    }
+    if (data.containsKey('fallback_s3')) {
+      context.handle(
+          _fallbackS3Meta,
+          fallbackS3.isAcceptableOrUnknown(
+              data['fallback_s3']!, _fallbackS3Meta));
+    }
+    if (data.containsKey('scope')) {
+      context.handle(
+          _scopeMeta, scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta));
+    }
+    if (data.containsKey('cursor')) {
+      context.handle(_cursorMeta,
+          cursor.isAcceptableOrUnknown(data['cursor']!, _cursorMeta));
+    }
+    if (data.containsKey('baseline_cursor')) {
+      context.handle(
+          _baselineCursorMeta,
+          baselineCursor.isAcceptableOrUnknown(
+              data['baseline_cursor']!, _baselineCursorMeta));
+    }
+    if (data.containsKey('pages')) {
+      context.handle(
+          _pagesMeta, pages.isAcceptableOrUnknown(data['pages']!, _pagesMeta));
+    }
+    if (data.containsKey('rebuilding')) {
+      context.handle(
+          _rebuildingMeta,
+          rebuilding.isAcceptableOrUnknown(
+              data['rebuilding']!, _rebuildingMeta));
+    }
+    if (data.containsKey('paused')) {
+      context.handle(_pausedMeta,
+          paused.isAcceptableOrUnknown(data['paused']!, _pausedMeta));
+    }
+    if (data.containsKey('connected')) {
+      context.handle(_connectedMeta,
+          connected.isAcceptableOrUnknown(data['connected']!, _connectedMeta));
+    }
+    if (data.containsKey('caught_up')) {
+      context.handle(_caughtUpMeta,
+          caughtUp.isAcceptableOrUnknown(data['caught_up']!, _caughtUpMeta));
+    }
+    if (data.containsKey('s3_ready')) {
+      context.handle(_s3ReadyMeta,
+          s3Ready.isAcceptableOrUnknown(data['s3_ready']!, _s3ReadyMeta));
+    }
+    if (data.containsKey('error')) {
+      context.handle(
+          _errorMeta, error.isAcceptableOrUnknown(data['error']!, _errorMeta));
+    }
+    if (data.containsKey('last_sync')) {
+      context.handle(_lastSyncMeta,
+          lastSync.isAcceptableOrUnknown(data['last_sync']!, _lastSyncMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReplicaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReplicaRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      bundle: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}bundle'])!,
+      admin: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}admin'])!,
+      s3: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}s3'])!,
+      fallbackAdmin: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}fallback_admin']),
+      fallbackS3: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}fallback_s3']),
+      scope: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}scope']),
+      cursor: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}cursor']),
+      baselineCursor: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}baseline_cursor']),
+      pages: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}pages'])!,
+      rebuilding: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}rebuilding'])!,
+      paused: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}paused'])!,
+      connected: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}connected'])!,
+      caughtUp: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}caught_up'])!,
+      s3Ready: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}s3_ready'])!,
+      error: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}error']),
+      lastSync: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}last_sync']),
+    );
+  }
+
+  @override
+  $KnowledgeReplicasTable createAlias(String alias) {
+    return $KnowledgeReplicasTable(attachedDatabase, alias);
+  }
+}
+
+class ReplicaRow extends DataClass implements Insertable<ReplicaRow> {
+  final String id;
+  final String name;
+  final String bundle;
+  final String admin;
+  final String s3;
+  final String? fallbackAdmin;
+  final String? fallbackS3;
+  final String? scope;
+  final String? cursor;
+  final String? baselineCursor;
+  final int pages;
+  final bool rebuilding;
+  final bool paused;
+  final bool connected;
+  final bool caughtUp;
+  final bool s3Ready;
+  final String? error;
+  final DateTime? lastSync;
+  const ReplicaRow(
+      {required this.id,
+      required this.name,
+      required this.bundle,
+      required this.admin,
+      required this.s3,
+      this.fallbackAdmin,
+      this.fallbackS3,
+      this.scope,
+      this.cursor,
+      this.baselineCursor,
+      required this.pages,
+      required this.rebuilding,
+      required this.paused,
+      required this.connected,
+      required this.caughtUp,
+      required this.s3Ready,
+      this.error,
+      this.lastSync});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['bundle'] = Variable<String>(bundle);
+    map['admin'] = Variable<String>(admin);
+    map['s3'] = Variable<String>(s3);
+    if (!nullToAbsent || fallbackAdmin != null) {
+      map['fallback_admin'] = Variable<String>(fallbackAdmin);
+    }
+    if (!nullToAbsent || fallbackS3 != null) {
+      map['fallback_s3'] = Variable<String>(fallbackS3);
+    }
+    if (!nullToAbsent || scope != null) {
+      map['scope'] = Variable<String>(scope);
+    }
+    if (!nullToAbsent || cursor != null) {
+      map['cursor'] = Variable<String>(cursor);
+    }
+    if (!nullToAbsent || baselineCursor != null) {
+      map['baseline_cursor'] = Variable<String>(baselineCursor);
+    }
+    map['pages'] = Variable<int>(pages);
+    map['rebuilding'] = Variable<bool>(rebuilding);
+    map['paused'] = Variable<bool>(paused);
+    map['connected'] = Variable<bool>(connected);
+    map['caught_up'] = Variable<bool>(caughtUp);
+    map['s3_ready'] = Variable<bool>(s3Ready);
+    if (!nullToAbsent || error != null) {
+      map['error'] = Variable<String>(error);
+    }
+    if (!nullToAbsent || lastSync != null) {
+      map['last_sync'] = Variable<DateTime>(lastSync);
+    }
+    return map;
+  }
+
+  KnowledgeReplicasCompanion toCompanion(bool nullToAbsent) {
+    return KnowledgeReplicasCompanion(
+      id: Value(id),
+      name: Value(name),
+      bundle: Value(bundle),
+      admin: Value(admin),
+      s3: Value(s3),
+      fallbackAdmin: fallbackAdmin == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fallbackAdmin),
+      fallbackS3: fallbackS3 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fallbackS3),
+      scope:
+          scope == null && nullToAbsent ? const Value.absent() : Value(scope),
+      cursor:
+          cursor == null && nullToAbsent ? const Value.absent() : Value(cursor),
+      baselineCursor: baselineCursor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baselineCursor),
+      pages: Value(pages),
+      rebuilding: Value(rebuilding),
+      paused: Value(paused),
+      connected: Value(connected),
+      caughtUp: Value(caughtUp),
+      s3Ready: Value(s3Ready),
+      error:
+          error == null && nullToAbsent ? const Value.absent() : Value(error),
+      lastSync: lastSync == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSync),
+    );
+  }
+
+  factory ReplicaRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReplicaRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      bundle: serializer.fromJson<String>(json['bundle']),
+      admin: serializer.fromJson<String>(json['admin']),
+      s3: serializer.fromJson<String>(json['s3']),
+      fallbackAdmin: serializer.fromJson<String?>(json['fallbackAdmin']),
+      fallbackS3: serializer.fromJson<String?>(json['fallbackS3']),
+      scope: serializer.fromJson<String?>(json['scope']),
+      cursor: serializer.fromJson<String?>(json['cursor']),
+      baselineCursor: serializer.fromJson<String?>(json['baselineCursor']),
+      pages: serializer.fromJson<int>(json['pages']),
+      rebuilding: serializer.fromJson<bool>(json['rebuilding']),
+      paused: serializer.fromJson<bool>(json['paused']),
+      connected: serializer.fromJson<bool>(json['connected']),
+      caughtUp: serializer.fromJson<bool>(json['caughtUp']),
+      s3Ready: serializer.fromJson<bool>(json['s3Ready']),
+      error: serializer.fromJson<String?>(json['error']),
+      lastSync: serializer.fromJson<DateTime?>(json['lastSync']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'bundle': serializer.toJson<String>(bundle),
+      'admin': serializer.toJson<String>(admin),
+      's3': serializer.toJson<String>(s3),
+      'fallbackAdmin': serializer.toJson<String?>(fallbackAdmin),
+      'fallbackS3': serializer.toJson<String?>(fallbackS3),
+      'scope': serializer.toJson<String?>(scope),
+      'cursor': serializer.toJson<String?>(cursor),
+      'baselineCursor': serializer.toJson<String?>(baselineCursor),
+      'pages': serializer.toJson<int>(pages),
+      'rebuilding': serializer.toJson<bool>(rebuilding),
+      'paused': serializer.toJson<bool>(paused),
+      'connected': serializer.toJson<bool>(connected),
+      'caughtUp': serializer.toJson<bool>(caughtUp),
+      's3Ready': serializer.toJson<bool>(s3Ready),
+      'error': serializer.toJson<String?>(error),
+      'lastSync': serializer.toJson<DateTime?>(lastSync),
+    };
+  }
+
+  ReplicaRow copyWith(
+          {String? id,
+          String? name,
+          String? bundle,
+          String? admin,
+          String? s3,
+          Value<String?> fallbackAdmin = const Value.absent(),
+          Value<String?> fallbackS3 = const Value.absent(),
+          Value<String?> scope = const Value.absent(),
+          Value<String?> cursor = const Value.absent(),
+          Value<String?> baselineCursor = const Value.absent(),
+          int? pages,
+          bool? rebuilding,
+          bool? paused,
+          bool? connected,
+          bool? caughtUp,
+          bool? s3Ready,
+          Value<String?> error = const Value.absent(),
+          Value<DateTime?> lastSync = const Value.absent()}) =>
+      ReplicaRow(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        bundle: bundle ?? this.bundle,
+        admin: admin ?? this.admin,
+        s3: s3 ?? this.s3,
+        fallbackAdmin:
+            fallbackAdmin.present ? fallbackAdmin.value : this.fallbackAdmin,
+        fallbackS3: fallbackS3.present ? fallbackS3.value : this.fallbackS3,
+        scope: scope.present ? scope.value : this.scope,
+        cursor: cursor.present ? cursor.value : this.cursor,
+        baselineCursor:
+            baselineCursor.present ? baselineCursor.value : this.baselineCursor,
+        pages: pages ?? this.pages,
+        rebuilding: rebuilding ?? this.rebuilding,
+        paused: paused ?? this.paused,
+        connected: connected ?? this.connected,
+        caughtUp: caughtUp ?? this.caughtUp,
+        s3Ready: s3Ready ?? this.s3Ready,
+        error: error.present ? error.value : this.error,
+        lastSync: lastSync.present ? lastSync.value : this.lastSync,
+      );
+  ReplicaRow copyWithCompanion(KnowledgeReplicasCompanion data) {
+    return ReplicaRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      bundle: data.bundle.present ? data.bundle.value : this.bundle,
+      admin: data.admin.present ? data.admin.value : this.admin,
+      s3: data.s3.present ? data.s3.value : this.s3,
+      fallbackAdmin: data.fallbackAdmin.present
+          ? data.fallbackAdmin.value
+          : this.fallbackAdmin,
+      fallbackS3:
+          data.fallbackS3.present ? data.fallbackS3.value : this.fallbackS3,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+      baselineCursor: data.baselineCursor.present
+          ? data.baselineCursor.value
+          : this.baselineCursor,
+      pages: data.pages.present ? data.pages.value : this.pages,
+      rebuilding:
+          data.rebuilding.present ? data.rebuilding.value : this.rebuilding,
+      paused: data.paused.present ? data.paused.value : this.paused,
+      connected: data.connected.present ? data.connected.value : this.connected,
+      caughtUp: data.caughtUp.present ? data.caughtUp.value : this.caughtUp,
+      s3Ready: data.s3Ready.present ? data.s3Ready.value : this.s3Ready,
+      error: data.error.present ? data.error.value : this.error,
+      lastSync: data.lastSync.present ? data.lastSync.value : this.lastSync,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReplicaRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('bundle: $bundle, ')
+          ..write('admin: $admin, ')
+          ..write('s3: $s3, ')
+          ..write('fallbackAdmin: $fallbackAdmin, ')
+          ..write('fallbackS3: $fallbackS3, ')
+          ..write('scope: $scope, ')
+          ..write('cursor: $cursor, ')
+          ..write('baselineCursor: $baselineCursor, ')
+          ..write('pages: $pages, ')
+          ..write('rebuilding: $rebuilding, ')
+          ..write('paused: $paused, ')
+          ..write('connected: $connected, ')
+          ..write('caughtUp: $caughtUp, ')
+          ..write('s3Ready: $s3Ready, ')
+          ..write('error: $error, ')
+          ..write('lastSync: $lastSync')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      name,
+      bundle,
+      admin,
+      s3,
+      fallbackAdmin,
+      fallbackS3,
+      scope,
+      cursor,
+      baselineCursor,
+      pages,
+      rebuilding,
+      paused,
+      connected,
+      caughtUp,
+      s3Ready,
+      error,
+      lastSync);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReplicaRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.bundle == this.bundle &&
+          other.admin == this.admin &&
+          other.s3 == this.s3 &&
+          other.fallbackAdmin == this.fallbackAdmin &&
+          other.fallbackS3 == this.fallbackS3 &&
+          other.scope == this.scope &&
+          other.cursor == this.cursor &&
+          other.baselineCursor == this.baselineCursor &&
+          other.pages == this.pages &&
+          other.rebuilding == this.rebuilding &&
+          other.paused == this.paused &&
+          other.connected == this.connected &&
+          other.caughtUp == this.caughtUp &&
+          other.s3Ready == this.s3Ready &&
+          other.error == this.error &&
+          other.lastSync == this.lastSync);
+}
+
+class KnowledgeReplicasCompanion extends UpdateCompanion<ReplicaRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> bundle;
+  final Value<String> admin;
+  final Value<String> s3;
+  final Value<String?> fallbackAdmin;
+  final Value<String?> fallbackS3;
+  final Value<String?> scope;
+  final Value<String?> cursor;
+  final Value<String?> baselineCursor;
+  final Value<int> pages;
+  final Value<bool> rebuilding;
+  final Value<bool> paused;
+  final Value<bool> connected;
+  final Value<bool> caughtUp;
+  final Value<bool> s3Ready;
+  final Value<String?> error;
+  final Value<DateTime?> lastSync;
+  final Value<int> rowid;
+  const KnowledgeReplicasCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.bundle = const Value.absent(),
+    this.admin = const Value.absent(),
+    this.s3 = const Value.absent(),
+    this.fallbackAdmin = const Value.absent(),
+    this.fallbackS3 = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.baselineCursor = const Value.absent(),
+    this.pages = const Value.absent(),
+    this.rebuilding = const Value.absent(),
+    this.paused = const Value.absent(),
+    this.connected = const Value.absent(),
+    this.caughtUp = const Value.absent(),
+    this.s3Ready = const Value.absent(),
+    this.error = const Value.absent(),
+    this.lastSync = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  KnowledgeReplicasCompanion.insert({
+    required String id,
+    required String name,
+    required String bundle,
+    required String admin,
+    required String s3,
+    this.fallbackAdmin = const Value.absent(),
+    this.fallbackS3 = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.baselineCursor = const Value.absent(),
+    this.pages = const Value.absent(),
+    this.rebuilding = const Value.absent(),
+    this.paused = const Value.absent(),
+    this.connected = const Value.absent(),
+    this.caughtUp = const Value.absent(),
+    this.s3Ready = const Value.absent(),
+    this.error = const Value.absent(),
+    this.lastSync = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        name = Value(name),
+        bundle = Value(bundle),
+        admin = Value(admin),
+        s3 = Value(s3);
+  static Insertable<ReplicaRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? bundle,
+    Expression<String>? admin,
+    Expression<String>? s3,
+    Expression<String>? fallbackAdmin,
+    Expression<String>? fallbackS3,
+    Expression<String>? scope,
+    Expression<String>? cursor,
+    Expression<String>? baselineCursor,
+    Expression<int>? pages,
+    Expression<bool>? rebuilding,
+    Expression<bool>? paused,
+    Expression<bool>? connected,
+    Expression<bool>? caughtUp,
+    Expression<bool>? s3Ready,
+    Expression<String>? error,
+    Expression<DateTime>? lastSync,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (bundle != null) 'bundle': bundle,
+      if (admin != null) 'admin': admin,
+      if (s3 != null) 's3': s3,
+      if (fallbackAdmin != null) 'fallback_admin': fallbackAdmin,
+      if (fallbackS3 != null) 'fallback_s3': fallbackS3,
+      if (scope != null) 'scope': scope,
+      if (cursor != null) 'cursor': cursor,
+      if (baselineCursor != null) 'baseline_cursor': baselineCursor,
+      if (pages != null) 'pages': pages,
+      if (rebuilding != null) 'rebuilding': rebuilding,
+      if (paused != null) 'paused': paused,
+      if (connected != null) 'connected': connected,
+      if (caughtUp != null) 'caught_up': caughtUp,
+      if (s3Ready != null) 's3_ready': s3Ready,
+      if (error != null) 'error': error,
+      if (lastSync != null) 'last_sync': lastSync,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  KnowledgeReplicasCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? name,
+      Value<String>? bundle,
+      Value<String>? admin,
+      Value<String>? s3,
+      Value<String?>? fallbackAdmin,
+      Value<String?>? fallbackS3,
+      Value<String?>? scope,
+      Value<String?>? cursor,
+      Value<String?>? baselineCursor,
+      Value<int>? pages,
+      Value<bool>? rebuilding,
+      Value<bool>? paused,
+      Value<bool>? connected,
+      Value<bool>? caughtUp,
+      Value<bool>? s3Ready,
+      Value<String?>? error,
+      Value<DateTime?>? lastSync,
+      Value<int>? rowid}) {
+    return KnowledgeReplicasCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      bundle: bundle ?? this.bundle,
+      admin: admin ?? this.admin,
+      s3: s3 ?? this.s3,
+      fallbackAdmin: fallbackAdmin ?? this.fallbackAdmin,
+      fallbackS3: fallbackS3 ?? this.fallbackS3,
+      scope: scope ?? this.scope,
+      cursor: cursor ?? this.cursor,
+      baselineCursor: baselineCursor ?? this.baselineCursor,
+      pages: pages ?? this.pages,
+      rebuilding: rebuilding ?? this.rebuilding,
+      paused: paused ?? this.paused,
+      connected: connected ?? this.connected,
+      caughtUp: caughtUp ?? this.caughtUp,
+      s3Ready: s3Ready ?? this.s3Ready,
+      error: error ?? this.error,
+      lastSync: lastSync ?? this.lastSync,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (bundle.present) {
+      map['bundle'] = Variable<String>(bundle.value);
+    }
+    if (admin.present) {
+      map['admin'] = Variable<String>(admin.value);
+    }
+    if (s3.present) {
+      map['s3'] = Variable<String>(s3.value);
+    }
+    if (fallbackAdmin.present) {
+      map['fallback_admin'] = Variable<String>(fallbackAdmin.value);
+    }
+    if (fallbackS3.present) {
+      map['fallback_s3'] = Variable<String>(fallbackS3.value);
+    }
+    if (scope.present) {
+      map['scope'] = Variable<String>(scope.value);
+    }
+    if (cursor.present) {
+      map['cursor'] = Variable<String>(cursor.value);
+    }
+    if (baselineCursor.present) {
+      map['baseline_cursor'] = Variable<String>(baselineCursor.value);
+    }
+    if (pages.present) {
+      map['pages'] = Variable<int>(pages.value);
+    }
+    if (rebuilding.present) {
+      map['rebuilding'] = Variable<bool>(rebuilding.value);
+    }
+    if (paused.present) {
+      map['paused'] = Variable<bool>(paused.value);
+    }
+    if (connected.present) {
+      map['connected'] = Variable<bool>(connected.value);
+    }
+    if (caughtUp.present) {
+      map['caught_up'] = Variable<bool>(caughtUp.value);
+    }
+    if (s3Ready.present) {
+      map['s3_ready'] = Variable<bool>(s3Ready.value);
+    }
+    if (error.present) {
+      map['error'] = Variable<String>(error.value);
+    }
+    if (lastSync.present) {
+      map['last_sync'] = Variable<DateTime>(lastSync.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KnowledgeReplicasCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('bundle: $bundle, ')
+          ..write('admin: $admin, ')
+          ..write('s3: $s3, ')
+          ..write('fallbackAdmin: $fallbackAdmin, ')
+          ..write('fallbackS3: $fallbackS3, ')
+          ..write('scope: $scope, ')
+          ..write('cursor: $cursor, ')
+          ..write('baselineCursor: $baselineCursor, ')
+          ..write('pages: $pages, ')
+          ..write('rebuilding: $rebuilding, ')
+          ..write('paused: $paused, ')
+          ..write('connected: $connected, ')
+          ..write('caughtUp: $caughtUp, ')
+          ..write('s3Ready: $s3Ready, ')
+          ..write('error: $error, ')
+          ..write('lastSync: $lastSync, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $KnowledgeInventoryTable extends KnowledgeInventory
+    with TableInfo<$KnowledgeInventoryTable, InventoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $KnowledgeInventoryTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _replicaMeta =
+      const VerificationMeta('replica');
+  @override
+  late final GeneratedColumn<String> replica = GeneratedColumn<String>(
+      'replica', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+      'path', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _observationMeta =
+      const VerificationMeta('observation');
+  @override
+  late final GeneratedColumn<String> observation = GeneratedColumn<String>(
+      'observation', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [replica, path, observation];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'knowledge_inventory';
+  @override
+  VerificationContext validateIntegrity(Insertable<InventoryRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('replica')) {
+      context.handle(_replicaMeta,
+          replica.isAcceptableOrUnknown(data['replica']!, _replicaMeta));
+    } else if (isInserting) {
+      context.missing(_replicaMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+          _pathMeta, path.isAcceptableOrUnknown(data['path']!, _pathMeta));
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('observation')) {
+      context.handle(
+          _observationMeta,
+          observation.isAcceptableOrUnknown(
+              data['observation']!, _observationMeta));
+    } else if (isInserting) {
+      context.missing(_observationMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {replica, path};
+  @override
+  InventoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InventoryRow(
+      replica: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}replica'])!,
+      path: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}path'])!,
+      observation: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}observation'])!,
+    );
+  }
+
+  @override
+  $KnowledgeInventoryTable createAlias(String alias) {
+    return $KnowledgeInventoryTable(attachedDatabase, alias);
+  }
+}
+
+class InventoryRow extends DataClass implements Insertable<InventoryRow> {
+  final String replica;
+  final String path;
+  final String observation;
+  const InventoryRow(
+      {required this.replica, required this.path, required this.observation});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['replica'] = Variable<String>(replica);
+    map['path'] = Variable<String>(path);
+    map['observation'] = Variable<String>(observation);
+    return map;
+  }
+
+  KnowledgeInventoryCompanion toCompanion(bool nullToAbsent) {
+    return KnowledgeInventoryCompanion(
+      replica: Value(replica),
+      path: Value(path),
+      observation: Value(observation),
+    );
+  }
+
+  factory InventoryRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InventoryRow(
+      replica: serializer.fromJson<String>(json['replica']),
+      path: serializer.fromJson<String>(json['path']),
+      observation: serializer.fromJson<String>(json['observation']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'replica': serializer.toJson<String>(replica),
+      'path': serializer.toJson<String>(path),
+      'observation': serializer.toJson<String>(observation),
+    };
+  }
+
+  InventoryRow copyWith({String? replica, String? path, String? observation}) =>
+      InventoryRow(
+        replica: replica ?? this.replica,
+        path: path ?? this.path,
+        observation: observation ?? this.observation,
+      );
+  InventoryRow copyWithCompanion(KnowledgeInventoryCompanion data) {
+    return InventoryRow(
+      replica: data.replica.present ? data.replica.value : this.replica,
+      path: data.path.present ? data.path.value : this.path,
+      observation:
+          data.observation.present ? data.observation.value : this.observation,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InventoryRow(')
+          ..write('replica: $replica, ')
+          ..write('path: $path, ')
+          ..write('observation: $observation')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(replica, path, observation);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InventoryRow &&
+          other.replica == this.replica &&
+          other.path == this.path &&
+          other.observation == this.observation);
+}
+
+class KnowledgeInventoryCompanion extends UpdateCompanion<InventoryRow> {
+  final Value<String> replica;
+  final Value<String> path;
+  final Value<String> observation;
+  final Value<int> rowid;
+  const KnowledgeInventoryCompanion({
+    this.replica = const Value.absent(),
+    this.path = const Value.absent(),
+    this.observation = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  KnowledgeInventoryCompanion.insert({
+    required String replica,
+    required String path,
+    required String observation,
+    this.rowid = const Value.absent(),
+  })  : replica = Value(replica),
+        path = Value(path),
+        observation = Value(observation);
+  static Insertable<InventoryRow> custom({
+    Expression<String>? replica,
+    Expression<String>? path,
+    Expression<String>? observation,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (replica != null) 'replica': replica,
+      if (path != null) 'path': path,
+      if (observation != null) 'observation': observation,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  KnowledgeInventoryCompanion copyWith(
+      {Value<String>? replica,
+      Value<String>? path,
+      Value<String>? observation,
+      Value<int>? rowid}) {
+    return KnowledgeInventoryCompanion(
+      replica: replica ?? this.replica,
+      path: path ?? this.path,
+      observation: observation ?? this.observation,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (replica.present) {
+      map['replica'] = Variable<String>(replica.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (observation.present) {
+      map['observation'] = Variable<String>(observation.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KnowledgeInventoryCompanion(')
+          ..write('replica: $replica, ')
+          ..write('path: $path, ')
+          ..write('observation: $observation, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $KnowledgeFilesTable extends KnowledgeFiles
+    with TableInfo<$KnowledgeFilesTable, KnowledgeRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $KnowledgeFilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _replicaMeta =
+      const VerificationMeta('replica');
+  @override
+  late final GeneratedColumn<String> replica = GeneratedColumn<String>(
+      'replica', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+      'path', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _seqMeta = const VerificationMeta('seq');
+  @override
+  late final GeneratedColumn<int> seq = GeneratedColumn<int>(
+      'seq', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _localHashMeta =
+      const VerificationMeta('localHash');
+  @override
+  late final GeneratedColumn<String> localHash = GeneratedColumn<String>(
+      'local_hash', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _localSizeMeta =
+      const VerificationMeta('localSize');
+  @override
+  late final GeneratedColumn<int> localSize = GeneratedColumn<int>(
+      'local_size', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _baseRevisionMeta =
+      const VerificationMeta('baseRevision');
+  @override
+  late final GeneratedColumn<String> baseRevision = GeneratedColumn<String>(
+      'base_revision', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _baseHashMeta =
+      const VerificationMeta('baseHash');
+  @override
+  late final GeneratedColumn<String> baseHash = GeneratedColumn<String>(
+      'base_hash', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _remoteRevisionMeta =
+      const VerificationMeta('remoteRevision');
+  @override
+  late final GeneratedColumn<String> remoteRevision = GeneratedColumn<String>(
+      'remote_revision', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _remoteHashMeta =
+      const VerificationMeta('remoteHash');
+  @override
+  late final GeneratedColumn<String> remoteHash = GeneratedColumn<String>(
+      'remote_hash', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _remoteSizeMeta =
+      const VerificationMeta('remoteSize');
+  @override
+  late final GeneratedColumn<int> remoteSize = GeneratedColumn<int>(
+      'remote_size', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _downloadedMeta =
+      const VerificationMeta('downloaded');
+  @override
+  late final GeneratedColumn<bool> downloaded = GeneratedColumn<bool>(
+      'downloaded', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("downloaded" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _conflictMeta =
+      const VerificationMeta('conflict');
+  @override
+  late final GeneratedColumn<bool> conflict = GeneratedColumn<bool>(
+      'conflict', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("conflict" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _unknownRemoteMeta =
+      const VerificationMeta('unknownRemote');
+  @override
+  late final GeneratedColumn<bool> unknownRemote = GeneratedColumn<bool>(
+      'unknown_remote', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("unknown_remote" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _rejectedMeta =
+      const VerificationMeta('rejected');
+  @override
+  late final GeneratedColumn<String> rejected = GeneratedColumn<String>(
+      'rejected', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _moveFromMeta =
+      const VerificationMeta('moveFrom');
+  @override
+  late final GeneratedColumn<String> moveFrom = GeneratedColumn<String>(
+      'move_from', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _moveSeqMeta =
+      const VerificationMeta('moveSeq');
+  @override
+  late final GeneratedColumn<int> moveSeq = GeneratedColumn<int>(
+      'move_seq', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        replica,
+        path,
+        seq,
+        localHash,
+        localSize,
+        baseRevision,
+        baseHash,
+        remoteRevision,
+        remoteHash,
+        remoteSize,
+        downloaded,
+        dirty,
+        conflict,
+        unknownRemote,
+        rejected,
+        moveFrom,
+        moveSeq
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'knowledge_files';
+  @override
+  VerificationContext validateIntegrity(Insertable<KnowledgeRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('replica')) {
+      context.handle(_replicaMeta,
+          replica.isAcceptableOrUnknown(data['replica']!, _replicaMeta));
+    } else if (isInserting) {
+      context.missing(_replicaMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+          _pathMeta, path.isAcceptableOrUnknown(data['path']!, _pathMeta));
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('seq')) {
+      context.handle(
+          _seqMeta, seq.isAcceptableOrUnknown(data['seq']!, _seqMeta));
+    }
+    if (data.containsKey('local_hash')) {
+      context.handle(_localHashMeta,
+          localHash.isAcceptableOrUnknown(data['local_hash']!, _localHashMeta));
+    }
+    if (data.containsKey('local_size')) {
+      context.handle(_localSizeMeta,
+          localSize.isAcceptableOrUnknown(data['local_size']!, _localSizeMeta));
+    }
+    if (data.containsKey('base_revision')) {
+      context.handle(
+          _baseRevisionMeta,
+          baseRevision.isAcceptableOrUnknown(
+              data['base_revision']!, _baseRevisionMeta));
+    }
+    if (data.containsKey('base_hash')) {
+      context.handle(_baseHashMeta,
+          baseHash.isAcceptableOrUnknown(data['base_hash']!, _baseHashMeta));
+    }
+    if (data.containsKey('remote_revision')) {
+      context.handle(
+          _remoteRevisionMeta,
+          remoteRevision.isAcceptableOrUnknown(
+              data['remote_revision']!, _remoteRevisionMeta));
+    }
+    if (data.containsKey('remote_hash')) {
+      context.handle(
+          _remoteHashMeta,
+          remoteHash.isAcceptableOrUnknown(
+              data['remote_hash']!, _remoteHashMeta));
+    }
+    if (data.containsKey('remote_size')) {
+      context.handle(
+          _remoteSizeMeta,
+          remoteSize.isAcceptableOrUnknown(
+              data['remote_size']!, _remoteSizeMeta));
+    }
+    if (data.containsKey('downloaded')) {
+      context.handle(
+          _downloadedMeta,
+          downloaded.isAcceptableOrUnknown(
+              data['downloaded']!, _downloadedMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('conflict')) {
+      context.handle(_conflictMeta,
+          conflict.isAcceptableOrUnknown(data['conflict']!, _conflictMeta));
+    }
+    if (data.containsKey('unknown_remote')) {
+      context.handle(
+          _unknownRemoteMeta,
+          unknownRemote.isAcceptableOrUnknown(
+              data['unknown_remote']!, _unknownRemoteMeta));
+    }
+    if (data.containsKey('rejected')) {
+      context.handle(_rejectedMeta,
+          rejected.isAcceptableOrUnknown(data['rejected']!, _rejectedMeta));
+    }
+    if (data.containsKey('move_from')) {
+      context.handle(_moveFromMeta,
+          moveFrom.isAcceptableOrUnknown(data['move_from']!, _moveFromMeta));
+    }
+    if (data.containsKey('move_seq')) {
+      context.handle(_moveSeqMeta,
+          moveSeq.isAcceptableOrUnknown(data['move_seq']!, _moveSeqMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {replica, path};
+  @override
+  KnowledgeRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return KnowledgeRow(
+      replica: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}replica'])!,
+      path: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}path'])!,
+      seq: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}seq'])!,
+      localHash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}local_hash']),
+      localSize: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}local_size'])!,
+      baseRevision: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}base_revision']),
+      baseHash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}base_hash']),
+      remoteRevision: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}remote_revision']),
+      remoteHash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}remote_hash']),
+      remoteSize: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}remote_size'])!,
+      downloaded: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}downloaded'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      conflict: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}conflict'])!,
+      unknownRemote: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}unknown_remote'])!,
+      rejected: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}rejected']),
+      moveFrom: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}move_from']),
+      moveSeq: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}move_seq']),
+    );
+  }
+
+  @override
+  $KnowledgeFilesTable createAlias(String alias) {
+    return $KnowledgeFilesTable(attachedDatabase, alias);
+  }
+}
+
+class KnowledgeRow extends DataClass implements Insertable<KnowledgeRow> {
+  final String replica;
+  final String path;
+  final int seq;
+  final String? localHash;
+  final int localSize;
+  final String? baseRevision;
+  final String? baseHash;
+  final String? remoteRevision;
+  final String? remoteHash;
+  final int remoteSize;
+  final bool downloaded;
+  final bool dirty;
+  final bool conflict;
+  final bool unknownRemote;
+  final String? rejected;
+  final String? moveFrom;
+  final int? moveSeq;
+  const KnowledgeRow(
+      {required this.replica,
+      required this.path,
+      required this.seq,
+      this.localHash,
+      required this.localSize,
+      this.baseRevision,
+      this.baseHash,
+      this.remoteRevision,
+      this.remoteHash,
+      required this.remoteSize,
+      required this.downloaded,
+      required this.dirty,
+      required this.conflict,
+      required this.unknownRemote,
+      this.rejected,
+      this.moveFrom,
+      this.moveSeq});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['replica'] = Variable<String>(replica);
+    map['path'] = Variable<String>(path);
+    map['seq'] = Variable<int>(seq);
+    if (!nullToAbsent || localHash != null) {
+      map['local_hash'] = Variable<String>(localHash);
+    }
+    map['local_size'] = Variable<int>(localSize);
+    if (!nullToAbsent || baseRevision != null) {
+      map['base_revision'] = Variable<String>(baseRevision);
+    }
+    if (!nullToAbsent || baseHash != null) {
+      map['base_hash'] = Variable<String>(baseHash);
+    }
+    if (!nullToAbsent || remoteRevision != null) {
+      map['remote_revision'] = Variable<String>(remoteRevision);
+    }
+    if (!nullToAbsent || remoteHash != null) {
+      map['remote_hash'] = Variable<String>(remoteHash);
+    }
+    map['remote_size'] = Variable<int>(remoteSize);
+    map['downloaded'] = Variable<bool>(downloaded);
+    map['dirty'] = Variable<bool>(dirty);
+    map['conflict'] = Variable<bool>(conflict);
+    map['unknown_remote'] = Variable<bool>(unknownRemote);
+    if (!nullToAbsent || rejected != null) {
+      map['rejected'] = Variable<String>(rejected);
+    }
+    if (!nullToAbsent || moveFrom != null) {
+      map['move_from'] = Variable<String>(moveFrom);
+    }
+    if (!nullToAbsent || moveSeq != null) {
+      map['move_seq'] = Variable<int>(moveSeq);
+    }
+    return map;
+  }
+
+  KnowledgeFilesCompanion toCompanion(bool nullToAbsent) {
+    return KnowledgeFilesCompanion(
+      replica: Value(replica),
+      path: Value(path),
+      seq: Value(seq),
+      localHash: localHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localHash),
+      localSize: Value(localSize),
+      baseRevision: baseRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseRevision),
+      baseHash: baseHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseHash),
+      remoteRevision: remoteRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteRevision),
+      remoteHash: remoteHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteHash),
+      remoteSize: Value(remoteSize),
+      downloaded: Value(downloaded),
+      dirty: Value(dirty),
+      conflict: Value(conflict),
+      unknownRemote: Value(unknownRemote),
+      rejected: rejected == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rejected),
+      moveFrom: moveFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(moveFrom),
+      moveSeq: moveSeq == null && nullToAbsent
+          ? const Value.absent()
+          : Value(moveSeq),
+    );
+  }
+
+  factory KnowledgeRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return KnowledgeRow(
+      replica: serializer.fromJson<String>(json['replica']),
+      path: serializer.fromJson<String>(json['path']),
+      seq: serializer.fromJson<int>(json['seq']),
+      localHash: serializer.fromJson<String?>(json['localHash']),
+      localSize: serializer.fromJson<int>(json['localSize']),
+      baseRevision: serializer.fromJson<String?>(json['baseRevision']),
+      baseHash: serializer.fromJson<String?>(json['baseHash']),
+      remoteRevision: serializer.fromJson<String?>(json['remoteRevision']),
+      remoteHash: serializer.fromJson<String?>(json['remoteHash']),
+      remoteSize: serializer.fromJson<int>(json['remoteSize']),
+      downloaded: serializer.fromJson<bool>(json['downloaded']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      conflict: serializer.fromJson<bool>(json['conflict']),
+      unknownRemote: serializer.fromJson<bool>(json['unknownRemote']),
+      rejected: serializer.fromJson<String?>(json['rejected']),
+      moveFrom: serializer.fromJson<String?>(json['moveFrom']),
+      moveSeq: serializer.fromJson<int?>(json['moveSeq']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'replica': serializer.toJson<String>(replica),
+      'path': serializer.toJson<String>(path),
+      'seq': serializer.toJson<int>(seq),
+      'localHash': serializer.toJson<String?>(localHash),
+      'localSize': serializer.toJson<int>(localSize),
+      'baseRevision': serializer.toJson<String?>(baseRevision),
+      'baseHash': serializer.toJson<String?>(baseHash),
+      'remoteRevision': serializer.toJson<String?>(remoteRevision),
+      'remoteHash': serializer.toJson<String?>(remoteHash),
+      'remoteSize': serializer.toJson<int>(remoteSize),
+      'downloaded': serializer.toJson<bool>(downloaded),
+      'dirty': serializer.toJson<bool>(dirty),
+      'conflict': serializer.toJson<bool>(conflict),
+      'unknownRemote': serializer.toJson<bool>(unknownRemote),
+      'rejected': serializer.toJson<String?>(rejected),
+      'moveFrom': serializer.toJson<String?>(moveFrom),
+      'moveSeq': serializer.toJson<int?>(moveSeq),
+    };
+  }
+
+  KnowledgeRow copyWith(
+          {String? replica,
+          String? path,
+          int? seq,
+          Value<String?> localHash = const Value.absent(),
+          int? localSize,
+          Value<String?> baseRevision = const Value.absent(),
+          Value<String?> baseHash = const Value.absent(),
+          Value<String?> remoteRevision = const Value.absent(),
+          Value<String?> remoteHash = const Value.absent(),
+          int? remoteSize,
+          bool? downloaded,
+          bool? dirty,
+          bool? conflict,
+          bool? unknownRemote,
+          Value<String?> rejected = const Value.absent(),
+          Value<String?> moveFrom = const Value.absent(),
+          Value<int?> moveSeq = const Value.absent()}) =>
+      KnowledgeRow(
+        replica: replica ?? this.replica,
+        path: path ?? this.path,
+        seq: seq ?? this.seq,
+        localHash: localHash.present ? localHash.value : this.localHash,
+        localSize: localSize ?? this.localSize,
+        baseRevision:
+            baseRevision.present ? baseRevision.value : this.baseRevision,
+        baseHash: baseHash.present ? baseHash.value : this.baseHash,
+        remoteRevision:
+            remoteRevision.present ? remoteRevision.value : this.remoteRevision,
+        remoteHash: remoteHash.present ? remoteHash.value : this.remoteHash,
+        remoteSize: remoteSize ?? this.remoteSize,
+        downloaded: downloaded ?? this.downloaded,
+        dirty: dirty ?? this.dirty,
+        conflict: conflict ?? this.conflict,
+        unknownRemote: unknownRemote ?? this.unknownRemote,
+        rejected: rejected.present ? rejected.value : this.rejected,
+        moveFrom: moveFrom.present ? moveFrom.value : this.moveFrom,
+        moveSeq: moveSeq.present ? moveSeq.value : this.moveSeq,
+      );
+  KnowledgeRow copyWithCompanion(KnowledgeFilesCompanion data) {
+    return KnowledgeRow(
+      replica: data.replica.present ? data.replica.value : this.replica,
+      path: data.path.present ? data.path.value : this.path,
+      seq: data.seq.present ? data.seq.value : this.seq,
+      localHash: data.localHash.present ? data.localHash.value : this.localHash,
+      localSize: data.localSize.present ? data.localSize.value : this.localSize,
+      baseRevision: data.baseRevision.present
+          ? data.baseRevision.value
+          : this.baseRevision,
+      baseHash: data.baseHash.present ? data.baseHash.value : this.baseHash,
+      remoteRevision: data.remoteRevision.present
+          ? data.remoteRevision.value
+          : this.remoteRevision,
+      remoteHash:
+          data.remoteHash.present ? data.remoteHash.value : this.remoteHash,
+      remoteSize:
+          data.remoteSize.present ? data.remoteSize.value : this.remoteSize,
+      downloaded:
+          data.downloaded.present ? data.downloaded.value : this.downloaded,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      conflict: data.conflict.present ? data.conflict.value : this.conflict,
+      unknownRemote: data.unknownRemote.present
+          ? data.unknownRemote.value
+          : this.unknownRemote,
+      rejected: data.rejected.present ? data.rejected.value : this.rejected,
+      moveFrom: data.moveFrom.present ? data.moveFrom.value : this.moveFrom,
+      moveSeq: data.moveSeq.present ? data.moveSeq.value : this.moveSeq,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KnowledgeRow(')
+          ..write('replica: $replica, ')
+          ..write('path: $path, ')
+          ..write('seq: $seq, ')
+          ..write('localHash: $localHash, ')
+          ..write('localSize: $localSize, ')
+          ..write('baseRevision: $baseRevision, ')
+          ..write('baseHash: $baseHash, ')
+          ..write('remoteRevision: $remoteRevision, ')
+          ..write('remoteHash: $remoteHash, ')
+          ..write('remoteSize: $remoteSize, ')
+          ..write('downloaded: $downloaded, ')
+          ..write('dirty: $dirty, ')
+          ..write('conflict: $conflict, ')
+          ..write('unknownRemote: $unknownRemote, ')
+          ..write('rejected: $rejected, ')
+          ..write('moveFrom: $moveFrom, ')
+          ..write('moveSeq: $moveSeq')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      replica,
+      path,
+      seq,
+      localHash,
+      localSize,
+      baseRevision,
+      baseHash,
+      remoteRevision,
+      remoteHash,
+      remoteSize,
+      downloaded,
+      dirty,
+      conflict,
+      unknownRemote,
+      rejected,
+      moveFrom,
+      moveSeq);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is KnowledgeRow &&
+          other.replica == this.replica &&
+          other.path == this.path &&
+          other.seq == this.seq &&
+          other.localHash == this.localHash &&
+          other.localSize == this.localSize &&
+          other.baseRevision == this.baseRevision &&
+          other.baseHash == this.baseHash &&
+          other.remoteRevision == this.remoteRevision &&
+          other.remoteHash == this.remoteHash &&
+          other.remoteSize == this.remoteSize &&
+          other.downloaded == this.downloaded &&
+          other.dirty == this.dirty &&
+          other.conflict == this.conflict &&
+          other.unknownRemote == this.unknownRemote &&
+          other.rejected == this.rejected &&
+          other.moveFrom == this.moveFrom &&
+          other.moveSeq == this.moveSeq);
+}
+
+class KnowledgeFilesCompanion extends UpdateCompanion<KnowledgeRow> {
+  final Value<String> replica;
+  final Value<String> path;
+  final Value<int> seq;
+  final Value<String?> localHash;
+  final Value<int> localSize;
+  final Value<String?> baseRevision;
+  final Value<String?> baseHash;
+  final Value<String?> remoteRevision;
+  final Value<String?> remoteHash;
+  final Value<int> remoteSize;
+  final Value<bool> downloaded;
+  final Value<bool> dirty;
+  final Value<bool> conflict;
+  final Value<bool> unknownRemote;
+  final Value<String?> rejected;
+  final Value<String?> moveFrom;
+  final Value<int?> moveSeq;
+  final Value<int> rowid;
+  const KnowledgeFilesCompanion({
+    this.replica = const Value.absent(),
+    this.path = const Value.absent(),
+    this.seq = const Value.absent(),
+    this.localHash = const Value.absent(),
+    this.localSize = const Value.absent(),
+    this.baseRevision = const Value.absent(),
+    this.baseHash = const Value.absent(),
+    this.remoteRevision = const Value.absent(),
+    this.remoteHash = const Value.absent(),
+    this.remoteSize = const Value.absent(),
+    this.downloaded = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.conflict = const Value.absent(),
+    this.unknownRemote = const Value.absent(),
+    this.rejected = const Value.absent(),
+    this.moveFrom = const Value.absent(),
+    this.moveSeq = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  KnowledgeFilesCompanion.insert({
+    required String replica,
+    required String path,
+    this.seq = const Value.absent(),
+    this.localHash = const Value.absent(),
+    this.localSize = const Value.absent(),
+    this.baseRevision = const Value.absent(),
+    this.baseHash = const Value.absent(),
+    this.remoteRevision = const Value.absent(),
+    this.remoteHash = const Value.absent(),
+    this.remoteSize = const Value.absent(),
+    this.downloaded = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.conflict = const Value.absent(),
+    this.unknownRemote = const Value.absent(),
+    this.rejected = const Value.absent(),
+    this.moveFrom = const Value.absent(),
+    this.moveSeq = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : replica = Value(replica),
+        path = Value(path);
+  static Insertable<KnowledgeRow> custom({
+    Expression<String>? replica,
+    Expression<String>? path,
+    Expression<int>? seq,
+    Expression<String>? localHash,
+    Expression<int>? localSize,
+    Expression<String>? baseRevision,
+    Expression<String>? baseHash,
+    Expression<String>? remoteRevision,
+    Expression<String>? remoteHash,
+    Expression<int>? remoteSize,
+    Expression<bool>? downloaded,
+    Expression<bool>? dirty,
+    Expression<bool>? conflict,
+    Expression<bool>? unknownRemote,
+    Expression<String>? rejected,
+    Expression<String>? moveFrom,
+    Expression<int>? moveSeq,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (replica != null) 'replica': replica,
+      if (path != null) 'path': path,
+      if (seq != null) 'seq': seq,
+      if (localHash != null) 'local_hash': localHash,
+      if (localSize != null) 'local_size': localSize,
+      if (baseRevision != null) 'base_revision': baseRevision,
+      if (baseHash != null) 'base_hash': baseHash,
+      if (remoteRevision != null) 'remote_revision': remoteRevision,
+      if (remoteHash != null) 'remote_hash': remoteHash,
+      if (remoteSize != null) 'remote_size': remoteSize,
+      if (downloaded != null) 'downloaded': downloaded,
+      if (dirty != null) 'dirty': dirty,
+      if (conflict != null) 'conflict': conflict,
+      if (unknownRemote != null) 'unknown_remote': unknownRemote,
+      if (rejected != null) 'rejected': rejected,
+      if (moveFrom != null) 'move_from': moveFrom,
+      if (moveSeq != null) 'move_seq': moveSeq,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  KnowledgeFilesCompanion copyWith(
+      {Value<String>? replica,
+      Value<String>? path,
+      Value<int>? seq,
+      Value<String?>? localHash,
+      Value<int>? localSize,
+      Value<String?>? baseRevision,
+      Value<String?>? baseHash,
+      Value<String?>? remoteRevision,
+      Value<String?>? remoteHash,
+      Value<int>? remoteSize,
+      Value<bool>? downloaded,
+      Value<bool>? dirty,
+      Value<bool>? conflict,
+      Value<bool>? unknownRemote,
+      Value<String?>? rejected,
+      Value<String?>? moveFrom,
+      Value<int?>? moveSeq,
+      Value<int>? rowid}) {
+    return KnowledgeFilesCompanion(
+      replica: replica ?? this.replica,
+      path: path ?? this.path,
+      seq: seq ?? this.seq,
+      localHash: localHash ?? this.localHash,
+      localSize: localSize ?? this.localSize,
+      baseRevision: baseRevision ?? this.baseRevision,
+      baseHash: baseHash ?? this.baseHash,
+      remoteRevision: remoteRevision ?? this.remoteRevision,
+      remoteHash: remoteHash ?? this.remoteHash,
+      remoteSize: remoteSize ?? this.remoteSize,
+      downloaded: downloaded ?? this.downloaded,
+      dirty: dirty ?? this.dirty,
+      conflict: conflict ?? this.conflict,
+      unknownRemote: unknownRemote ?? this.unknownRemote,
+      rejected: rejected ?? this.rejected,
+      moveFrom: moveFrom ?? this.moveFrom,
+      moveSeq: moveSeq ?? this.moveSeq,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (replica.present) {
+      map['replica'] = Variable<String>(replica.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (seq.present) {
+      map['seq'] = Variable<int>(seq.value);
+    }
+    if (localHash.present) {
+      map['local_hash'] = Variable<String>(localHash.value);
+    }
+    if (localSize.present) {
+      map['local_size'] = Variable<int>(localSize.value);
+    }
+    if (baseRevision.present) {
+      map['base_revision'] = Variable<String>(baseRevision.value);
+    }
+    if (baseHash.present) {
+      map['base_hash'] = Variable<String>(baseHash.value);
+    }
+    if (remoteRevision.present) {
+      map['remote_revision'] = Variable<String>(remoteRevision.value);
+    }
+    if (remoteHash.present) {
+      map['remote_hash'] = Variable<String>(remoteHash.value);
+    }
+    if (remoteSize.present) {
+      map['remote_size'] = Variable<int>(remoteSize.value);
+    }
+    if (downloaded.present) {
+      map['downloaded'] = Variable<bool>(downloaded.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (conflict.present) {
+      map['conflict'] = Variable<bool>(conflict.value);
+    }
+    if (unknownRemote.present) {
+      map['unknown_remote'] = Variable<bool>(unknownRemote.value);
+    }
+    if (rejected.present) {
+      map['rejected'] = Variable<String>(rejected.value);
+    }
+    if (moveFrom.present) {
+      map['move_from'] = Variable<String>(moveFrom.value);
+    }
+    if (moveSeq.present) {
+      map['move_seq'] = Variable<int>(moveSeq.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KnowledgeFilesCompanion(')
+          ..write('replica: $replica, ')
+          ..write('path: $path, ')
+          ..write('seq: $seq, ')
+          ..write('localHash: $localHash, ')
+          ..write('localSize: $localSize, ')
+          ..write('baseRevision: $baseRevision, ')
+          ..write('baseHash: $baseHash, ')
+          ..write('remoteRevision: $remoteRevision, ')
+          ..write('remoteHash: $remoteHash, ')
+          ..write('remoteSize: $remoteSize, ')
+          ..write('downloaded: $downloaded, ')
+          ..write('dirty: $dirty, ')
+          ..write('conflict: $conflict, ')
+          ..write('unknownRemote: $unknownRemote, ')
+          ..write('rejected: $rejected, ')
+          ..write('moveFrom: $moveFrom, ')
+          ..write('moveSeq: $moveSeq, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $KnowledgeIntentsTable extends KnowledgeIntents
+    with TableInfo<$KnowledgeIntentsTable, IntentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $KnowledgeIntentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _replicaMeta =
+      const VerificationMeta('replica');
+  @override
+  late final GeneratedColumn<String> replica = GeneratedColumn<String>(
+      'replica', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+      'path', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _requestIdMeta =
+      const VerificationMeta('requestId');
+  @override
+  late final GeneratedColumn<String> requestId = GeneratedColumn<String>(
+      'request_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _seqMeta = const VerificationMeta('seq');
+  @override
+  late final GeneratedColumn<int> seq = GeneratedColumn<int>(
+      'seq', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _stageJsonMeta =
+      const VerificationMeta('stageJson');
+  @override
+  late final GeneratedColumn<String> stageJson = GeneratedColumn<String>(
+      'stage_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _commitJsonMeta =
+      const VerificationMeta('commitJson');
+  @override
+  late final GeneratedColumn<String> commitJson = GeneratedColumn<String>(
+      'commit_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sentMeta = const VerificationMeta('sent');
+  @override
+  late final GeneratedColumn<bool> sent = GeneratedColumn<bool>(
+      'sent', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("sent" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [replica, path, requestId, seq, stageJson, commitJson, sent];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'knowledge_intents';
+  @override
+  VerificationContext validateIntegrity(Insertable<IntentRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('replica')) {
+      context.handle(_replicaMeta,
+          replica.isAcceptableOrUnknown(data['replica']!, _replicaMeta));
+    } else if (isInserting) {
+      context.missing(_replicaMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+          _pathMeta, path.isAcceptableOrUnknown(data['path']!, _pathMeta));
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('request_id')) {
+      context.handle(_requestIdMeta,
+          requestId.isAcceptableOrUnknown(data['request_id']!, _requestIdMeta));
+    } else if (isInserting) {
+      context.missing(_requestIdMeta);
+    }
+    if (data.containsKey('seq')) {
+      context.handle(
+          _seqMeta, seq.isAcceptableOrUnknown(data['seq']!, _seqMeta));
+    } else if (isInserting) {
+      context.missing(_seqMeta);
+    }
+    if (data.containsKey('stage_json')) {
+      context.handle(_stageJsonMeta,
+          stageJson.isAcceptableOrUnknown(data['stage_json']!, _stageJsonMeta));
+    }
+    if (data.containsKey('commit_json')) {
+      context.handle(
+          _commitJsonMeta,
+          commitJson.isAcceptableOrUnknown(
+              data['commit_json']!, _commitJsonMeta));
+    } else if (isInserting) {
+      context.missing(_commitJsonMeta);
+    }
+    if (data.containsKey('sent')) {
+      context.handle(
+          _sentMeta, sent.isAcceptableOrUnknown(data['sent']!, _sentMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {replica, path};
+  @override
+  IntentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return IntentRow(
+      replica: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}replica'])!,
+      path: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}path'])!,
+      requestId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}request_id'])!,
+      seq: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}seq'])!,
+      stageJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}stage_json']),
+      commitJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}commit_json'])!,
+      sent: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}sent'])!,
+    );
+  }
+
+  @override
+  $KnowledgeIntentsTable createAlias(String alias) {
+    return $KnowledgeIntentsTable(attachedDatabase, alias);
+  }
+}
+
+class IntentRow extends DataClass implements Insertable<IntentRow> {
+  final String replica;
+  final String path;
+  final String requestId;
+  final int seq;
+  final String? stageJson;
+  final String commitJson;
+  final bool sent;
+  const IntentRow(
+      {required this.replica,
+      required this.path,
+      required this.requestId,
+      required this.seq,
+      this.stageJson,
+      required this.commitJson,
+      required this.sent});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['replica'] = Variable<String>(replica);
+    map['path'] = Variable<String>(path);
+    map['request_id'] = Variable<String>(requestId);
+    map['seq'] = Variable<int>(seq);
+    if (!nullToAbsent || stageJson != null) {
+      map['stage_json'] = Variable<String>(stageJson);
+    }
+    map['commit_json'] = Variable<String>(commitJson);
+    map['sent'] = Variable<bool>(sent);
+    return map;
+  }
+
+  KnowledgeIntentsCompanion toCompanion(bool nullToAbsent) {
+    return KnowledgeIntentsCompanion(
+      replica: Value(replica),
+      path: Value(path),
+      requestId: Value(requestId),
+      seq: Value(seq),
+      stageJson: stageJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stageJson),
+      commitJson: Value(commitJson),
+      sent: Value(sent),
+    );
+  }
+
+  factory IntentRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return IntentRow(
+      replica: serializer.fromJson<String>(json['replica']),
+      path: serializer.fromJson<String>(json['path']),
+      requestId: serializer.fromJson<String>(json['requestId']),
+      seq: serializer.fromJson<int>(json['seq']),
+      stageJson: serializer.fromJson<String?>(json['stageJson']),
+      commitJson: serializer.fromJson<String>(json['commitJson']),
+      sent: serializer.fromJson<bool>(json['sent']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'replica': serializer.toJson<String>(replica),
+      'path': serializer.toJson<String>(path),
+      'requestId': serializer.toJson<String>(requestId),
+      'seq': serializer.toJson<int>(seq),
+      'stageJson': serializer.toJson<String?>(stageJson),
+      'commitJson': serializer.toJson<String>(commitJson),
+      'sent': serializer.toJson<bool>(sent),
+    };
+  }
+
+  IntentRow copyWith(
+          {String? replica,
+          String? path,
+          String? requestId,
+          int? seq,
+          Value<String?> stageJson = const Value.absent(),
+          String? commitJson,
+          bool? sent}) =>
+      IntentRow(
+        replica: replica ?? this.replica,
+        path: path ?? this.path,
+        requestId: requestId ?? this.requestId,
+        seq: seq ?? this.seq,
+        stageJson: stageJson.present ? stageJson.value : this.stageJson,
+        commitJson: commitJson ?? this.commitJson,
+        sent: sent ?? this.sent,
+      );
+  IntentRow copyWithCompanion(KnowledgeIntentsCompanion data) {
+    return IntentRow(
+      replica: data.replica.present ? data.replica.value : this.replica,
+      path: data.path.present ? data.path.value : this.path,
+      requestId: data.requestId.present ? data.requestId.value : this.requestId,
+      seq: data.seq.present ? data.seq.value : this.seq,
+      stageJson: data.stageJson.present ? data.stageJson.value : this.stageJson,
+      commitJson:
+          data.commitJson.present ? data.commitJson.value : this.commitJson,
+      sent: data.sent.present ? data.sent.value : this.sent,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('IntentRow(')
+          ..write('replica: $replica, ')
+          ..write('path: $path, ')
+          ..write('requestId: $requestId, ')
+          ..write('seq: $seq, ')
+          ..write('stageJson: $stageJson, ')
+          ..write('commitJson: $commitJson, ')
+          ..write('sent: $sent')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(replica, path, requestId, seq, stageJson, commitJson, sent);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is IntentRow &&
+          other.replica == this.replica &&
+          other.path == this.path &&
+          other.requestId == this.requestId &&
+          other.seq == this.seq &&
+          other.stageJson == this.stageJson &&
+          other.commitJson == this.commitJson &&
+          other.sent == this.sent);
+}
+
+class KnowledgeIntentsCompanion extends UpdateCompanion<IntentRow> {
+  final Value<String> replica;
+  final Value<String> path;
+  final Value<String> requestId;
+  final Value<int> seq;
+  final Value<String?> stageJson;
+  final Value<String> commitJson;
+  final Value<bool> sent;
+  final Value<int> rowid;
+  const KnowledgeIntentsCompanion({
+    this.replica = const Value.absent(),
+    this.path = const Value.absent(),
+    this.requestId = const Value.absent(),
+    this.seq = const Value.absent(),
+    this.stageJson = const Value.absent(),
+    this.commitJson = const Value.absent(),
+    this.sent = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  KnowledgeIntentsCompanion.insert({
+    required String replica,
+    required String path,
+    required String requestId,
+    required int seq,
+    this.stageJson = const Value.absent(),
+    required String commitJson,
+    this.sent = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : replica = Value(replica),
+        path = Value(path),
+        requestId = Value(requestId),
+        seq = Value(seq),
+        commitJson = Value(commitJson);
+  static Insertable<IntentRow> custom({
+    Expression<String>? replica,
+    Expression<String>? path,
+    Expression<String>? requestId,
+    Expression<int>? seq,
+    Expression<String>? stageJson,
+    Expression<String>? commitJson,
+    Expression<bool>? sent,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (replica != null) 'replica': replica,
+      if (path != null) 'path': path,
+      if (requestId != null) 'request_id': requestId,
+      if (seq != null) 'seq': seq,
+      if (stageJson != null) 'stage_json': stageJson,
+      if (commitJson != null) 'commit_json': commitJson,
+      if (sent != null) 'sent': sent,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  KnowledgeIntentsCompanion copyWith(
+      {Value<String>? replica,
+      Value<String>? path,
+      Value<String>? requestId,
+      Value<int>? seq,
+      Value<String?>? stageJson,
+      Value<String>? commitJson,
+      Value<bool>? sent,
+      Value<int>? rowid}) {
+    return KnowledgeIntentsCompanion(
+      replica: replica ?? this.replica,
+      path: path ?? this.path,
+      requestId: requestId ?? this.requestId,
+      seq: seq ?? this.seq,
+      stageJson: stageJson ?? this.stageJson,
+      commitJson: commitJson ?? this.commitJson,
+      sent: sent ?? this.sent,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (replica.present) {
+      map['replica'] = Variable<String>(replica.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (requestId.present) {
+      map['request_id'] = Variable<String>(requestId.value);
+    }
+    if (seq.present) {
+      map['seq'] = Variable<int>(seq.value);
+    }
+    if (stageJson.present) {
+      map['stage_json'] = Variable<String>(stageJson.value);
+    }
+    if (commitJson.present) {
+      map['commit_json'] = Variable<String>(commitJson.value);
+    }
+    if (sent.present) {
+      map['sent'] = Variable<bool>(sent.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KnowledgeIntentsCompanion(')
+          ..write('replica: $replica, ')
+          ..write('path: $path, ')
+          ..write('requestId: $requestId, ')
+          ..write('seq: $seq, ')
+          ..write('stageJson: $stageJson, ')
+          ..write('commitJson: $commitJson, ')
+          ..write('sent: $sent, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $KnowledgeObservationsTable extends KnowledgeObservations
+    with TableInfo<$KnowledgeObservationsTable, ObservationRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $KnowledgeObservationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _replicaMeta =
+      const VerificationMeta('replica');
+  @override
+  late final GeneratedColumn<String> replica = GeneratedColumn<String>(
+      'replica', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _operationIdMeta =
+      const VerificationMeta('operationId');
+  @override
+  late final GeneratedColumn<String> operationId = GeneratedColumn<String>(
+      'operation_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _consumedMeta =
+      const VerificationMeta('consumed');
+  @override
+  late final GeneratedColumn<bool> consumed = GeneratedColumn<bool>(
+      'consumed', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("consumed" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _receiptMeta =
+      const VerificationMeta('receipt');
+  @override
+  late final GeneratedColumn<String> receipt = GeneratedColumn<String>(
+      'receipt', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [replica, operationId, consumed, receipt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'knowledge_observations';
+  @override
+  VerificationContext validateIntegrity(Insertable<ObservationRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('replica')) {
+      context.handle(_replicaMeta,
+          replica.isAcceptableOrUnknown(data['replica']!, _replicaMeta));
+    } else if (isInserting) {
+      context.missing(_replicaMeta);
+    }
+    if (data.containsKey('operation_id')) {
+      context.handle(
+          _operationIdMeta,
+          operationId.isAcceptableOrUnknown(
+              data['operation_id']!, _operationIdMeta));
+    } else if (isInserting) {
+      context.missing(_operationIdMeta);
+    }
+    if (data.containsKey('consumed')) {
+      context.handle(_consumedMeta,
+          consumed.isAcceptableOrUnknown(data['consumed']!, _consumedMeta));
+    }
+    if (data.containsKey('receipt')) {
+      context.handle(_receiptMeta,
+          receipt.isAcceptableOrUnknown(data['receipt']!, _receiptMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {replica, operationId};
+  @override
+  ObservationRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ObservationRow(
+      replica: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}replica'])!,
+      operationId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}operation_id'])!,
+      consumed: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}consumed'])!,
+      receipt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}receipt']),
+    );
+  }
+
+  @override
+  $KnowledgeObservationsTable createAlias(String alias) {
+    return $KnowledgeObservationsTable(attachedDatabase, alias);
+  }
+}
+
+class ObservationRow extends DataClass implements Insertable<ObservationRow> {
+  final String replica;
+  final String operationId;
+  final bool consumed;
+  final String? receipt;
+  const ObservationRow(
+      {required this.replica,
+      required this.operationId,
+      required this.consumed,
+      this.receipt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['replica'] = Variable<String>(replica);
+    map['operation_id'] = Variable<String>(operationId);
+    map['consumed'] = Variable<bool>(consumed);
+    if (!nullToAbsent || receipt != null) {
+      map['receipt'] = Variable<String>(receipt);
+    }
+    return map;
+  }
+
+  KnowledgeObservationsCompanion toCompanion(bool nullToAbsent) {
+    return KnowledgeObservationsCompanion(
+      replica: Value(replica),
+      operationId: Value(operationId),
+      consumed: Value(consumed),
+      receipt: receipt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receipt),
+    );
+  }
+
+  factory ObservationRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ObservationRow(
+      replica: serializer.fromJson<String>(json['replica']),
+      operationId: serializer.fromJson<String>(json['operationId']),
+      consumed: serializer.fromJson<bool>(json['consumed']),
+      receipt: serializer.fromJson<String?>(json['receipt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'replica': serializer.toJson<String>(replica),
+      'operationId': serializer.toJson<String>(operationId),
+      'consumed': serializer.toJson<bool>(consumed),
+      'receipt': serializer.toJson<String?>(receipt),
+    };
+  }
+
+  ObservationRow copyWith(
+          {String? replica,
+          String? operationId,
+          bool? consumed,
+          Value<String?> receipt = const Value.absent()}) =>
+      ObservationRow(
+        replica: replica ?? this.replica,
+        operationId: operationId ?? this.operationId,
+        consumed: consumed ?? this.consumed,
+        receipt: receipt.present ? receipt.value : this.receipt,
+      );
+  ObservationRow copyWithCompanion(KnowledgeObservationsCompanion data) {
+    return ObservationRow(
+      replica: data.replica.present ? data.replica.value : this.replica,
+      operationId:
+          data.operationId.present ? data.operationId.value : this.operationId,
+      consumed: data.consumed.present ? data.consumed.value : this.consumed,
+      receipt: data.receipt.present ? data.receipt.value : this.receipt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ObservationRow(')
+          ..write('replica: $replica, ')
+          ..write('operationId: $operationId, ')
+          ..write('consumed: $consumed, ')
+          ..write('receipt: $receipt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(replica, operationId, consumed, receipt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ObservationRow &&
+          other.replica == this.replica &&
+          other.operationId == this.operationId &&
+          other.consumed == this.consumed &&
+          other.receipt == this.receipt);
+}
+
+class KnowledgeObservationsCompanion extends UpdateCompanion<ObservationRow> {
+  final Value<String> replica;
+  final Value<String> operationId;
+  final Value<bool> consumed;
+  final Value<String?> receipt;
+  final Value<int> rowid;
+  const KnowledgeObservationsCompanion({
+    this.replica = const Value.absent(),
+    this.operationId = const Value.absent(),
+    this.consumed = const Value.absent(),
+    this.receipt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  KnowledgeObservationsCompanion.insert({
+    required String replica,
+    required String operationId,
+    this.consumed = const Value.absent(),
+    this.receipt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : replica = Value(replica),
+        operationId = Value(operationId);
+  static Insertable<ObservationRow> custom({
+    Expression<String>? replica,
+    Expression<String>? operationId,
+    Expression<bool>? consumed,
+    Expression<String>? receipt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (replica != null) 'replica': replica,
+      if (operationId != null) 'operation_id': operationId,
+      if (consumed != null) 'consumed': consumed,
+      if (receipt != null) 'receipt': receipt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  KnowledgeObservationsCompanion copyWith(
+      {Value<String>? replica,
+      Value<String>? operationId,
+      Value<bool>? consumed,
+      Value<String?>? receipt,
+      Value<int>? rowid}) {
+    return KnowledgeObservationsCompanion(
+      replica: replica ?? this.replica,
+      operationId: operationId ?? this.operationId,
+      consumed: consumed ?? this.consumed,
+      receipt: receipt ?? this.receipt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (replica.present) {
+      map['replica'] = Variable<String>(replica.value);
+    }
+    if (operationId.present) {
+      map['operation_id'] = Variable<String>(operationId.value);
+    }
+    if (consumed.present) {
+      map['consumed'] = Variable<bool>(consumed.value);
+    }
+    if (receipt.present) {
+      map['receipt'] = Variable<String>(receipt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KnowledgeObservationsCompanion(')
+          ..write('replica: $replica, ')
+          ..write('operationId: $operationId, ')
+          ..write('consumed: $consumed, ')
+          ..write('receipt: $receipt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -21149,6 +23709,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SshHostsTable sshHosts = $SshHostsTable(this);
   late final $ShellProfilesTable shellProfiles = $ShellProfilesTable(this);
   late final $VncHostsTable vncHosts = $VncHostsTable(this);
+  late final $KnowledgeReplicasTable knowledgeReplicas =
+      $KnowledgeReplicasTable(this);
+  late final $KnowledgeInventoryTable knowledgeInventory =
+      $KnowledgeInventoryTable(this);
+  late final $KnowledgeFilesTable knowledgeFiles = $KnowledgeFilesTable(this);
+  late final $KnowledgeIntentsTable knowledgeIntents =
+      $KnowledgeIntentsTable(this);
+  late final $KnowledgeObservationsTable knowledgeObservations =
+      $KnowledgeObservationsTable(this);
   late final Index agentKnowledgeKind = Index('agent_knowledge_kind',
       'CREATE INDEX agent_knowledge_kind ON agent_knowledge_table (agent_id, kind, scope)');
   @override
@@ -21198,6 +23767,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         sshHosts,
         shellProfiles,
         vncHosts,
+        knowledgeReplicas,
+        knowledgeInventory,
+        knowledgeFiles,
+        knowledgeIntents,
+        knowledgeObservations,
         agentKnowledgeKind
       ];
   @override
@@ -34698,6 +37272,1271 @@ typedef $$VncHostsTableProcessedTableManager = ProcessedTableManager<
     (VncHost, $$VncHostsTableReferences),
     VncHost,
     PrefetchHooks Function({bool sshHostId})>;
+typedef $$KnowledgeReplicasTableCreateCompanionBuilder
+    = KnowledgeReplicasCompanion Function({
+  required String id,
+  required String name,
+  required String bundle,
+  required String admin,
+  required String s3,
+  Value<String?> fallbackAdmin,
+  Value<String?> fallbackS3,
+  Value<String?> scope,
+  Value<String?> cursor,
+  Value<String?> baselineCursor,
+  Value<int> pages,
+  Value<bool> rebuilding,
+  Value<bool> paused,
+  Value<bool> connected,
+  Value<bool> caughtUp,
+  Value<bool> s3Ready,
+  Value<String?> error,
+  Value<DateTime?> lastSync,
+  Value<int> rowid,
+});
+typedef $$KnowledgeReplicasTableUpdateCompanionBuilder
+    = KnowledgeReplicasCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> bundle,
+  Value<String> admin,
+  Value<String> s3,
+  Value<String?> fallbackAdmin,
+  Value<String?> fallbackS3,
+  Value<String?> scope,
+  Value<String?> cursor,
+  Value<String?> baselineCursor,
+  Value<int> pages,
+  Value<bool> rebuilding,
+  Value<bool> paused,
+  Value<bool> connected,
+  Value<bool> caughtUp,
+  Value<bool> s3Ready,
+  Value<String?> error,
+  Value<DateTime?> lastSync,
+  Value<int> rowid,
+});
+
+class $$KnowledgeReplicasTableFilterComposer
+    extends Composer<_$AppDatabase, $KnowledgeReplicasTable> {
+  $$KnowledgeReplicasTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get bundle => $composableBuilder(
+      column: $table.bundle, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get admin => $composableBuilder(
+      column: $table.admin, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get s3 => $composableBuilder(
+      column: $table.s3, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get fallbackAdmin => $composableBuilder(
+      column: $table.fallbackAdmin, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get fallbackS3 => $composableBuilder(
+      column: $table.fallbackS3, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get scope => $composableBuilder(
+      column: $table.scope, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get cursor => $composableBuilder(
+      column: $table.cursor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get baselineCursor => $composableBuilder(
+      column: $table.baselineCursor,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get pages => $composableBuilder(
+      column: $table.pages, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get rebuilding => $composableBuilder(
+      column: $table.rebuilding, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get paused => $composableBuilder(
+      column: $table.paused, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get connected => $composableBuilder(
+      column: $table.connected, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get caughtUp => $composableBuilder(
+      column: $table.caughtUp, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get s3Ready => $composableBuilder(
+      column: $table.s3Ready, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get error => $composableBuilder(
+      column: $table.error, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastSync => $composableBuilder(
+      column: $table.lastSync, builder: (column) => ColumnFilters(column));
+}
+
+class $$KnowledgeReplicasTableOrderingComposer
+    extends Composer<_$AppDatabase, $KnowledgeReplicasTable> {
+  $$KnowledgeReplicasTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get bundle => $composableBuilder(
+      column: $table.bundle, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get admin => $composableBuilder(
+      column: $table.admin, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get s3 => $composableBuilder(
+      column: $table.s3, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get fallbackAdmin => $composableBuilder(
+      column: $table.fallbackAdmin,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get fallbackS3 => $composableBuilder(
+      column: $table.fallbackS3, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get scope => $composableBuilder(
+      column: $table.scope, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get cursor => $composableBuilder(
+      column: $table.cursor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get baselineCursor => $composableBuilder(
+      column: $table.baselineCursor,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get pages => $composableBuilder(
+      column: $table.pages, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get rebuilding => $composableBuilder(
+      column: $table.rebuilding, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get paused => $composableBuilder(
+      column: $table.paused, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get connected => $composableBuilder(
+      column: $table.connected, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get caughtUp => $composableBuilder(
+      column: $table.caughtUp, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get s3Ready => $composableBuilder(
+      column: $table.s3Ready, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get error => $composableBuilder(
+      column: $table.error, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get lastSync => $composableBuilder(
+      column: $table.lastSync, builder: (column) => ColumnOrderings(column));
+}
+
+class $$KnowledgeReplicasTableAnnotationComposer
+    extends Composer<_$AppDatabase, $KnowledgeReplicasTable> {
+  $$KnowledgeReplicasTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get bundle =>
+      $composableBuilder(column: $table.bundle, builder: (column) => column);
+
+  GeneratedColumn<String> get admin =>
+      $composableBuilder(column: $table.admin, builder: (column) => column);
+
+  GeneratedColumn<String> get s3 =>
+      $composableBuilder(column: $table.s3, builder: (column) => column);
+
+  GeneratedColumn<String> get fallbackAdmin => $composableBuilder(
+      column: $table.fallbackAdmin, builder: (column) => column);
+
+  GeneratedColumn<String> get fallbackS3 => $composableBuilder(
+      column: $table.fallbackS3, builder: (column) => column);
+
+  GeneratedColumn<String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<String> get cursor =>
+      $composableBuilder(column: $table.cursor, builder: (column) => column);
+
+  GeneratedColumn<String> get baselineCursor => $composableBuilder(
+      column: $table.baselineCursor, builder: (column) => column);
+
+  GeneratedColumn<int> get pages =>
+      $composableBuilder(column: $table.pages, builder: (column) => column);
+
+  GeneratedColumn<bool> get rebuilding => $composableBuilder(
+      column: $table.rebuilding, builder: (column) => column);
+
+  GeneratedColumn<bool> get paused =>
+      $composableBuilder(column: $table.paused, builder: (column) => column);
+
+  GeneratedColumn<bool> get connected =>
+      $composableBuilder(column: $table.connected, builder: (column) => column);
+
+  GeneratedColumn<bool> get caughtUp =>
+      $composableBuilder(column: $table.caughtUp, builder: (column) => column);
+
+  GeneratedColumn<bool> get s3Ready =>
+      $composableBuilder(column: $table.s3Ready, builder: (column) => column);
+
+  GeneratedColumn<String> get error =>
+      $composableBuilder(column: $table.error, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastSync =>
+      $composableBuilder(column: $table.lastSync, builder: (column) => column);
+}
+
+class $$KnowledgeReplicasTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $KnowledgeReplicasTable,
+    ReplicaRow,
+    $$KnowledgeReplicasTableFilterComposer,
+    $$KnowledgeReplicasTableOrderingComposer,
+    $$KnowledgeReplicasTableAnnotationComposer,
+    $$KnowledgeReplicasTableCreateCompanionBuilder,
+    $$KnowledgeReplicasTableUpdateCompanionBuilder,
+    (
+      ReplicaRow,
+      BaseReferences<_$AppDatabase, $KnowledgeReplicasTable, ReplicaRow>
+    ),
+    ReplicaRow,
+    PrefetchHooks Function()> {
+  $$KnowledgeReplicasTableTableManager(
+      _$AppDatabase db, $KnowledgeReplicasTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$KnowledgeReplicasTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$KnowledgeReplicasTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$KnowledgeReplicasTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> bundle = const Value.absent(),
+            Value<String> admin = const Value.absent(),
+            Value<String> s3 = const Value.absent(),
+            Value<String?> fallbackAdmin = const Value.absent(),
+            Value<String?> fallbackS3 = const Value.absent(),
+            Value<String?> scope = const Value.absent(),
+            Value<String?> cursor = const Value.absent(),
+            Value<String?> baselineCursor = const Value.absent(),
+            Value<int> pages = const Value.absent(),
+            Value<bool> rebuilding = const Value.absent(),
+            Value<bool> paused = const Value.absent(),
+            Value<bool> connected = const Value.absent(),
+            Value<bool> caughtUp = const Value.absent(),
+            Value<bool> s3Ready = const Value.absent(),
+            Value<String?> error = const Value.absent(),
+            Value<DateTime?> lastSync = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              KnowledgeReplicasCompanion(
+            id: id,
+            name: name,
+            bundle: bundle,
+            admin: admin,
+            s3: s3,
+            fallbackAdmin: fallbackAdmin,
+            fallbackS3: fallbackS3,
+            scope: scope,
+            cursor: cursor,
+            baselineCursor: baselineCursor,
+            pages: pages,
+            rebuilding: rebuilding,
+            paused: paused,
+            connected: connected,
+            caughtUp: caughtUp,
+            s3Ready: s3Ready,
+            error: error,
+            lastSync: lastSync,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String name,
+            required String bundle,
+            required String admin,
+            required String s3,
+            Value<String?> fallbackAdmin = const Value.absent(),
+            Value<String?> fallbackS3 = const Value.absent(),
+            Value<String?> scope = const Value.absent(),
+            Value<String?> cursor = const Value.absent(),
+            Value<String?> baselineCursor = const Value.absent(),
+            Value<int> pages = const Value.absent(),
+            Value<bool> rebuilding = const Value.absent(),
+            Value<bool> paused = const Value.absent(),
+            Value<bool> connected = const Value.absent(),
+            Value<bool> caughtUp = const Value.absent(),
+            Value<bool> s3Ready = const Value.absent(),
+            Value<String?> error = const Value.absent(),
+            Value<DateTime?> lastSync = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              KnowledgeReplicasCompanion.insert(
+            id: id,
+            name: name,
+            bundle: bundle,
+            admin: admin,
+            s3: s3,
+            fallbackAdmin: fallbackAdmin,
+            fallbackS3: fallbackS3,
+            scope: scope,
+            cursor: cursor,
+            baselineCursor: baselineCursor,
+            pages: pages,
+            rebuilding: rebuilding,
+            paused: paused,
+            connected: connected,
+            caughtUp: caughtUp,
+            s3Ready: s3Ready,
+            error: error,
+            lastSync: lastSync,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$KnowledgeReplicasTable, ReplicaRow>(table),
+                    BaseReferences<_$AppDatabase, $KnowledgeReplicasTable,
+                        ReplicaRow>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$KnowledgeReplicasTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $KnowledgeReplicasTable,
+    ReplicaRow,
+    $$KnowledgeReplicasTableFilterComposer,
+    $$KnowledgeReplicasTableOrderingComposer,
+    $$KnowledgeReplicasTableAnnotationComposer,
+    $$KnowledgeReplicasTableCreateCompanionBuilder,
+    $$KnowledgeReplicasTableUpdateCompanionBuilder,
+    (
+      ReplicaRow,
+      BaseReferences<_$AppDatabase, $KnowledgeReplicasTable, ReplicaRow>
+    ),
+    ReplicaRow,
+    PrefetchHooks Function()>;
+typedef $$KnowledgeInventoryTableCreateCompanionBuilder
+    = KnowledgeInventoryCompanion Function({
+  required String replica,
+  required String path,
+  required String observation,
+  Value<int> rowid,
+});
+typedef $$KnowledgeInventoryTableUpdateCompanionBuilder
+    = KnowledgeInventoryCompanion Function({
+  Value<String> replica,
+  Value<String> path,
+  Value<String> observation,
+  Value<int> rowid,
+});
+
+class $$KnowledgeInventoryTableFilterComposer
+    extends Composer<_$AppDatabase, $KnowledgeInventoryTable> {
+  $$KnowledgeInventoryTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get replica => $composableBuilder(
+      column: $table.replica, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get path => $composableBuilder(
+      column: $table.path, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get observation => $composableBuilder(
+      column: $table.observation, builder: (column) => ColumnFilters(column));
+}
+
+class $$KnowledgeInventoryTableOrderingComposer
+    extends Composer<_$AppDatabase, $KnowledgeInventoryTable> {
+  $$KnowledgeInventoryTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get replica => $composableBuilder(
+      column: $table.replica, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get path => $composableBuilder(
+      column: $table.path, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get observation => $composableBuilder(
+      column: $table.observation, builder: (column) => ColumnOrderings(column));
+}
+
+class $$KnowledgeInventoryTableAnnotationComposer
+    extends Composer<_$AppDatabase, $KnowledgeInventoryTable> {
+  $$KnowledgeInventoryTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get replica =>
+      $composableBuilder(column: $table.replica, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<String> get observation => $composableBuilder(
+      column: $table.observation, builder: (column) => column);
+}
+
+class $$KnowledgeInventoryTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $KnowledgeInventoryTable,
+    InventoryRow,
+    $$KnowledgeInventoryTableFilterComposer,
+    $$KnowledgeInventoryTableOrderingComposer,
+    $$KnowledgeInventoryTableAnnotationComposer,
+    $$KnowledgeInventoryTableCreateCompanionBuilder,
+    $$KnowledgeInventoryTableUpdateCompanionBuilder,
+    (
+      InventoryRow,
+      BaseReferences<_$AppDatabase, $KnowledgeInventoryTable, InventoryRow>
+    ),
+    InventoryRow,
+    PrefetchHooks Function()> {
+  $$KnowledgeInventoryTableTableManager(
+      _$AppDatabase db, $KnowledgeInventoryTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$KnowledgeInventoryTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$KnowledgeInventoryTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$KnowledgeInventoryTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> replica = const Value.absent(),
+            Value<String> path = const Value.absent(),
+            Value<String> observation = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              KnowledgeInventoryCompanion(
+            replica: replica,
+            path: path,
+            observation: observation,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String replica,
+            required String path,
+            required String observation,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              KnowledgeInventoryCompanion.insert(
+            replica: replica,
+            path: path,
+            observation: observation,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$KnowledgeInventoryTable, InventoryRow>(table),
+                    BaseReferences<_$AppDatabase, $KnowledgeInventoryTable,
+                        InventoryRow>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$KnowledgeInventoryTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $KnowledgeInventoryTable,
+    InventoryRow,
+    $$KnowledgeInventoryTableFilterComposer,
+    $$KnowledgeInventoryTableOrderingComposer,
+    $$KnowledgeInventoryTableAnnotationComposer,
+    $$KnowledgeInventoryTableCreateCompanionBuilder,
+    $$KnowledgeInventoryTableUpdateCompanionBuilder,
+    (
+      InventoryRow,
+      BaseReferences<_$AppDatabase, $KnowledgeInventoryTable, InventoryRow>
+    ),
+    InventoryRow,
+    PrefetchHooks Function()>;
+typedef $$KnowledgeFilesTableCreateCompanionBuilder = KnowledgeFilesCompanion
+    Function({
+  required String replica,
+  required String path,
+  Value<int> seq,
+  Value<String?> localHash,
+  Value<int> localSize,
+  Value<String?> baseRevision,
+  Value<String?> baseHash,
+  Value<String?> remoteRevision,
+  Value<String?> remoteHash,
+  Value<int> remoteSize,
+  Value<bool> downloaded,
+  Value<bool> dirty,
+  Value<bool> conflict,
+  Value<bool> unknownRemote,
+  Value<String?> rejected,
+  Value<String?> moveFrom,
+  Value<int?> moveSeq,
+  Value<int> rowid,
+});
+typedef $$KnowledgeFilesTableUpdateCompanionBuilder = KnowledgeFilesCompanion
+    Function({
+  Value<String> replica,
+  Value<String> path,
+  Value<int> seq,
+  Value<String?> localHash,
+  Value<int> localSize,
+  Value<String?> baseRevision,
+  Value<String?> baseHash,
+  Value<String?> remoteRevision,
+  Value<String?> remoteHash,
+  Value<int> remoteSize,
+  Value<bool> downloaded,
+  Value<bool> dirty,
+  Value<bool> conflict,
+  Value<bool> unknownRemote,
+  Value<String?> rejected,
+  Value<String?> moveFrom,
+  Value<int?> moveSeq,
+  Value<int> rowid,
+});
+
+class $$KnowledgeFilesTableFilterComposer
+    extends Composer<_$AppDatabase, $KnowledgeFilesTable> {
+  $$KnowledgeFilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get replica => $composableBuilder(
+      column: $table.replica, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get path => $composableBuilder(
+      column: $table.path, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get seq => $composableBuilder(
+      column: $table.seq, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get localHash => $composableBuilder(
+      column: $table.localHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get localSize => $composableBuilder(
+      column: $table.localSize, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get baseRevision => $composableBuilder(
+      column: $table.baseRevision, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get baseHash => $composableBuilder(
+      column: $table.baseHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get remoteRevision => $composableBuilder(
+      column: $table.remoteRevision,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get remoteHash => $composableBuilder(
+      column: $table.remoteHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get remoteSize => $composableBuilder(
+      column: $table.remoteSize, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get downloaded => $composableBuilder(
+      column: $table.downloaded, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get conflict => $composableBuilder(
+      column: $table.conflict, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get unknownRemote => $composableBuilder(
+      column: $table.unknownRemote, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get rejected => $composableBuilder(
+      column: $table.rejected, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get moveFrom => $composableBuilder(
+      column: $table.moveFrom, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get moveSeq => $composableBuilder(
+      column: $table.moveSeq, builder: (column) => ColumnFilters(column));
+}
+
+class $$KnowledgeFilesTableOrderingComposer
+    extends Composer<_$AppDatabase, $KnowledgeFilesTable> {
+  $$KnowledgeFilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get replica => $composableBuilder(
+      column: $table.replica, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get path => $composableBuilder(
+      column: $table.path, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get seq => $composableBuilder(
+      column: $table.seq, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get localHash => $composableBuilder(
+      column: $table.localHash, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get localSize => $composableBuilder(
+      column: $table.localSize, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get baseRevision => $composableBuilder(
+      column: $table.baseRevision,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get baseHash => $composableBuilder(
+      column: $table.baseHash, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get remoteRevision => $composableBuilder(
+      column: $table.remoteRevision,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get remoteHash => $composableBuilder(
+      column: $table.remoteHash, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get remoteSize => $composableBuilder(
+      column: $table.remoteSize, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get downloaded => $composableBuilder(
+      column: $table.downloaded, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get conflict => $composableBuilder(
+      column: $table.conflict, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get unknownRemote => $composableBuilder(
+      column: $table.unknownRemote,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get rejected => $composableBuilder(
+      column: $table.rejected, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get moveFrom => $composableBuilder(
+      column: $table.moveFrom, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get moveSeq => $composableBuilder(
+      column: $table.moveSeq, builder: (column) => ColumnOrderings(column));
+}
+
+class $$KnowledgeFilesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $KnowledgeFilesTable> {
+  $$KnowledgeFilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get replica =>
+      $composableBuilder(column: $table.replica, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<int> get seq =>
+      $composableBuilder(column: $table.seq, builder: (column) => column);
+
+  GeneratedColumn<String> get localHash =>
+      $composableBuilder(column: $table.localHash, builder: (column) => column);
+
+  GeneratedColumn<int> get localSize =>
+      $composableBuilder(column: $table.localSize, builder: (column) => column);
+
+  GeneratedColumn<String> get baseRevision => $composableBuilder(
+      column: $table.baseRevision, builder: (column) => column);
+
+  GeneratedColumn<String> get baseHash =>
+      $composableBuilder(column: $table.baseHash, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteRevision => $composableBuilder(
+      column: $table.remoteRevision, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteHash => $composableBuilder(
+      column: $table.remoteHash, builder: (column) => column);
+
+  GeneratedColumn<int> get remoteSize => $composableBuilder(
+      column: $table.remoteSize, builder: (column) => column);
+
+  GeneratedColumn<bool> get downloaded => $composableBuilder(
+      column: $table.downloaded, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<bool> get conflict =>
+      $composableBuilder(column: $table.conflict, builder: (column) => column);
+
+  GeneratedColumn<bool> get unknownRemote => $composableBuilder(
+      column: $table.unknownRemote, builder: (column) => column);
+
+  GeneratedColumn<String> get rejected =>
+      $composableBuilder(column: $table.rejected, builder: (column) => column);
+
+  GeneratedColumn<String> get moveFrom =>
+      $composableBuilder(column: $table.moveFrom, builder: (column) => column);
+
+  GeneratedColumn<int> get moveSeq =>
+      $composableBuilder(column: $table.moveSeq, builder: (column) => column);
+}
+
+class $$KnowledgeFilesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $KnowledgeFilesTable,
+    KnowledgeRow,
+    $$KnowledgeFilesTableFilterComposer,
+    $$KnowledgeFilesTableOrderingComposer,
+    $$KnowledgeFilesTableAnnotationComposer,
+    $$KnowledgeFilesTableCreateCompanionBuilder,
+    $$KnowledgeFilesTableUpdateCompanionBuilder,
+    (
+      KnowledgeRow,
+      BaseReferences<_$AppDatabase, $KnowledgeFilesTable, KnowledgeRow>
+    ),
+    KnowledgeRow,
+    PrefetchHooks Function()> {
+  $$KnowledgeFilesTableTableManager(
+      _$AppDatabase db, $KnowledgeFilesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$KnowledgeFilesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$KnowledgeFilesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$KnowledgeFilesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> replica = const Value.absent(),
+            Value<String> path = const Value.absent(),
+            Value<int> seq = const Value.absent(),
+            Value<String?> localHash = const Value.absent(),
+            Value<int> localSize = const Value.absent(),
+            Value<String?> baseRevision = const Value.absent(),
+            Value<String?> baseHash = const Value.absent(),
+            Value<String?> remoteRevision = const Value.absent(),
+            Value<String?> remoteHash = const Value.absent(),
+            Value<int> remoteSize = const Value.absent(),
+            Value<bool> downloaded = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<bool> conflict = const Value.absent(),
+            Value<bool> unknownRemote = const Value.absent(),
+            Value<String?> rejected = const Value.absent(),
+            Value<String?> moveFrom = const Value.absent(),
+            Value<int?> moveSeq = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              KnowledgeFilesCompanion(
+            replica: replica,
+            path: path,
+            seq: seq,
+            localHash: localHash,
+            localSize: localSize,
+            baseRevision: baseRevision,
+            baseHash: baseHash,
+            remoteRevision: remoteRevision,
+            remoteHash: remoteHash,
+            remoteSize: remoteSize,
+            downloaded: downloaded,
+            dirty: dirty,
+            conflict: conflict,
+            unknownRemote: unknownRemote,
+            rejected: rejected,
+            moveFrom: moveFrom,
+            moveSeq: moveSeq,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String replica,
+            required String path,
+            Value<int> seq = const Value.absent(),
+            Value<String?> localHash = const Value.absent(),
+            Value<int> localSize = const Value.absent(),
+            Value<String?> baseRevision = const Value.absent(),
+            Value<String?> baseHash = const Value.absent(),
+            Value<String?> remoteRevision = const Value.absent(),
+            Value<String?> remoteHash = const Value.absent(),
+            Value<int> remoteSize = const Value.absent(),
+            Value<bool> downloaded = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<bool> conflict = const Value.absent(),
+            Value<bool> unknownRemote = const Value.absent(),
+            Value<String?> rejected = const Value.absent(),
+            Value<String?> moveFrom = const Value.absent(),
+            Value<int?> moveSeq = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              KnowledgeFilesCompanion.insert(
+            replica: replica,
+            path: path,
+            seq: seq,
+            localHash: localHash,
+            localSize: localSize,
+            baseRevision: baseRevision,
+            baseHash: baseHash,
+            remoteRevision: remoteRevision,
+            remoteHash: remoteHash,
+            remoteSize: remoteSize,
+            downloaded: downloaded,
+            dirty: dirty,
+            conflict: conflict,
+            unknownRemote: unknownRemote,
+            rejected: rejected,
+            moveFrom: moveFrom,
+            moveSeq: moveSeq,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$KnowledgeFilesTable, KnowledgeRow>(table),
+                    BaseReferences<_$AppDatabase, $KnowledgeFilesTable,
+                        KnowledgeRow>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$KnowledgeFilesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $KnowledgeFilesTable,
+    KnowledgeRow,
+    $$KnowledgeFilesTableFilterComposer,
+    $$KnowledgeFilesTableOrderingComposer,
+    $$KnowledgeFilesTableAnnotationComposer,
+    $$KnowledgeFilesTableCreateCompanionBuilder,
+    $$KnowledgeFilesTableUpdateCompanionBuilder,
+    (
+      KnowledgeRow,
+      BaseReferences<_$AppDatabase, $KnowledgeFilesTable, KnowledgeRow>
+    ),
+    KnowledgeRow,
+    PrefetchHooks Function()>;
+typedef $$KnowledgeIntentsTableCreateCompanionBuilder
+    = KnowledgeIntentsCompanion Function({
+  required String replica,
+  required String path,
+  required String requestId,
+  required int seq,
+  Value<String?> stageJson,
+  required String commitJson,
+  Value<bool> sent,
+  Value<int> rowid,
+});
+typedef $$KnowledgeIntentsTableUpdateCompanionBuilder
+    = KnowledgeIntentsCompanion Function({
+  Value<String> replica,
+  Value<String> path,
+  Value<String> requestId,
+  Value<int> seq,
+  Value<String?> stageJson,
+  Value<String> commitJson,
+  Value<bool> sent,
+  Value<int> rowid,
+});
+
+class $$KnowledgeIntentsTableFilterComposer
+    extends Composer<_$AppDatabase, $KnowledgeIntentsTable> {
+  $$KnowledgeIntentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get replica => $composableBuilder(
+      column: $table.replica, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get path => $composableBuilder(
+      column: $table.path, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get requestId => $composableBuilder(
+      column: $table.requestId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get seq => $composableBuilder(
+      column: $table.seq, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get stageJson => $composableBuilder(
+      column: $table.stageJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get commitJson => $composableBuilder(
+      column: $table.commitJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get sent => $composableBuilder(
+      column: $table.sent, builder: (column) => ColumnFilters(column));
+}
+
+class $$KnowledgeIntentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $KnowledgeIntentsTable> {
+  $$KnowledgeIntentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get replica => $composableBuilder(
+      column: $table.replica, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get path => $composableBuilder(
+      column: $table.path, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get requestId => $composableBuilder(
+      column: $table.requestId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get seq => $composableBuilder(
+      column: $table.seq, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get stageJson => $composableBuilder(
+      column: $table.stageJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get commitJson => $composableBuilder(
+      column: $table.commitJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get sent => $composableBuilder(
+      column: $table.sent, builder: (column) => ColumnOrderings(column));
+}
+
+class $$KnowledgeIntentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $KnowledgeIntentsTable> {
+  $$KnowledgeIntentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get replica =>
+      $composableBuilder(column: $table.replica, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => column);
+
+  GeneratedColumn<int> get seq =>
+      $composableBuilder(column: $table.seq, builder: (column) => column);
+
+  GeneratedColumn<String> get stageJson =>
+      $composableBuilder(column: $table.stageJson, builder: (column) => column);
+
+  GeneratedColumn<String> get commitJson => $composableBuilder(
+      column: $table.commitJson, builder: (column) => column);
+
+  GeneratedColumn<bool> get sent =>
+      $composableBuilder(column: $table.sent, builder: (column) => column);
+}
+
+class $$KnowledgeIntentsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $KnowledgeIntentsTable,
+    IntentRow,
+    $$KnowledgeIntentsTableFilterComposer,
+    $$KnowledgeIntentsTableOrderingComposer,
+    $$KnowledgeIntentsTableAnnotationComposer,
+    $$KnowledgeIntentsTableCreateCompanionBuilder,
+    $$KnowledgeIntentsTableUpdateCompanionBuilder,
+    (
+      IntentRow,
+      BaseReferences<_$AppDatabase, $KnowledgeIntentsTable, IntentRow>
+    ),
+    IntentRow,
+    PrefetchHooks Function()> {
+  $$KnowledgeIntentsTableTableManager(
+      _$AppDatabase db, $KnowledgeIntentsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$KnowledgeIntentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$KnowledgeIntentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$KnowledgeIntentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> replica = const Value.absent(),
+            Value<String> path = const Value.absent(),
+            Value<String> requestId = const Value.absent(),
+            Value<int> seq = const Value.absent(),
+            Value<String?> stageJson = const Value.absent(),
+            Value<String> commitJson = const Value.absent(),
+            Value<bool> sent = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              KnowledgeIntentsCompanion(
+            replica: replica,
+            path: path,
+            requestId: requestId,
+            seq: seq,
+            stageJson: stageJson,
+            commitJson: commitJson,
+            sent: sent,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String replica,
+            required String path,
+            required String requestId,
+            required int seq,
+            Value<String?> stageJson = const Value.absent(),
+            required String commitJson,
+            Value<bool> sent = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              KnowledgeIntentsCompanion.insert(
+            replica: replica,
+            path: path,
+            requestId: requestId,
+            seq: seq,
+            stageJson: stageJson,
+            commitJson: commitJson,
+            sent: sent,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$KnowledgeIntentsTable, IntentRow>(table),
+                    BaseReferences<_$AppDatabase, $KnowledgeIntentsTable,
+                        IntentRow>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$KnowledgeIntentsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $KnowledgeIntentsTable,
+    IntentRow,
+    $$KnowledgeIntentsTableFilterComposer,
+    $$KnowledgeIntentsTableOrderingComposer,
+    $$KnowledgeIntentsTableAnnotationComposer,
+    $$KnowledgeIntentsTableCreateCompanionBuilder,
+    $$KnowledgeIntentsTableUpdateCompanionBuilder,
+    (
+      IntentRow,
+      BaseReferences<_$AppDatabase, $KnowledgeIntentsTable, IntentRow>
+    ),
+    IntentRow,
+    PrefetchHooks Function()>;
+typedef $$KnowledgeObservationsTableCreateCompanionBuilder
+    = KnowledgeObservationsCompanion Function({
+  required String replica,
+  required String operationId,
+  Value<bool> consumed,
+  Value<String?> receipt,
+  Value<int> rowid,
+});
+typedef $$KnowledgeObservationsTableUpdateCompanionBuilder
+    = KnowledgeObservationsCompanion Function({
+  Value<String> replica,
+  Value<String> operationId,
+  Value<bool> consumed,
+  Value<String?> receipt,
+  Value<int> rowid,
+});
+
+class $$KnowledgeObservationsTableFilterComposer
+    extends Composer<_$AppDatabase, $KnowledgeObservationsTable> {
+  $$KnowledgeObservationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get replica => $composableBuilder(
+      column: $table.replica, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get operationId => $composableBuilder(
+      column: $table.operationId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get consumed => $composableBuilder(
+      column: $table.consumed, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get receipt => $composableBuilder(
+      column: $table.receipt, builder: (column) => ColumnFilters(column));
+}
+
+class $$KnowledgeObservationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $KnowledgeObservationsTable> {
+  $$KnowledgeObservationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get replica => $composableBuilder(
+      column: $table.replica, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get operationId => $composableBuilder(
+      column: $table.operationId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get consumed => $composableBuilder(
+      column: $table.consumed, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get receipt => $composableBuilder(
+      column: $table.receipt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$KnowledgeObservationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $KnowledgeObservationsTable> {
+  $$KnowledgeObservationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get replica =>
+      $composableBuilder(column: $table.replica, builder: (column) => column);
+
+  GeneratedColumn<String> get operationId => $composableBuilder(
+      column: $table.operationId, builder: (column) => column);
+
+  GeneratedColumn<bool> get consumed =>
+      $composableBuilder(column: $table.consumed, builder: (column) => column);
+
+  GeneratedColumn<String> get receipt =>
+      $composableBuilder(column: $table.receipt, builder: (column) => column);
+}
+
+class $$KnowledgeObservationsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $KnowledgeObservationsTable,
+    ObservationRow,
+    $$KnowledgeObservationsTableFilterComposer,
+    $$KnowledgeObservationsTableOrderingComposer,
+    $$KnowledgeObservationsTableAnnotationComposer,
+    $$KnowledgeObservationsTableCreateCompanionBuilder,
+    $$KnowledgeObservationsTableUpdateCompanionBuilder,
+    (
+      ObservationRow,
+      BaseReferences<_$AppDatabase, $KnowledgeObservationsTable, ObservationRow>
+    ),
+    ObservationRow,
+    PrefetchHooks Function()> {
+  $$KnowledgeObservationsTableTableManager(
+      _$AppDatabase db, $KnowledgeObservationsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$KnowledgeObservationsTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$KnowledgeObservationsTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$KnowledgeObservationsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> replica = const Value.absent(),
+            Value<String> operationId = const Value.absent(),
+            Value<bool> consumed = const Value.absent(),
+            Value<String?> receipt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              KnowledgeObservationsCompanion(
+            replica: replica,
+            operationId: operationId,
+            consumed: consumed,
+            receipt: receipt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String replica,
+            required String operationId,
+            Value<bool> consumed = const Value.absent(),
+            Value<String?> receipt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              KnowledgeObservationsCompanion.insert(
+            replica: replica,
+            operationId: operationId,
+            consumed: consumed,
+            receipt: receipt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$KnowledgeObservationsTable, ObservationRow>(
+                        table),
+                    BaseReferences<_$AppDatabase, $KnowledgeObservationsTable,
+                        ObservationRow>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$KnowledgeObservationsTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $KnowledgeObservationsTable,
+        ObservationRow,
+        $$KnowledgeObservationsTableFilterComposer,
+        $$KnowledgeObservationsTableOrderingComposer,
+        $$KnowledgeObservationsTableAnnotationComposer,
+        $$KnowledgeObservationsTableCreateCompanionBuilder,
+        $$KnowledgeObservationsTableUpdateCompanionBuilder,
+        (
+          ObservationRow,
+          BaseReferences<_$AppDatabase, $KnowledgeObservationsTable,
+              ObservationRow>
+        ),
+        ObservationRow,
+        PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -34798,4 +38637,14 @@ class $AppDatabaseManager {
       $$ShellProfilesTableTableManager(_db, _db.shellProfiles);
   $$VncHostsTableTableManager get vncHosts =>
       $$VncHostsTableTableManager(_db, _db.vncHosts);
+  $$KnowledgeReplicasTableTableManager get knowledgeReplicas =>
+      $$KnowledgeReplicasTableTableManager(_db, _db.knowledgeReplicas);
+  $$KnowledgeInventoryTableTableManager get knowledgeInventory =>
+      $$KnowledgeInventoryTableTableManager(_db, _db.knowledgeInventory);
+  $$KnowledgeFilesTableTableManager get knowledgeFiles =>
+      $$KnowledgeFilesTableTableManager(_db, _db.knowledgeFiles);
+  $$KnowledgeIntentsTableTableManager get knowledgeIntents =>
+      $$KnowledgeIntentsTableTableManager(_db, _db.knowledgeIntents);
+  $$KnowledgeObservationsTableTableManager get knowledgeObservations =>
+      $$KnowledgeObservationsTableTableManager(_db, _db.knowledgeObservations);
 }

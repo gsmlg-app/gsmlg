@@ -15,6 +15,7 @@ import 'tables/chat_message.dart';
 import 'tables/chat_settings.dart';
 import 'tables/dns_zone.dart';
 import 'tables/github_repo.dart';
+import 'tables/knowledge.dart';
 import 'tables/monitor_host.dart';
 import 'tables/monitor_trusted_cert.dart';
 import 'tables/service_account.dart';
@@ -98,6 +99,11 @@ part 'database.g.dart';
   SshHosts,
   ShellProfiles,
   VncHosts,
+  KnowledgeReplicas,
+  KnowledgeInventory,
+  KnowledgeFiles,
+  KnowledgeIntents,
+  KnowledgeObservations,
 ])
 class AppDatabase extends _$AppDatabase {
   // After generating code, this class needs to define a `schemaVersion` getter
@@ -114,7 +120,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 28;
+  int get schemaVersion => 29;
 
   @override
   MigrationStrategy get migration {
@@ -373,6 +379,13 @@ class AppDatabase extends _$AppDatabase {
               )
             """);
           }
+        }
+        if (from < 29) {
+          await m.createTable(knowledgeReplicas);
+          await m.createTable(knowledgeInventory);
+          await m.createTable(knowledgeFiles);
+          await m.createTable(knowledgeIntents);
+          await m.createTable(knowledgeObservations);
         }
       },
     );
