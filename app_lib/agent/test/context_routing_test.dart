@@ -112,6 +112,120 @@ void main() {
     ];
   }
 
+  test('adapter reuses immutable inputs per position and session', () {
+    final projection = AgentRequestProjection();
+    const question = rt.UserMessage([
+      rt.TextPart('question'),
+      rt.ImagePart('YWJj', 'image/png'),
+    ]);
+    final input = [question, ...batch(), question];
+    final first = projection.convert(input, 's');
+    expect(first, hasLength(5));
+    expect(first.map((m) => m.id).toSet(), hasLength(5));
+    expect((first.first as UserMessage).attachments.single.bytes, [97, 98, 99]);
+    expect(first.whereType<ToolResponseMessage>().map((m) => m.toolCallId), [
+      'a',
+      'b',
+    ]);
+    final appended = projection.convert([
+      ...input,
+      rt.UserMessage.text('next'),
+    ], 's');
+    for (final (i, old) in first.indexed) {
+      expect(appended[i], same(old));
+    }
+    final edit = projection.convert([rt.UserMessage.text('changed')], 's');
+    expect(edit.single.content, 'changed');
+    final other = projection.convert(input, 'other');
+    expect(other.every((m) => m.conversationId == 'other'), isTrue);
+    expect(other.first, isNot(same(first.first)));
+    final tools = [
+      rt.Tool(
+        name: 'read',
+        description: '',
+        parameters: const {'q': '查'},
+        executable: (_) => '',
+      ),
+      rt.Tool(
+        name: 'list',
+        description: '',
+        parameters: const {},
+        executable: (_) => '',
+      ),
+    ];
+    for (final input in [<rt.Tool>[], tools, tools.reversed.toList()]) {
+      expect(
+        projection.schemaBytes(input),
+        utf8.encode(jsonEncode([for (final t in input) t.parameters])).length,
+      );
+    }
+  });
+
+  test(
+    'appends only project the suffix, edits invalidate cached costs and archive refs',
+    () async {
+      var archives = 0;
+      final engine = AgentContextEngine(
+        window: 8192,
+        modelIdentity: 'primary',
+        checkCancelled: () {},
+        summarize: (_, _) => throw StateError('unexpected compaction'),
+        persist: (_) async {},
+        archive: (_, _, _, _) async => {'id': ++archives},
+      );
+      final initial = [
+        rt.UserMessage.text('question'),
+        const rt.ModelMessage(
+          model: 'm',
+          functionCalls: [
+            rt.FunctionCall(id: 'a', name: 'check', arguments: '{}'),
+          ],
+        ),
+        rt.FunctionExecutionResultMessage(
+          results: [
+            rt.FunctionExecutionResult(
+              id: 'a',
+              name: 'check',
+              content: [rt.TextPart('y' * 3000)],
+            ),
+          ],
+        ),
+      ];
+      await engine.beforeModelCall(context(initial));
+      final next = context([
+        ...initial,
+        const rt.ModelMessage(model: 'm', textOutput: 'step'),
+      ]);
+      final projected = (await engine.beforeModelCall(next)).request!.messages;
+      expect(archives, 1);
+      expect(next.agent.metrics.toJson()['counters'], {
+        'context_reused': 3,
+        'context_projected': 1,
+      });
+      expect(projected.last, next.request.messages.last);
+      final edited = context([
+        ...initial.take(2),
+        const rt.FunctionExecutionResultMessage(
+          results: [
+            rt.FunctionExecutionResult(
+              id: 'a',
+              name: 'check',
+              content: [rt.TextPart('replacement')],
+            ),
+          ],
+        ),
+      ]);
+      expect(
+        (await engine.beforeModelCall(edited)).request!.messages.last,
+        edited.request.messages.last,
+      );
+      expect(
+        (edited.agent.metrics.toJson()['counters'] as Map)['context_reused'],
+        2,
+      );
+    },
+  );
+
   test(
     'compaction preserves a complete multi-call batch and restores its original session checkpoint',
     () async {

@@ -26,6 +26,7 @@ class RoutedModelClient extends rt.AgentHook implements rt.LLMClient {
   final AgentContextEngine Function(ModelConfig target) contextFor;
   final void Function(int index, ModelConfig target, String reason)
   onReplacement;
+  final _portable = Expando<rt.ModelMessage>();
   late rt.ModelCallHookContext _turn;
   late rt.ModelCallRequest _request;
   late ModelConfig _target;
@@ -58,7 +59,7 @@ class RoutedModelClient extends rt.AgentHook implements rt.LLMClient {
           ? [
               for (final message in original.messages)
                 if (message is rt.ModelMessage)
-                  rt.ModelMessage(
+                  _portable[message] ??= rt.ModelMessage(
                     model: message.model,
                     textOutput: message.textOutput,
                     functionCalls: message.functionCalls,

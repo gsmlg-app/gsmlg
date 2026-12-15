@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
 import '../models/message.dart';
 
 /// Persistence boundary owned by the agent runtime and worker isolates.
@@ -68,3 +72,62 @@ class InMemoryAgentSessionStore implements AgentSessionStore {
     return list;
   }
 }
+
+/// Keep the segments as strings across the isolate bridge. Decode once,
+/// on the worker, without building a second full JSON document on the host.
+/// Null segments denote a store supporting only whole-document writes.
+typedef SessionSnapshot = ({
+  String? head,
+  String? revision,
+  List<String>? segments,
+});
+
+extension SnapshotData on SessionSnapshot {
+  int? get chunks => segments?.length;
+  SessionSnapshot get reset => (
+    head: null,
+    revision: revision,
+    segments: segments == null ? null : const <String>[],
+  );
+  String? get json => (chunks ?? 0) == 0 ? head : jsonEncode(decode());
+
+  Object? decode() {
+    if (head == null) return null;
+    final data = jsonDecode(head!);
+    if ((chunks ?? 0) == 0) return data;
+    final state = data as Map<String, dynamic>;
+    state.remove('_segments');
+    state.remove('_chain');
+    final messages = <dynamic>[];
+    final usages = <dynamic>[];
+    for (final raw in segments!) {
+      final part = jsonDecode(raw);
+      if (part is! Map ||
+          part['messages'] is! List ||
+          part['usages'] is! List) {
+        throw const FormatException('Malformed agent session segment');
+      }
+      messages.addAll(part['messages'] as List);
+      usages.addAll(part['usages'] as List);
+    }
+    state['history'] = {'messages': messages};
+    state['usages'] = usages;
+    return state;
+  }
+}
+
+/// Index zero replaces all segments. A null payload only updates the head.
+typedef SessionDelta = ({
+  String? expectedRevision,
+  int index,
+  String header,
+  String? payload,
+});
+
+abstract interface class IncrementalSessionStore implements AgentSessionStore {
+  Future<SessionSnapshot> readSnapshot(String sessionId);
+  Future<String> commitDelta(String sessionId, SessionDelta delta);
+}
+
+String? agentStateRevision(String? state) =>
+    state == null ? null : sha256.convert(utf8.encode(state)).toString();

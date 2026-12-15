@@ -167,7 +167,273 @@ class _FailingTool extends ToolExecutor {
   }
 }
 
+class _HoldCompletedRead extends _Control {
+  _HoldCompletedRead(AppDatabase db, this.gate) : super(db, null);
+  final _Boundary gate;
+
+  @override
+  Future<void> finishInvocation(
+    String id,
+    ToolInvocationReceipt receipt,
+  ) async {
+    await super.finishInvocation(id, receipt);
+    if (id == '1:slow') await gate.at(_Cut.receipt);
+  }
+}
+
+class _Reads extends ToolExecutor {
+  final slow = Completer<void>();
+  final followUp = Completer<void>();
+  final calls = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> execute(
+    String name,
+    Map<String, dynamic> args,
+  ) async {
+    final query = args['query'] as String;
+    calls.add(query);
+    if (query == 'slow') await slow.future;
+    if (query == 'extra') followUp.complete();
+    return {'answer': query};
+  }
+}
+
+class _ReadPlanner implements LocalLlmGateway {
+  _ReadPlanner({this.waitInstead = false});
+  final bool waitInstead;
+  final requests = <List<Message>>[];
+  final second = Completer<void>();
+  final resume = Completer<void>();
+  @override
+  Stream<ChatGenerationChunk> generate(
+    List<Message> messages, {
+    required ModelConfig config,
+    List<Map<String, dynamic>> tools = const [],
+    String? runId,
+  }) async* {
+    requests.add(messages);
+    if (requests.length == 1) {
+      for (final query in ['slow', 'fast']) {
+        yield ChatFunctionCallChunk(
+          name: 'web_search',
+          id: query,
+          args: {'query': query},
+        );
+      }
+    } else if (requests.length == 2) {
+      second.complete();
+      await resume.future;
+      if (waitInstead) {
+        yield const ChatTextChunk('WAIT');
+        return;
+      }
+      yield const ChatFunctionCallChunk(
+        name: 'web_search',
+        id: 'extra',
+        args: {'query': 'extra'},
+      );
+    } else {
+      yield const ChatTextChunk('finished');
+    }
+  }
+
+  @override
+  Future<void> stop() async {}
+}
+
 void main() {
+  test('an internal WAIT does not count as the first chat token', () async {
+    final reads = _Reads();
+    final model = _ReadPlanner(waitInstead: true);
+    final firstTokens = <int>[];
+    final run =
+        ChatAgentRuntime(
+              toolExecutor: reads,
+              localLlm: model,
+              readOverlapGrace: Duration.zero,
+            )
+            .runStream(
+              runId: 'r',
+              sessionId: 's',
+              modelConfig: const ModelConfig(),
+              userPrompt: 'search',
+              historyMessages: const [],
+              allowedTools: {'web_search'},
+              onFirstToken: () => firstTokens.add(model.requests.length),
+            )
+            .toList();
+    await model.second.future.timeout(const Duration(seconds: 5));
+    reads.slow.complete();
+    model.resume.complete();
+    final events = await run;
+    expect(events.last, isA<AgentRunCompletedEvent>());
+    expect(events.whereType<ModelTurnStartedEvent>(), hasLength(2));
+    expect(firstTokens, [3]);
+  });
+
+  test(
+    'a slow admitted read overlaps another turn, keeping original receipts across restart',
+    () async {
+      final temp = await Directory.systemTemp.createTemp('read-overlap-');
+      addTearDown(() => temp.delete(recursive: true));
+      final db = AppDatabase.forTesting();
+      final reads = _Reads();
+      final model = _ReadPlanner();
+      final gate = _Boundary(_Cut.receipt);
+      RunCoordinator coordinator(AppDatabase db, LocalLlmGateway llm) =>
+          RunCoordinator(
+            db,
+            InProcessAgentRunner(
+              ChatAgentRuntime(
+                toolExecutor: reads,
+                localLlm: llm,
+                invocations: _HoldCompletedRead(db, gate),
+                sessionStore: ChatStorageRepository(db),
+                readOverlapGrace: Duration.zero,
+                awaitAcknowledgements: true,
+              ),
+            ),
+          );
+      final runs = coordinator(db, model);
+      addTearDown(() async {
+        if (!gate.release.isCompleted) gate.release.complete();
+        if (!reads.slow.isCompleted) reads.slow.complete();
+        if (!model.resume.isCompleted) model.resume.complete();
+        await runs.close();
+        await db.close();
+      });
+      await runs.submit(
+        runId: 'r',
+        sessionId: 's',
+        agentId: 'a',
+        modelConfig: const ModelConfig(),
+        historyMessages: const [],
+        userPrompt: 'search',
+        allowedTools: {'web_search'},
+        approvalPolicy: RunApprovalPolicy.autoScoped,
+      );
+      final events = runs.observe('r').toList();
+      await model.second.future.timeout(const Duration(seconds: 5));
+      final interim = model.requests.last.whereType<ToolResponseMessage>();
+      expect(interim.map((m) => m.content).join(), contains('"pending"'));
+      final stored = (await ChatStorageRepository(db).loadAgentState('s'))!;
+      expect(stored, isNot(contains('"status":"pending"')));
+      final cut = File('${temp.path}/unfinished.sqlite');
+      await db.customStatement('VACUUM INTO ?', [cut.path]);
+      model.resume.complete();
+      await reads.followUp.future.timeout(const Duration(seconds: 5));
+      expect(reads.slow.isCompleted, isFalse);
+      await db
+          .select(db.agentInvocationTable)
+          .watch()
+          .firstWhere(
+            (rows) => rows.any(
+              (r) => r.invocationId == '2:extra' && r.receiptJson != null,
+            ),
+          )
+          .timeout(const Duration(seconds: 5));
+      reads.slow.complete();
+      await gate.reached.future.timeout(const Duration(seconds: 5));
+      final complete = File('${temp.path}/receipts.sqlite');
+      await db.customStatement('VACUUM INTO ?', [complete.path]);
+      gate.release.complete();
+      final all = await events;
+      expect(
+        all.last,
+        isA<AgentRunCompletedEvent>(),
+        reason: all.last.toString(),
+      );
+      final ids = all.whereType<ToolCallCompletedEvent>().map(
+        (e) => e.receipt.invocationId,
+      );
+      expect(ids, unorderedEquals(['1:slow', '1:fast', '2:extra']));
+      final finalTools = model.requests.last.whereType<ToolResponseMessage>();
+      expect(finalTools.map((m) => m.toolCallId), ['slow', 'fast', 'extra']);
+      expect(
+        finalTools.map((m) => m.content).join(),
+        isNot(contains('pending')),
+      );
+      final state = (await ChatStorageRepository(db).loadAgentState('s'))!;
+      expect(state, isNot(contains('pendingToolBatch')));
+      final storage = ChatStorageRepository(db);
+      final history = await storage.loadMessages('s');
+      expect(history.map((m) => m.id), contains('r:tool:1:slow'));
+      // The live feed is chronological. Reseeding after an edit must still
+      // restore the original pairs, even when the slow reply followed turn 2.
+      // A fork also assigns fresh row IDs, preserving the original metadata.
+      await storage.saveConversation(Conversation.create(id: 'fork'));
+      for (final (i, m) in history.indexed) {
+        final id = 'clone-$i';
+        await storage.saveMessage(switch (m) {
+          UserMessage() => m.copyWith(id: id, conversationId: 'fork'),
+          AssistantMessage() => m.copyWith(id: id, conversationId: 'fork'),
+          ToolResponseMessage() => m.copyWith(id: id, conversationId: 'fork'),
+          SystemMessage() => m.copyWith(id: id, conversationId: 'fork'),
+        });
+      }
+      for (final session in ['s', 'fork']) {
+        final reseeded = _Model();
+        await ChatAgentRuntime(toolExecutor: reads, localLlm: reseeded)
+            .runStream(
+              runId: 'reseed-$session',
+              sessionId: session,
+              modelConfig: const ModelConfig(),
+              userPrompt: 'follow up',
+              historyMessages: await storage.loadMessages(session),
+              allowedTools: {},
+            )
+            .drain<void>();
+        final projected = reseeded.requests.single;
+        expect(
+          projected.whereType<ToolResponseMessage>().map((m) => m.toolCallId),
+          ['slow', 'fast', 'extra'],
+          reason: session,
+        );
+        expect(
+          projected.whereType<AssistantMessage>().first.agentMetadata,
+          isNot(contains('receiptId')),
+        );
+      }
+      final restartedDb = AppDatabase(NativeDatabase(cut));
+      final restarted = coordinator(restartedDb, _Model());
+      addTearDown(() async {
+        await restarted.close();
+        await restartedDb.close();
+      });
+      await restarted.start();
+      expect((await restarted.observe('r').last), isA<AgentRunFailedEvent>());
+      final recoveredDb = AppDatabase(NativeDatabase(complete));
+      final recoveredModel = _Model();
+      final recovered = coordinator(recoveredDb, recoveredModel);
+      addTearDown(() async {
+        await recovered.close();
+        await recoveredDb.close();
+      });
+      await recovered.start();
+      final terminal = await recovered.observe('r').last;
+      expect(
+        terminal,
+        isA<AgentRunCompletedEvent>(),
+        reason: terminal.toString(),
+      );
+      expect(
+        recoveredModel.requests.single.whereType<ToolResponseMessage>().map(
+          (m) => m.toolCallId,
+        ),
+        ['slow', 'fast', 'extra'],
+      );
+      final transcript = await ChatStorageRepository(
+        recoveredDb,
+      ).loadMessages('s');
+      expect(
+        transcript.whereType<ToolResponseMessage>().map((m) => m.id),
+        unorderedEquals(['r:tool:1:slow', 'r:tool:1:fast', 'r:tool:2:extra']),
+      );
+      expect(reads.calls, unorderedEquals(['fast', 'slow', 'extra']));
+    },
+  );
+
   test(
     'runtime sends the fourth repeated failure receipt to the model without executing its tool',
     () async {
@@ -561,123 +827,190 @@ void main() {
       },
     );
   }
-  test(
-    'a stored provider response is retrieved across restart without a second generation',
-    () async {
-      final temp = await Directory.systemTemp.createTemp(
-        'agent-responses-recovery',
-      );
-      addTearDown(() => temp.delete(recursive: true));
-      final host = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      final requests = <String>[];
-      final stored = <bool>[];
-      final release = Completer<void>();
-      host.listen((req) async {
-        requests.add('${req.method} ${req.uri.path}');
-        final res = req.response;
-        if (req.method == 'GET') {
-          res.headers.contentType = ContentType.json;
-          res.write(
-            jsonEncode({
-              'id': 'resp_fixture',
-              'status': 'completed',
-              'output_text': 'recovered output',
-            }),
-          );
-        } else {
-          final payload =
-              jsonDecode(await utf8.decoder.bind(req).join()) as Map;
-          stored.add(payload['store'] as bool);
-          res.bufferOutput = false;
-          res.headers.contentType = ContentType('text', 'event-stream');
-          res.write(
-            'data: ${jsonEncode({
+  for (final overlap in [false, true]) {
+    test(
+      overlap
+          ? 'recovery confirms a retained read plan but answers from the real receipts'
+          : 'a stored provider response is retrieved across restart without a second generation',
+      () async {
+        final temp = await Directory.systemTemp.createTemp(
+          'agent-responses-recovery',
+        );
+        addTearDown(() => temp.delete(recursive: true));
+        final host = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        final requests = <String>[];
+        final stored = <bool>[];
+        final inputs = <String>[];
+        final reads = _Reads();
+        final release = Completer<void>();
+        host.listen((req) async {
+          requests.add('${req.method} ${req.uri.path}');
+          final res = req.response;
+          if (req.method == 'GET') {
+            res.headers.contentType = ContentType.json;
+            res.write(
+              jsonEncode({
+                'id': 'resp_fixture',
+                'status': 'completed',
+                'output_text': 'recovered output',
+              }),
+            );
+          } else {
+            final payload =
+                jsonDecode(await utf8.decoder.bind(req).join()) as Map;
+            stored.add(payload['store'] as bool);
+            inputs.add(jsonEncode(payload['input']));
+            final initial = overlap && inputs.length == 1;
+            final finalAnswer = overlap && inputs.length > 2;
+            final id = initial
+                ? 'resp_first'
+                : finalAnswer
+                ? 'resp_final'
+                : 'resp_fixture';
+            res.bufferOutput = false;
+            res.headers.contentType = ContentType('text', 'event-stream');
+            void frame(Map data) => res.write('data: ${jsonEncode(data)}\n\n');
+            frame({
               'type': 'response.created',
-              'response': {'id': 'resp_fixture'},
-            })}\n\n',
-          );
-          await res.flush();
-          await release.future;
-          res.write(
-            'data: ${jsonEncode({'type': 'response.output_text.delta', 'delta': 'original output'})}\n\n',
-          );
-          res.write('data: ${jsonEncode({'type': 'response.completed'})}\n\n');
-        }
-        await res.close();
-      });
-      final repo = RemoteLlmRepository(secrets: _Secrets());
-      addTearDown(() async {
-        if (!release.isCompleted) release.complete();
-        await repo.dispose();
-        await host.close(force: true);
-      });
-      RunCoordinator coordinator(AppDatabase db) => RunCoordinator(
-        db,
-        InProcessAgentRunner(
-          ChatAgentRuntime(
-            toolExecutor: ToolExecutor(),
-            remoteRepository: repo,
-            invocations: _Control(db, null),
-            sessionStore: ChatStorageRepository(db),
+              'response': {'id': id},
+            });
+            await res.flush();
+            if (initial) {
+              for (final (i, query) in ['slow', 'fast'].indexed) {
+                frame({
+                  'type': 'response.output_item.done',
+                  'output_index': i,
+                  'item': {
+                    'type': 'function_call',
+                    'name': 'web_search',
+                    'call_id': query,
+                    'arguments': jsonEncode({'query': query}),
+                  },
+                });
+              }
+            } else {
+              await release.future;
+              frame({
+                'type': 'response.output_text.delta',
+                'delta': finalAnswer ? 'fresh output' : 'original output',
+              });
+            }
+            frame({'type': 'response.completed'});
+          }
+          await res.close();
+        });
+        final repo = RemoteLlmRepository(secrets: _Secrets());
+        addTearDown(() async {
+          if (!reads.slow.isCompleted) reads.slow.complete();
+          if (!release.isCompleted) release.complete();
+          await repo.dispose();
+          await host.close(force: true);
+        });
+        RunCoordinator coordinator(AppDatabase db) => RunCoordinator(
+          db,
+          InProcessAgentRunner(
+            ChatAgentRuntime(
+              toolExecutor: reads,
+              readOverlapGrace: Duration.zero,
+              remoteRepository: repo,
+              invocations: _Control(db, null),
+              sessionStore: ChatStorageRepository(db),
+            ),
           ),
-        ),
-      );
-      final live = AppDatabase.forTesting();
-      final original = coordinator(live);
-      addTearDown(() async {
-        if (!release.isCompleted) release.complete();
-        await original.close();
-        await live.close();
-      });
-      await original.submit(
-        runId: 'r',
-        sessionId: 's',
-        agentId: 'a',
-        modelConfig: ModelConfig(
-          inferenceMode: ChatInferenceMode.remote,
-          remoteApiType: RemoteLlmApiType.openAiResponses,
-          remoteBaseUrl: 'http://127.0.0.1:${host.port}/v1',
-          remoteAccountId: 0,
-          retainProviderResponse: true,
-        ),
-        historyMessages: const [],
-        userPrompt: 'test response',
-        allowedTools: {},
-      );
-      await live
-          .select(live.agentSessionStateTable)
-          .watch()
-          .firstWhere(
-            (rows) => rows.any((r) => r.stateJson.contains('resp_fixture')),
-          )
-          .timeout(const Duration(seconds: 6));
-      final file = File('${temp.path}/recover.sqlite');
-      await live.customStatement('VACUUM INTO ?', [file.path]);
-      release.complete();
-      final originalResult = await original.observe('r').last;
-      expect(
-        (originalResult as AgentRunCompletedEvent).finalResponse?.responseId,
-        'resp_fixture',
-      );
-      final db = AppDatabase(NativeDatabase(file));
-      final restart = coordinator(db);
-      addTearDown(() async {
-        await restart.close();
-        await db.close();
-      });
-      await restart.start();
-      final result = (await restart.observe('r').toList()).last;
-      expect(result, isA<AgentRunCompletedEvent>(), reason: result.toString());
-      final response = (result as AgentRunCompletedEvent).finalResponse!;
-      expect(response.textOutput, 'recovered output');
-      expect(response.responseId, 'resp_fixture');
-      expect(requests, [
-        'POST /v1/responses',
-        'GET /v1/responses/resp_fixture',
-      ]);
-      expect(stored, [true]);
-    },
-  );
+        );
+        final live = AppDatabase.forTesting();
+        final original = coordinator(live);
+        addTearDown(() async {
+          if (!release.isCompleted) release.complete();
+          await original.close();
+          await live.close();
+        });
+        await original.submit(
+          runId: 'r',
+          sessionId: 's',
+          agentId: 'a',
+          modelConfig: ModelConfig(
+            inferenceMode: ChatInferenceMode.remote,
+            remoteApiType: RemoteLlmApiType.openAiResponses,
+            remoteBaseUrl: 'http://127.0.0.1:${host.port}/v1',
+            remoteAccountId: 0,
+            retainProviderResponse: true,
+          ),
+          historyMessages: const [],
+          userPrompt: 'test response',
+          allowedTools: overlap ? {'web_search'} : {},
+          approvalPolicy: RunApprovalPolicy.autoScoped,
+        );
+        final liveEvents = original.observe('r').toList();
+        await live
+            .select(live.agentSessionStateTable)
+            .watch()
+            .firstWhere(
+              (rows) => rows.any((r) => r.stateJson.contains('resp_fixture')),
+            )
+            .timeout(const Duration(seconds: 6));
+        if (overlap) {
+          expect(inputs.last, contains('pending'));
+          reads.slow.complete();
+          await live
+              .select(live.agentInvocationTable)
+              .watch()
+              .firstWhere(
+                (rows) =>
+                    rows.length == 2 &&
+                    rows.every((r) => r.receiptJson != null),
+              )
+              .timeout(const Duration(seconds: 5));
+        }
+        final file = File('${temp.path}/recover.sqlite');
+        await live.customStatement('VACUUM INTO ?', [file.path]);
+        release.complete();
+        final events = await liveEvents;
+        expect(
+          events.whereType<ModelTurnStartedEvent>(),
+          hasLength(overlap ? 2 : 1),
+        );
+        final originalResult = events.last;
+        expect(
+          (originalResult as AgentRunCompletedEvent).finalResponse?.responseId,
+          overlap ? 'resp_final' : 'resp_fixture',
+        );
+        final db = AppDatabase(NativeDatabase(file));
+        final restart = coordinator(db);
+        addTearDown(() async {
+          await restart.close();
+          await db.close();
+        });
+        await restart.start();
+        final result = (await restart.observe('r').toList()).last;
+        expect(
+          result,
+          isA<AgentRunCompletedEvent>(),
+          reason: result.toString(),
+        );
+        final response = (result as AgentRunCompletedEvent).finalResponse!;
+        expect(
+          response.textOutput,
+          overlap ? 'fresh output' : 'recovered output',
+        );
+        expect(response.responseId, overlap ? 'resp_final' : 'resp_fixture');
+        if (overlap) {
+          expect(reads.calls, unorderedEquals(['slow', 'fast']));
+          for (final input in inputs.skip(2)) {
+            expect(input, isNot(contains('pending')));
+            expect(input, contains('answer'));
+          }
+        }
+        expect(requests, [
+          'POST /v1/responses',
+          if (overlap) ...['POST /v1/responses', 'POST /v1/responses'],
+          'GET /v1/responses/resp_fixture',
+          if (overlap) 'POST /v1/responses',
+        ]);
+        expect(stored, everyElement(isTrue));
+      },
+    );
+  }
   for (final cut in _Cut.values) {
     test('restart from SQLite at the ${cut.name} boundary', () async {
       final temporary = await Directory.systemTemp.createTemp('agent-recovery');

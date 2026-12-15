@@ -45,10 +45,15 @@ class AgentState {
   String? lastError;
 
   Map<String, dynamic> toJson() => {
-    'version': 1,
-    'sessionId': sessionId,
+    ...header(),
     'history': history.toJson(),
     'usages': [for (final u in usages) u.toJson()],
+  };
+
+  /// Mutable checkpoint fields, independent of the append-only transcript.
+  Map<String, dynamic> header() => {
+    'version': 1,
+    'sessionId': sessionId,
     'metadata': metadata,
     'isRunning': isRunning,
     'totalLoopCount': totalLoopCount,

@@ -37,6 +37,8 @@ class AgentCallToolContext {
     required this.agent,
     required this.batchCallId,
     this.cancelToken,
+    this.callId,
+    this.backendStarted,
   });
 
   static final zoneKey = #AgentCallToolContext;
@@ -48,6 +50,10 @@ class AgentCallToolContext {
   final AgentState state;
   final AgentRuntime agent;
   final String batchCallId;
+  final String? callId;
+
+  /// Signal only after approval, immediately before actual dispatch.
+  final void Function()? backendStarted;
   final CancelToken? cancelToken;
 }
 
@@ -59,11 +65,15 @@ class Tool {
     required this.parameters,
     required this.executable,
     this.parameterMode = ToolParameterMode.object,
+    this.independentRead = false,
   });
 
   final String name;
   final String description;
   final Map<String, dynamic> parameters;
+
+  /// May run concurrently with a follow-up read-only model turn.
+  final bool independentRead;
   final ToolParameterMode parameterMode;
   final FutureOr<dynamic> Function(Map<String, dynamic> args) executable;
 }

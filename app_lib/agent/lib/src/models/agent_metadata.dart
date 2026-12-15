@@ -14,6 +14,7 @@ class AgentMessageMetadata {
     this.toolName,
     this.toolArguments,
     this.isError,
+    this.receiptId,
     this.receiptStatus,
     this.microsecondTimestamp,
   });
@@ -29,6 +30,9 @@ class AgentMessageMetadata {
   final String? toolName;
   final String? toolArguments;
   final bool? isError;
+
+  /// Stable invocation reference, even if a chat fork replaces the row ID.
+  final String? receiptId;
   final String? receiptStatus;
   final int? microsecondTimestamp;
 
@@ -44,6 +48,7 @@ class AgentMessageMetadata {
     if (toolName != null) 'toolName': toolName,
     if (toolArguments != null) 'toolArguments': toolArguments,
     if (isError != null) 'isError': isError,
+    if (receiptId != null) 'receiptId': receiptId,
     if (receiptStatus != null) 'receiptStatus': receiptStatus,
     if (microsecondTimestamp != null)
       'microsecondTimestamp': microsecondTimestamp,
@@ -70,6 +75,7 @@ class AgentMessageMetadata {
       toolName: json['toolName'] as String?,
       toolArguments: json['toolArguments'] as String?,
       isError: json['isError'] as bool?,
+      receiptId: json['receiptId'] as String?,
       receiptStatus: json['receiptStatus'] as String?,
       microsecondTimestamp: json['microsecondTimestamp'] as int?,
     );

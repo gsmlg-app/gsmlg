@@ -35,14 +35,16 @@ class RepositoryAgentLlmClient implements LLMClient {
     this.beforeGeneration,
     this.onProviderResponseId,
     this.retrieveResponseId,
+    AgentRequestProjection? projection,
     List<app_msg.Message>? initialMessages,
     List<Map<String, dynamic>> initialTools = const [],
-  }) {
+  }) : _projection = projection ?? AgentRequestProjection() {
     if (initialMessages != null && initialMessages.isNotEmpty) {
       _primeFirstTurn(initialMessages, initialTools);
     }
   }
 
+  final AgentRequestProjection _projection;
   final app_cfg.ModelConfig config;
   final Future<void> Function(int tokens)? beforeGeneration;
   final RemoteLlmRepository? remoteRepository;
@@ -204,11 +206,7 @@ class RepositoryAgentLlmClient implements LLMClient {
         bytes += size.textBytes + 1;
         imageTokens += size.images * config.imageTokenReserve;
       }
-      final schemaBytes = utf8
-          .encode(
-            jsonEncode([for (final tool in tools ?? <Tool>[]) tool.parameters]),
-          )
-          .length;
+      final schemaBytes = _projection.schemaBytes(tools ?? const []);
       await reserve(
         imageTokens +
             (bytes + schemaBytes + 2) ~/ 3 +
@@ -219,7 +217,10 @@ class RepositoryAgentLlmClient implements LLMClient {
       maxTokens: modelConfig.maxTokens,
       contextWindowTokens: _isLocal ? config.effectiveContextWindow : null,
     );
-    final appMessages = _convertToAppMessages(messages);
+    final appMessages = _projection.convert(
+      messages,
+      conversationId ?? 'agent_loop',
+    );
     final openAiTools = tools != null
         ? tools
               .map(
@@ -404,15 +405,42 @@ class RepositoryAgentLlmClient implements LLMClient {
 
     return controller.stream;
   }
+}
 
-  List<app_msg.Message> _convertToAppMessages(List<LLMMessage> messages) {
+/// Per-run conversion cache, shared with fallback adapters. Cache entries are
+/// keyed by position and immutable source identity, never by role or call ID.
+class AgentRequestProjection {
+  final _previous = <(LLMMessage, List<app_msg.Message>)>[];
+  final _parameterBytes = Expando<int>();
+  String? _conversationId;
+
+  int schemaBytes(List<Tool> tools) {
+    // Brackets, inter-element commas and the encoded parameter objects.
+    var bytes = tools.isEmpty ? 2 : 1 + tools.length;
+    for (final tool in tools) {
+      bytes += _parameterBytes[tool] ??= utf8
+          .encode(jsonEncode(tool.parameters))
+          .length;
+    }
+    return bytes;
+  }
+
+  List<app_msg.Message> convert(
+    List<LLMMessage> messages,
+    String targetConvId,
+  ) {
+    if (targetConvId != _conversationId) _previous.clear();
+    _conversationId = targetConvId;
+    if (_previous.length > messages.length) _previous.length = messages.length;
     final result = <app_msg.Message>[];
     final now = DateTime.now();
-    final targetConvId = conversationId ?? 'agent_loop';
-    var idx = 0;
-
-    for (final msg in messages) {
-      final msgId = 'msg_${now.millisecondsSinceEpoch}_${idx++}';
+    for (final (index, msg) in messages.indexed) {
+      if (index < _previous.length && identical(_previous[index].$1, msg)) {
+        result.addAll(_previous[index].$2);
+        continue;
+      }
+      final start = result.length;
+      final msgId = 'msg_${now.millisecondsSinceEpoch}_$index';
       if (msg is SystemMessage) {
         result.add(
           app_msg.SystemMessage(
@@ -439,7 +467,7 @@ class RepositoryAgentLlmClient implements LLMClient {
                   : 'png';
               attachments.add(
                 app_msg.ChatAttachment(
-                  id: 'img_${idx}_${attachments.length}',
+                  id: 'img_${index + 1}_${attachments.length}',
                   name: 'image_${attachments.length + 1}.$ext',
                   mimeType: part.mimeType,
                   sizeBytes: bytes.length,
@@ -493,7 +521,7 @@ class RepositoryAgentLlmClient implements LLMClient {
           }
           result.add(
             app_msg.ToolResponseMessage(
-              id: 'tool_${now.millisecondsSinceEpoch}_${idx++}',
+              id: 'tool_${now.millisecondsSinceEpoch}_${index}_${result.length - start}',
               conversationId: targetConvId,
               timestamp: now,
               toolName: res.name,
@@ -506,8 +534,13 @@ class RepositoryAgentLlmClient implements LLMClient {
           );
         }
       }
+      final entry = (msg, result.sublist(start));
+      if (index == _previous.length) {
+        _previous.add(entry);
+      } else {
+        _previous[index] = entry;
+      }
     }
-
     return result;
   }
 }

@@ -13,8 +13,13 @@ import '../services/agent_artifact_store.dart';
 import '../services/agent_workspace_repository.dart';
 
 /// Repository for persisting chat data using Drift database.
-class ChatStorageRepository implements AgentSessionStore {
-  ChatStorageRepository(this._db, {AgentArtifactStore? artifacts})
+abstract class ChatStorageRepository implements AgentSessionStore {
+  factory ChatStorageRepository(
+    AppDatabase db, {
+    AgentArtifactStore? artifacts,
+  }) = _DriftChatStorage;
+
+  ChatStorageRepository._(this._db, {AgentArtifactStore? artifacts})
     : _artifacts = artifacts ?? AgentWorkspaceRepository(_db).artifacts;
 
   final AppDatabase _db;
@@ -250,6 +255,7 @@ class ChatStorageRepository implements AgentSessionStore {
     final goals = _db.update(_db.agentGoalTable)
       ..where((g) => g.status.isNotIn(['completed', 'cancelled']));
     final workspace = _db.delete(_db.agentWorkspaceBindingTable);
+    final chunks = _db.delete(_db.agentStateChunkTable);
     final state = _db.delete(_db.agentSessionStateTable);
     final messages = _db.delete(_db.chatMessageTable);
     final conversations = _db.delete(_db.chatConversationTable);
@@ -257,6 +263,7 @@ class ChatStorageRepository implements AgentSessionStore {
       channels.where((c) => c.sessionId.equals(id));
       goals.where((g) => g.sessionId.equals(id));
       workspace.where((b) => b.sessionId.equals(id));
+      chunks.where((s) => s.sessionId.equals(id));
       state.where((s) => s.sessionId.equals(id));
       messages.where((m) => m.conversationId.equals(id));
       conversations.where((c) => c.id.equals(id));
@@ -268,6 +275,7 @@ class ChatStorageRepository implements AgentSessionStore {
       const AgentGoalTableCompanion(status: Value('cancelled')),
     );
     await workspace.go();
+    await chunks.go();
     await state.go();
     await messages.go();
     await conversations.go();
@@ -371,16 +379,20 @@ class ChatStorageRepository implements AgentSessionStore {
   // Agent Session State
   // ==========================================================================
 
-  @override
-  Future<String?> loadAgentState(String sessionId) async {
-    final row = await (_db.select(
-      _db.agentSessionStateTable,
-    )..where((t) => t.sessionId.equals(sessionId))).getSingleOrNull();
-    return row?.stateJson;
+  Future<void> _deleteChunks(String sessionId) async {
+    await (_db.delete(
+      _db.agentStateChunkTable,
+    )..where((t) => t.sessionId.equals(sessionId))).go();
   }
 
   @override
-  Future<void> saveAgentState(String sessionId, String stateJson) async {
+  Future<void> saveAgentState(String sessionId, String stateJson) =>
+      _db.transaction(() async {
+        await _deleteChunks(sessionId);
+        await _saveHead(sessionId, stateJson);
+      });
+
+  Future<void> _saveHead(String sessionId, String stateJson) async {
     await _db
         .into(_db.agentSessionStateTable)
         .insertOnConflictUpdate(
@@ -393,11 +405,12 @@ class ChatStorageRepository implements AgentSessionStore {
   }
 
   @override
-  Future<void> deleteAgentState(String sessionId) async {
+  Future<void> deleteAgentState(String sessionId) => _db.transaction(() async {
+    await _deleteChunks(sessionId);
     await (_db.delete(
       _db.agentSessionStateTable,
     )..where((t) => t.sessionId.equals(sessionId))).go();
-  }
+  });
 
   // ==========================================================================
   // Messages
@@ -474,6 +487,7 @@ class ChatStorageRepository implements AgentSessionStore {
             : existing?.toolName,
         toolArguments: existing?.toolArguments,
         isError: message.isError || (existing?.isError ?? false),
+        receiptId: existing?.receiptId,
         receiptStatus: existing?.receiptStatus,
         microsecondTimestamp:
             existing?.microsecondTimestamp ??
@@ -550,9 +564,7 @@ class ChatStorageRepository implements AgentSessionStore {
   Future<void> clearConversationMessages(String conversationId) =>
       _db.transaction(() async {
         await _requireSessionIdle(conversationId);
-        await (_db.delete(
-          _db.agentSessionStateTable,
-        )..where((t) => t.sessionId.equals(conversationId))).go();
+        await deleteAgentState(conversationId);
         await (_db.delete(
           _db.chatMessageTable,
         )..where((t) => t.conversationId.equals(conversationId))).go();
@@ -959,4 +971,102 @@ class ChatStorageRepository implements AgentSessionStore {
       return const [];
     }
   }
+}
+
+/// Keep the optional incremental protocol off the public repository interface:
+/// in-memory and external implementations may only support full state writes.
+final class _DriftChatStorage extends ChatStorageRepository
+    implements IncrementalSessionStore {
+  _DriftChatStorage(super.db, {super.artifacts}) : super._();
+
+  Future<String?> _readHead(String sessionId) async {
+    final row = await (_db.select(
+      _db.agentSessionStateTable,
+    )..where((t) => t.sessionId.equals(sessionId))).getSingleOrNull();
+    return row?.stateJson;
+  }
+
+  @override
+  Future<String?> loadAgentState(String sessionId) async =>
+      (await readSnapshot(sessionId)).json;
+
+  @override
+  Future<SessionSnapshot> readSnapshot(String sessionId) =>
+      _db.transaction(() async {
+        final raw = await _readHead(sessionId);
+        final revision = agentStateRevision(raw);
+        // Old JSON may be large. Avoid decoding it on the host. A segmented
+        // head is small and must be recognized regardless of JSON key order.
+        if (raw == null || !raw.contains('"_segments"')) {
+          return (head: raw, revision: revision, segments: const <String>[]);
+        }
+        final head = jsonDecode(raw);
+        if (head is! Map || !head.containsKey('_segments')) {
+          return (head: raw, revision: revision, segments: const <String>[]);
+        }
+        if (head['sessionId'] != sessionId || head['_chain'] is! String) {
+          throw StateError('Invalid agent session head');
+        }
+        final count = head['_segments'];
+        final rows =
+            await (_db.select(_db.agentStateChunkTable)
+                  ..where((t) => t.sessionId.equals(sessionId))
+                  ..orderBy([(t) => OrderingTerm.asc(t.sequence)]))
+                .get();
+        if (count is! int || count < 1 || count != rows.length) {
+          throw StateError('Incomplete agent session snapshot');
+        }
+        for (final (i, row) in rows.indexed) {
+          if (row.sequence != i) throw StateError('Agent session segment gap');
+        }
+        return (
+          head: raw,
+          revision: revision,
+          segments: [for (final row in rows) row.payload],
+        );
+      });
+
+  @override
+  Future<String> commitDelta(String sessionId, SessionDelta delta) =>
+      _db.transaction(() async {
+        final raw = await _readHead(sessionId);
+        if (agentStateRevision(raw) != delta.expectedRevision) {
+          throw StateError('Session state changed before worker commit');
+        }
+        final header = jsonDecode(delta.header) as Map<String, dynamic>;
+        final index = delta.index;
+        if (header['sessionId'] != sessionId ||
+            header.containsKey('_segments') ||
+            header.containsKey('_chain') ||
+            header.containsKey('history') ||
+            header.containsKey('usages') ||
+            index < 0 ||
+            (index == 0 && delta.payload == null) ||
+            (index > 0 &&
+                (raw == null || jsonDecode(raw)['_segments'] != index))) {
+          throw StateError('Invalid agent session segment');
+        }
+        if (index == 0) await _deleteChunks(sessionId);
+        final payload = delta.payload;
+        if (payload != null) {
+          await _db
+              .into(_db.agentStateChunkTable)
+              .insert(
+                AgentStateChunkTableCompanion.insert(
+                  sessionId: sessionId,
+                  sequence: index,
+                  payload: payload,
+                ),
+              );
+        }
+        final head = jsonEncode({
+          '_segments': index + (payload == null ? 0 : 1),
+          '_chain': agentStateRevision(
+            '${delta.expectedRevision}:${payload ?? ''}',
+          ),
+          ...header,
+        });
+        await _saveHead(sessionId, head);
+        return agentStateRevision(head)!;
+      });
 }

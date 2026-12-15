@@ -9,7 +9,7 @@ class AgentSessionStateTable extends Table {
   /// Session ID matching `ChatConversationTable.id`.
   TextColumn get sessionId => text()();
 
-  /// JSON-encoded `AgentState`.
+  /// Legacy JSON-encoded `AgentState` or a header referencing numbered segments.
   TextColumn get stateJson => text()();
 
   /// Last update timestamp.
@@ -17,4 +17,15 @@ class AgentSessionStateTable extends Table {
 
   @override
   Set<Column> get primaryKey => {sessionId};
+}
+
+/// Immutable transcript segments. Segment zero is a snapshot, followed by
+/// appends. The session head and its segments are committed atomically.
+class AgentStateChunkTable extends Table {
+  TextColumn get sessionId => text()();
+  IntColumn get sequence => integer()();
+  TextColumn get payload => text()();
+
+  @override
+  Set<Column> get primaryKey => {sessionId, sequence};
 }

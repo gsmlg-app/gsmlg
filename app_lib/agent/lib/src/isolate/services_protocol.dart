@@ -5,13 +5,8 @@
 /// cancel: `{id, op: 'cancel', reply}`; server shutdown: `{closed: true}`.
 library;
 
-import 'dart:convert';
 import 'package:agent_runtime/agent_runtime.dart'
     show AgentException, AgentExceptionCode;
-import 'package:crypto/crypto.dart';
-
-String? agentStateRevision(String? state) =>
-    state == null ? null : sha256.convert(utf8.encode(state)).toString();
 
 const opMcpDiscover = 'mcp.discover';
 const opMcpCall = 'mcp.call';

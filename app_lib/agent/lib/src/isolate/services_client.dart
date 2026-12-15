@@ -39,7 +39,7 @@ class AgentServicesClient
         InvocationControl,
         AgentMemoryGateway,
         AgentShellGateway,
-        AgentSessionStore {
+        IncrementalSessionStore {
   AgentServicesClient(
     SendPort serverPort, {
     this.timeout = const Duration(seconds: 30),
@@ -451,11 +451,33 @@ class AgentServicesClient
   }
 
   @override
-  Future<String?> loadAgentState(String sessionId) async {
-    final state =
-        await _call(opSessionLoadState, {'sessionId': sessionId}) as String?;
-    _stateRevisions[sessionId] = agentStateRevision(state);
-    return state;
+  Future<String?> loadAgentState(String sessionId) async =>
+      (await readSnapshot(sessionId)).json;
+
+  @override
+  Future<SessionSnapshot> readSnapshot(String sessionId) async {
+    final response = await _call(opSessionLoadState, {'sessionId': sessionId});
+    final snapshot = response is SessionSnapshot
+        ? response
+        : (
+            head: response as String?,
+            revision: agentStateRevision(response),
+            segments: null,
+          );
+    _stateRevisions[sessionId] = snapshot.revision;
+    return snapshot;
+  }
+
+  @override
+  Future<String> commitDelta(String sessionId, SessionDelta delta) async {
+    final revision =
+        await _call(opSessionSaveState, {
+              'sessionId': sessionId,
+              'delta': delta,
+            })
+            as String;
+    _stateRevisions[sessionId] = revision;
+    return revision;
   }
 
   @override

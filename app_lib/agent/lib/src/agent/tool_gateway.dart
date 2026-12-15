@@ -3,10 +3,12 @@ import 'dart:convert';
 
 import 'package:app_logging/app_logging.dart' show LogContext;
 import 'package:agent_runtime/agent_runtime.dart';
+import 'package:path/path.dart' as p;
 
 import '../models/message.dart' as app_msg;
 import '../services/tool_executor.dart';
 import '../services/invocation_journal.dart';
+import '../services/workspace_tools.dart' show workspaceToolNames;
 import 'agent_event.dart';
 import 'agent_invocation.dart';
 import 'memory_provider.dart';
@@ -47,6 +49,7 @@ class _ToolPersistenceException implements Exception {
 class ToolExecutionGateway {
   ToolExecutionGateway({
     ToolExecutor? toolExecutor,
+    AgentMetrics? metrics,
     ShellExecutionService? shellService,
     AgentSupervisor? subAgentSupervisor,
     ScopedMemoryProvider? memoryProvider,
@@ -58,7 +61,8 @@ class ToolExecutionGateway {
     Set<String>? allowedTools,
     bool awaitAcknowledgements = false,
     int? Function()? currentTurn,
-  }) : _currentTurn = currentTurn,
+  }) : metrics = metrics ?? AgentMetrics(),
+       _currentTurn = currentTurn,
        _toolExecutor = toolExecutor,
        _awaitAcknowledgements = awaitAcknowledgements,
        _shellService = shellService,
@@ -86,14 +90,60 @@ class ToolExecutionGateway {
   final ToolReceiptHandler? onReceipt;
   final ToolMessagePersister? persistToolMessage;
 
-  /// Per-run serial locks for mutating tools.
-  final Map<String, Future<void>> _runLocks = {};
+  final AgentMetrics metrics;
+
+  // Include waiting operations so a later read cannot bypass a queued write.
+  // A null path covers the workspace. The host still checks resolved paths
+  // across workers and sessions.
+  final _accesses =
+      <String, Set<({String? path, bool read, Future<void> done})>>{};
+
+  Future<void Function()?> _acquire(
+    String runId,
+    String tool,
+    Map<String, dynamic> args,
+  ) async {
+    final read = isReadOnly(tool);
+    final workspace =
+        _toolExecutor?.workspaceToolCaller != null &&
+        workspaceToolNames.contains(tool) &&
+        !_isMcp(tool);
+    if (read && !workspace) return null;
+    final path = args['path'];
+    final file =
+        workspace &&
+        (tool == 'read_file' || tool == 'edit_file' || tool == 'write_file') &&
+        path is String &&
+        path.isNotEmpty;
+    final key = file ? p.normalize(path).toLowerCase() : null;
+    final accesses = _accesses.putIfAbsent(runId, () => {});
+    final before = [
+      for (final prior in accesses)
+        if (!(read && prior.read) &&
+            (key == null || prior.path == null || key == prior.path))
+          prior.done,
+    ];
+    final done = Completer<void>();
+    final access = (path: key, read: read, done: done.future);
+    accesses.add(access);
+    if (before.isNotEmpty) {
+      await metrics.measure('tool_lock_wait', () => Future.wait(before));
+    }
+    return () {
+      done.complete();
+      accesses.remove(access);
+      if (accesses.isEmpty && identical(_accesses[runId], accesses)) {
+        _accesses.remove(runId);
+      }
+    };
+  }
 
   /// Prepared calls mapped by `${runId}:${callId}`.
   final Map<String, FunctionCall> _preparedCalls = {};
 
-  /// Set of tool names known to be safely parallel and read-only.
-  static const Set<String> _readOnlyTools = {
+  /// Only independent built-ins can overlap planning. A tool that observes
+  /// mutable run state (e.g. process output) still needs a complete batch.
+  static const _independentReads = {
     'whois_lookup',
     'ip_geolocation',
     'web_fetch',
@@ -101,17 +151,24 @@ class ToolExecutionGateway {
     'domain_list_zones',
     'domain_list_records',
     'vultr_list_servers',
+    'list_files',
+    'read_file',
+    'search_files',
+  };
+  static const _readOnlyTools = {
+    ..._independentReads,
     'list_shell_hosts',
     'read_process_output',
     'memory_search',
     'read_skill',
     'list_skills',
-    'list_files',
-    'read_file',
-    'search_files',
   };
 
-  bool isReadOnly(String toolName) => _readOnlyTools.contains(toolName);
+  bool _isMcp(String name) =>
+      _toolExecutor?.hostMcpTools.any((t) => t.name == name) ?? false;
+
+  bool isReadOnly(String toolName) =>
+      _readOnlyTools.contains(toolName) && !_isMcp(toolName);
 
   /// Returns all available `agent_runtime.Tool` definitions exposed by the gateway.
   List<Tool> getTools({required String runId, required String sessionId}) {
@@ -222,6 +279,7 @@ class ToolExecutionGateway {
       description: description,
       parameters: parameters,
       parameterMode: ToolParameterMode.object,
+      independentRead: _independentReads.contains(name) && !_isMcp(name),
       executable: (Map<String, dynamic> args) async {
         return await execute(
           runId: runId,
@@ -313,31 +371,38 @@ class ToolExecutionGateway {
     final stopwatch = Stopwatch()..start();
     var backend = 'none';
 
-    // Match and consume a prepared call ID (prefer exact arguments match so
-    // parallel calls to the same tool get their own call IDs).
-    String? matchedKey;
-    String? fallbackKey;
-    for (final entry in _preparedCalls.entries) {
-      if (!entry.key.startsWith('$runId:') || entry.value.name != toolName) {
-        continue;
-      }
-      fallbackKey ??= entry.key;
-      if (entry.value.arguments == rawArguments) {
-        matchedKey = entry.key;
-        break;
+    // The runtime supplies the exact id, even for simultaneous identical
+    // calls. Keep argument matching for standalone callers without a zone.
+    final scopedId = context?.callId;
+    String? consumedKey;
+    if (scopedId != null) {
+      consumedKey = '$runId:$scopedId';
+    } else {
+      for (final entry in _preparedCalls.entries) {
+        if (!entry.key.startsWith('$runId:') || entry.value.name != toolName) {
+          continue;
+        }
+        consumedKey ??= entry.key;
+        if (entry.value.arguments == rawArguments) {
+          consumedKey = entry.key;
+          break;
+        }
       }
     }
-    final consumedKey = matchedKey ?? fallbackKey;
-    final callId = consumedKey != null
-        ? _preparedCalls.remove(consumedKey)!.id
-        : 'call_${DateTime.now().microsecondsSinceEpoch}';
+    final callId =
+        _preparedCalls.remove(consumedKey)?.id ??
+        scopedId ??
+        'call_${DateTime.now().microsecondsSinceEpoch}';
+    // Capture before awaiting. A slow read may complete during the next turn.
+    final turn = _currentTurn?.call();
+    final invocationId = '${turn ?? 0}:$callId';
 
     // 1. Immediate pre-dispatch cancellation check
     if (cancelToken?.isCancelled ?? false) {
       final receipt = ToolInvocationReceipt(
         runId: runId,
         callId: callId,
-        invocationId: _invocationId(callId),
+        invocationId: invocationId,
         toolName: toolName,
         arguments: rawArguments,
         status: InvocationStatus.cancelled,
@@ -363,7 +428,7 @@ class ToolExecutionGateway {
       final receipt = ToolInvocationReceipt(
         runId: runId,
         callId: callId,
-        invocationId: _invocationId(callId),
+        invocationId: invocationId,
         toolName: toolName,
         arguments: rawArguments,
         status: InvocationStatus.failed,
@@ -387,51 +452,24 @@ class ToolExecutionGateway {
       );
     }
 
-    // 3. Dispatch: serialize side-effecting calls, parallelize read-only
-    final requiresLock = !isReadOnly(toolName);
-    Completer<void>? lockCompleter;
-    if (requiresLock) {
-      final prevLock = _runLocks[runId] ?? Future.value();
-      lockCompleter = Completer<void>();
-      _runLocks[runId] = lockCompleter.future;
-      await prevLock;
-    }
+    final release = await _acquire(runId, toolName, arguments);
 
     try {
-      // Re-check cancellation after lock acquisition
-      if (cancelToken?.isCancelled ?? false) {
-        final receipt = ToolInvocationReceipt(
-          runId: runId,
-          callId: callId,
-          invocationId: _invocationId(callId),
-          toolName: toolName,
-          arguments: rawArguments,
-          status: InvocationStatus.cancelled,
-          isError: true,
-          result: 'Cancelled before dispatch',
-          timestamp: DateTime.now(),
-          backend: backend,
-          durationMs: stopwatch.elapsedMilliseconds,
-        );
-        await _recordReceipt(
-          receipt,
-          runId,
-          sessionId,
-          callId,
-          toolName,
-          rawArguments,
-        );
-        throw cancelToken!.cancelError!;
-      }
+      // The catch below records one cancellation receipt after a queued wait.
+      if (cancelToken?.cancelError case final error?) throw error;
 
-      final invocationId = _invocationId(callId);
       final Map<String, dynamic>? decision;
       try {
-        decision = await invocations?.beginInvocation(
-          invocationId,
-          toolName,
-          rawArguments,
-        );
+        decision = invocations == null
+            ? null
+            : await metrics.measure(
+                'tool_admission',
+                () => invocations!.beginInvocation(
+                  invocationId,
+                  toolName,
+                  rawArguments,
+                ),
+              );
       } catch (error, stack) {
         // A missed claim or an uncertain earlier dispatch is not a receipt
         // that this worker is entitled to replace with a failure.
@@ -473,7 +511,7 @@ class ToolExecutionGateway {
           ),
           metadata: {
             'toolCallId': callId,
-            'invocationId': _invocationId(callId),
+            'invocationId': invocationId,
             'toolName': toolName,
             'isError': prior.isError,
           },
@@ -482,6 +520,8 @@ class ToolExecutionGateway {
       if (decision != null && decision['allowed'] != true) {
         throw StateError(decision['denied']?.toString() ?? 'Invocation denied');
       }
+      // Approval can return after cancellation. Never start a new effect then.
+      if (cancelToken?.cancelError case final error?) throw error;
       onEvent?.call(
         ToolCallStartedEvent(
           runId: runId,
@@ -492,60 +532,64 @@ class ToolExecutionGateway {
         ),
       );
 
+      context?.backendStarted?.call();
       // Execute through registered backend. HTTP calls made by the backend
       // are captured with this run/tool-call context.
       bool isError = false;
-      final dynamic rawResult = await LogContext.runZoned(
-        LogContext(
-          conversationId: sessionId,
-          runId: runId,
-          turn: _currentTurn?.call(),
-          toolCallId: callId,
+      final dynamic rawResult = await metrics.measure(
+        'tool_backend',
+        () => LogContext.runZoned(
+          LogContext(
+            conversationId: sessionId,
+            runId: runId,
+            turn: turn,
+            toolCallId: callId,
+          ),
+          () async {
+            if (_shellService != null && _shellService.handlesTool(toolName)) {
+              backend = 'shell';
+              return await _shellService.executeTool(
+                toolName: toolName,
+                arguments: arguments,
+                runId: runId,
+                sessionId: sessionId,
+                cancelToken: cancelToken,
+              );
+            } else if (_subAgentSupervisor != null &&
+                _subAgentSupervisor.handlesTool(toolName)) {
+              backend = 'sub_agent';
+              return await _subAgentSupervisor.executeTool(
+                invocationId: invocationId,
+                toolName: toolName,
+                arguments: arguments,
+                parentRunId: runId,
+                sessionId: sessionId,
+                cancelToken: cancelToken,
+              );
+            } else if (_memoryProvider != null &&
+                _memoryProvider.handlesTool(toolName)) {
+              backend = 'memory';
+              return await _memoryProvider.executeTool(
+                toolName: toolName,
+                arguments: arguments,
+                sessionId: sessionId,
+              );
+            } else if (_skillRegistry != null &&
+                _skillRegistry.handlesTool(toolName)) {
+              backend = 'skill';
+              return await _skillRegistry.executeTool(
+                toolName: toolName,
+                arguments: arguments,
+              );
+            } else if (_toolExecutor != null) {
+              backend = 'tool_executor';
+              return await _toolExecutor.execute(toolName, arguments);
+            } else {
+              isError = true;
+              return {'error': 'No executor available for tool: $toolName'};
+            }
+          },
         ),
-        () async {
-          if (_shellService != null && _shellService.handlesTool(toolName)) {
-            backend = 'shell';
-            return await _shellService.executeTool(
-              toolName: toolName,
-              arguments: arguments,
-              runId: runId,
-              sessionId: sessionId,
-              cancelToken: cancelToken,
-            );
-          } else if (_subAgentSupervisor != null &&
-              _subAgentSupervisor.handlesTool(toolName)) {
-            backend = 'sub_agent';
-            return await _subAgentSupervisor.executeTool(
-              invocationId: _invocationId(callId),
-              toolName: toolName,
-              arguments: arguments,
-              parentRunId: runId,
-              sessionId: sessionId,
-              cancelToken: cancelToken,
-            );
-          } else if (_memoryProvider != null &&
-              _memoryProvider.handlesTool(toolName)) {
-            backend = 'memory';
-            return await _memoryProvider.executeTool(
-              toolName: toolName,
-              arguments: arguments,
-              sessionId: sessionId,
-            );
-          } else if (_skillRegistry != null &&
-              _skillRegistry.handlesTool(toolName)) {
-            backend = 'skill';
-            return await _skillRegistry.executeTool(
-              toolName: toolName,
-              arguments: arguments,
-            );
-          } else if (_toolExecutor != null) {
-            backend = 'tool_executor';
-            return await _toolExecutor.execute(toolName, arguments);
-          } else {
-            isError = true;
-            return {'error': 'No executor available for tool: $toolName'};
-          }
-        },
       );
 
       if (rawResult is Map && rawResult['error'] != null) {
@@ -558,7 +602,7 @@ class ToolExecutionGateway {
       final receipt = ToolInvocationReceipt(
         runId: runId,
         callId: callId,
-        invocationId: _invocationId(callId),
+        invocationId: invocationId,
         toolName: toolName,
         arguments: rawArguments,
         status: isError ? InvocationStatus.failed : InvocationStatus.succeeded,
@@ -582,7 +626,7 @@ class ToolExecutionGateway {
         content: TextPart(resultString),
         metadata: {
           'toolCallId': callId,
-          'invocationId': _invocationId(callId),
+          'invocationId': invocationId,
           'toolName': toolName,
           'isError': isError,
         },
@@ -594,7 +638,7 @@ class ToolExecutionGateway {
       final receipt = ToolInvocationReceipt(
         runId: runId,
         callId: callId,
-        invocationId: _invocationId(callId),
+        invocationId: invocationId,
         toolName: toolName,
         arguments: rawArguments,
         status: isCancel ? InvocationStatus.cancelled : InvocationStatus.failed,
@@ -620,7 +664,7 @@ class ToolExecutionGateway {
         metadata: {'isError': true},
       );
     } finally {
-      lockCompleter?.complete();
+      release?.call();
     }
   }
 
@@ -633,7 +677,12 @@ class ToolExecutionGateway {
     String arguments,
   ) async {
     try {
-      await invocations?.finishInvocation(_invocationId(callId), receipt);
+      if (invocations != null) {
+        await metrics.measure(
+          'tool_receipt',
+          () => invocations!.finishInvocation(receipt.invocationId, receipt),
+        );
+      }
     } catch (error, stack) {
       throw _ToolPersistenceException(error, stack);
     }
@@ -669,7 +718,14 @@ class ToolExecutionGateway {
 
     if (_awaitAcknowledgements) {
       try {
-        await completer.future;
+        // A detached read may finish after its event subscriber has closed.
+        final cancel = AgentCallToolContext.current?.cancelToken;
+        await metrics.measure(
+          'tool_ack',
+          () => cancel == null
+              ? completer.future
+              : Future.any<void>([completer.future, cancel.whenCancel]),
+        );
       } catch (_) {
         // Tool errors become tool results, so a rejection cannot fail the run
         // from here; the acknowledging side cancels the run instead.
@@ -682,7 +738,7 @@ class ToolExecutionGateway {
   }
 
   void cleanupRun(String runId) {
-    _runLocks.remove(runId);
+    _accesses.remove(runId);
     _preparedCalls.removeWhere((k, _) => k.startsWith('$runId:'));
     _shellService?.cleanupRun(runId);
     _subAgentSupervisor?.cleanupRun(runId);

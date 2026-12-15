@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:app_agent/app_agent.dart';
 import 'package:app_database/app_database.dart';
+import 'package:app_logging/app_logging.dart';
 import 'package:app_secure_storage/app_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,6 +33,29 @@ Future<void> _worker(List<Object?> args) async {
   const config = ModelConfig(localModelId: 'local-model');
   try {
     switch (scenario) {
+      case 'checkpoints':
+        final initial = await client.readSnapshot('c');
+        final delta = (
+          expectedRevision: initial.revision,
+          index: 0,
+          header: '{"sessionId":"c"}',
+          payload: '{"messages":[{"type":"user"}],"usages":[]}',
+        );
+        final revision = await client.commitDelta('c', delta);
+        final saved = await client.readSnapshot('c');
+        try {
+          await client.commitDelta('c', delta);
+          out.send({'stale': 'accepted'});
+        } on RemoteAgentError catch (e) {
+          out.send({
+            'stale': e.message,
+            'current': saved.revision == revision,
+            'segments': saved.chunks,
+            'state': saved.decode(),
+          });
+        }
+        await client.deleteAgentState('c');
+        out.send(await client.loadAgentState('c'));
       case 'secrets':
         out.send({
           'present': await client.read('service_account_1'),
@@ -155,6 +179,7 @@ class _Fixture {
       secrets: _HangingSecrets(VaultSecretReader(vault)),
       data: DatabaseToolDataSource(database),
       localLlm: llm,
+      sessionStore: ChatStorageRepository(database),
     );
     return _Fixture._(database, vault, llm, server);
   }
@@ -210,6 +235,29 @@ void main() {
 
   setUp(() async => f = await _Fixture.create());
   tearDown(() => f.dispose());
+
+  test('isolate snapshot and delta preserve the host revision guard', () async {
+    final q = await f.run('checkpoints');
+    addTearDown(q.close);
+    final result = await q.next() as Map;
+    expect(result['current'], isTrue);
+    expect(result['segments'], 1);
+    expect(result['stale'], contains('Session state changed'));
+    expect(result['state'], {
+      'sessionId': 'c',
+      'history': {
+        'messages': [
+          {'type': 'user'},
+        ],
+      },
+      'usages': [],
+    });
+    expect(await q.next(), isNull);
+    expect(
+      await f.database.select(f.database.agentStateChunkTable).get(),
+      isEmpty,
+    );
+  });
 
   test('secrets.read returns vault values through an isolate', () async {
     await f.vault.write(key: 'service_account_1', value: 'sk-1');
@@ -450,6 +498,17 @@ void main() {
   test(
     'native stop acknowledgement fences handoff and late cancellation',
     () async {
+      final port = ReceivePort();
+      LogCapture.instance.attach(PortLogSink(port.sendPort));
+      addTearDown(() {
+        LogCapture.instance.attach(null);
+        port.close();
+      });
+      final admissions = port
+          .map((m) => AgentLogEvent.fromJson(m['r']))
+          .where((event) => event.eventType == 'agent_local_admission')
+          .take(2)
+          .toList();
       final gemma = _DelayedStopGemma();
       final gateway = GemmaLocalLlmGateway(gemma);
       final a = gateway
@@ -469,6 +528,13 @@ void main() {
       expect(gemma.stops, 1);
       await b.cancel();
       expect(gemma.stops, 2);
+      final events = await admissions.timeout(const Duration(seconds: 2));
+      expect(events.map((e) => e.context.runId), ['a', 'b']);
+      for (final event in events) {
+        expect(event.payload!['queue_us'], isNonNegative);
+        expect(event.payload!['prepare_us'], isNonNegative);
+        expect(event.payload!['started'], true);
+      }
     },
   );
 

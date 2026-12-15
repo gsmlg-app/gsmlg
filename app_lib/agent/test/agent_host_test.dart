@@ -1146,6 +1146,14 @@ void main() {
 
     expect(await complete(), isA<AgentRunCompletedEvent>());
     await until(() => firstMessages.any((m) => m['k'] == 'api'));
+    final metrics = firstMessages.where(
+      (m) => m['k'] == 'agent' && m['r']['event_type'] == 'agent_run_metrics',
+    );
+    await until(() => metrics.isNotEmpty);
+    final stages = metrics.single['r']['payload']['stages'] as Map;
+    expect(stages['provider']['count'], 2);
+    expect(stages['model_ack']['count'], 2);
+    expect(stages['tool_ack']['count'], 1);
 
     changes.add(second.sendPort);
     // Logger.root (IsolateLogBridge) follows the new port.

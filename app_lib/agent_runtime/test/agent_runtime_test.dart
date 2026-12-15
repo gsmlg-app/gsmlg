@@ -10,6 +10,7 @@ class _ScriptedClient implements LLMClient {
 
   final List<List<ModelMessage>> turns;
   final recordedRequests = <List<LLMMessage>>[];
+  void Function(int)? onRequest;
   var _callIndex = 0;
 
   @override
@@ -43,6 +44,7 @@ class _ScriptedClient implements LLMClient {
     CancelToken? cancelToken,
   }) async {
     recordedRequests.add(List<LLMMessage>.from(messages));
+    onRequest?.call(recordedRequests.length);
     final chunks = turns[_callIndex++];
     return Stream<StreamingMessage>.fromIterable([
       for (final c in chunks) StreamingMessage(modelMessage: c),
@@ -51,6 +53,203 @@ class _ScriptedClient implements LLMClient {
 }
 
 void main() {
+  group('deferred reads', () {
+    const batch = ModelMessage(
+      model: 'm',
+      functionCalls: [
+        FunctionCall(id: 'a', name: 'read', arguments: '{"key":"a"}'),
+        FunctionCall(id: 'b', name: 'read', arguments: '{"key":"b"}'),
+      ],
+    );
+    const done = ModelMessage(model: 'm', textOutput: 'done');
+    late Completer<void> slow;
+    late Completer<void> started;
+    late Completer<void> planning;
+    late Completer<void> extraRead;
+    late _ScriptedClient client;
+    late AgentRuntime runtime;
+    var mutations = 0;
+    final reads = <String>[];
+    void setup(ModelMessage provisional, {bool admitted = true}) {
+      slow = Completer<void>();
+      started = Completer<void>();
+      planning = Completer<void>();
+      extraRead = Completer<void>();
+      reads.clear();
+      mutations = 0;
+      client =
+          _ScriptedClient([
+              [batch],
+              [provisional],
+              [done],
+            ])
+            ..onRequest = (n) {
+              if (n == 2) planning.complete();
+            };
+      runtime = AgentRuntime(
+        name: 'fixture',
+        client: client,
+        state: AgentState(sessionId: 's'),
+        modelConfig: const ModelConfig(model: 'm'),
+        readOverlapGrace: Duration.zero,
+        tools: [
+          Tool(
+            name: 'read',
+            description: '',
+            parameters: const {},
+            independentRead: true,
+            executable: (args) async {
+              reads.add(args['key'] as String);
+              if (admitted) AgentCallToolContext.current!.backendStarted!();
+              if (args['key'] == 'a') {
+                started.complete();
+                await slow.future;
+              }
+              if (args['key'] == 'c') {
+                extraRead.complete();
+                await slow.future;
+              }
+              return args['key'];
+            },
+          ),
+          Tool(
+            name: 'write',
+            description: '',
+            parameters: const {},
+            executable: (_) => ++mutations,
+          ),
+        ],
+      );
+    }
+
+    tearDown(() {
+      if (!slow.isCompleted) slow.complete();
+    });
+
+    for (final interim in [
+      const ModelMessage(model: 'm', textOutput: 'premature answer'),
+      const ModelMessage(
+        model: 'm',
+        functionCalls: [FunctionCall(id: 'c', name: 'write', arguments: '{}')],
+      ),
+      const ModelMessage(
+        model: 'm',
+        functionCalls: [
+          FunctionCall(id: 'c', name: 'read', arguments: '{ "key": "b" }'),
+        ],
+      ),
+      const ModelMessage(
+        model: 'm',
+        functionCalls: [
+          FunctionCall(id: 'a', name: 'read', arguments: '{"key":"new"}'),
+        ],
+      ),
+    ]) {
+      test(
+        'never publishes or acts on a provisional ${interim.functionCalls.firstOrNull?.toJson() ?? 'answer'}',
+        () async {
+          setup(interim);
+          final result = runtime.runStream([]).toList();
+          await planning.future.timeout(const Duration(seconds: 2));
+          expect(runtime.hasPendingTools, isTrue);
+          expect(runtime.state.history.messages, isEmpty);
+          expect(
+            client.recordedRequests[1].last,
+            isA<FunctionExecutionResultMessage>(),
+          );
+          slow.complete();
+          final events = await result;
+          expect(mutations, 0);
+          expect(reads, ['a', 'b']);
+          expect(
+            events
+                .where(
+                  (e) => e.eventType == StreamingEventType.modelChunkMessage,
+                )
+                .map((e) => (e.data as ModelMessage).textOutput),
+            ['done'],
+          );
+          expect(runtime.hasPendingTools, isFalse);
+          expect(client.recordedRequests.last, hasLength(2));
+          expect(
+            jsonEncode(runtime.state.toJson()),
+            isNot(contains('pending')),
+          );
+          expect(runtime.state.totalLoopCount, 3);
+        },
+      );
+    }
+
+    test(
+      'cancellation wakes an unfinished join without a late final message',
+      () async {
+        setup(done);
+        final token = CancelToken();
+        final run = expectLater(
+          runtime.runStream([], cancelToken: token).drain<void>(),
+          throwsA(
+            isA<AgentException>().having(
+              (e) => e.code,
+              'code',
+              AgentExceptionCode.cancelled,
+            ),
+          ),
+        );
+        await planning.future.timeout(const Duration(seconds: 2));
+        token.cancel();
+        await run.timeout(const Duration(seconds: 2));
+        expect(client.recordedRequests, hasLength(2));
+        expect(runtime.state.history.messages, isEmpty);
+      },
+    );
+
+    test('cancellation also wakes an overlapping follow-up read', () async {
+      setup(
+        const ModelMessage(
+          model: 'm',
+          functionCalls: [
+            FunctionCall(id: 'c', name: 'read', arguments: '{"key":"c"}'),
+          ],
+        ),
+      );
+      final token = CancelToken();
+      final finished = expectLater(
+        runtime.runStream([], cancelToken: token).drain<void>(),
+        throwsA(
+          isA<AgentException>().having(
+            (e) => e.code,
+            'code',
+            AgentExceptionCode.cancelled,
+          ),
+        ),
+      );
+      await extraRead.future.timeout(const Duration(seconds: 2));
+      token.cancel();
+      await finished.timeout(const Duration(seconds: 2));
+      expect(slow.isCompleted, isFalse);
+      expect(runtime.state.history.messages, isEmpty);
+    });
+
+    for (final admitted in [true, false]) {
+      test(
+        admitted ? 'reserves the final turn' : 'never yields during approval',
+        () async {
+          setup(done, admitted: admitted);
+          final result = runtime
+              .runStream([], maxTurns: admitted ? 2 : 3)
+              .toList();
+          await started.future;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          expect(planning.isCompleted, isFalse);
+          slow.complete();
+          await result;
+          expect(client.recordedRequests, hasLength(2));
+          expect(runtime.state.history.messages, hasLength(3));
+        },
+      );
+    }
+  });
+
   group('MessageTransformer', () {
     test('drops orphaned tool results and strips unanswered tool calls', () {
       final raw = <LLMMessage>[

@@ -64,7 +64,15 @@ final class MessageTransformer {
             .where((fc) => matchedIds.contains(fc.id))
             .toList();
 
-        if (pairedCalls.isNotEmpty) {
+        if (pairedCalls.isNotEmpty &&
+            pairedCalls.length == msg.functionCalls.length &&
+            j == i + 2 &&
+            matchedResults.length ==
+                (raw[i + 1] as FunctionExecutionResultMessage).results.length) {
+          // Preserve identity (and timestamp) of already canonical pairs.
+          result.add(msg);
+          result.add(raw[i + 1]);
+        } else if (pairedCalls.isNotEmpty) {
           result.add(msg.copyWith(functionCalls: pairedCalls));
           result.add(FunctionExecutionResultMessage(results: matchedResults));
         } else if ((msg.textOutput?.trim().isNotEmpty ?? false) ||

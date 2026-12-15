@@ -3,6 +3,22 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('v29 retains the full state until the first incremental save', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: (sqlite) {
+      sqlite.execute("""
+        CREATE TABLE agent_session_state_table (
+          session_id TEXT PRIMARY KEY, state_json TEXT NOT NULL, updated_at INTEGER NOT NULL
+        );
+        INSERT INTO agent_session_state_table VALUES ('s', '{"version":1}', 0);
+        PRAGMA user_version = 29;
+      """);
+    }));
+    addTearDown(db.close);
+    expect(await db.select(db.agentStateChunkTable).get(), isEmpty);
+    expect((await db.select(db.agentSessionStateTable).getSingle()).stateJson,
+        '{"version":1}');
+  });
+
   test('upgrades schema v23 to v24 creating agent_session_state_table',
       () async {
     final db = AppDatabase(NativeDatabase.memory(setup: (sqlite) {
@@ -26,7 +42,7 @@ void main() {
     }));
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 29);
+    expect(db.schemaVersion, 30);
     await db.into(db.agentSessionStateTable).insert(
           AgentSessionStateTableCompanion.insert(
             sessionId: 'sess-1',
@@ -40,6 +56,6 @@ void main() {
     expect(row.stateJson, '{"version":1,"sessionId":"sess-1"}');
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 29);
+    expect(version.read<int>('user_version'), 30);
   });
 }

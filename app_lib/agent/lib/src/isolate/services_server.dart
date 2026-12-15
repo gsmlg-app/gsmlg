@@ -551,9 +551,10 @@ class AgentServicesServer {
     Map<String, Object?> request,
   ) async {
     if (journal == null && !request.containsKey('expectedRevision')) return;
-    final version = agentStateRevision(
-      await store.loadAgentState(request['sessionId'] as String),
-    );
+    final id = request['sessionId'] as String;
+    final version = store is IncrementalSessionStore
+        ? (await store.readSnapshot(id)).revision
+        : agentStateRevision(await store.loadAgentState(id));
     if (!request.containsKey('expectedRevision') ||
         version != request['expectedRevision']) {
       throw StateError('Session state changed before worker commit');
@@ -898,9 +899,18 @@ class AgentServicesServer {
         }
         return null;
       case opSessionLoadState:
-        return _sessionStore?.loadAgentState(a['sessionId'] as String);
+        final store = _sessionStore;
+        final id = a['sessionId'] as String;
+        if (store is IncrementalSessionStore) return store.readSnapshot(id);
+        return store?.loadAgentState(id);
       case opSessionSaveState:
         final store = _sessionStore;
+        if (store is IncrementalSessionStore && a['delta'] is SessionDelta) {
+          return store.commitDelta(
+            a['sessionId'] as String,
+            a['delta'] as SessionDelta,
+          );
+        }
         if (store != null) {
           await _checkStateRevision(store, a);
           await store.saveAgentState(

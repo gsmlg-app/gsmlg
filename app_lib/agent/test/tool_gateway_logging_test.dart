@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_agent/app_agent.dart';
+import 'package:app_database/app_database.dart';
 import 'package:app_logging/app_logging.dart';
 import 'package:app_secure_storage/app_secure_storage.dart';
 import 'package:test/test.dart';
@@ -100,8 +101,11 @@ void main() {
   test('runStream logs ordered agent events with one run_id', () async {
     final sink = _Sink();
     LogCapture.instance.attach(sink);
+    final db = AppDatabase.forTesting();
+    addTearDown(db.close);
     final runtime = ChatAgentRuntime(
       toolExecutor: ToolExecutor(),
+      sessionStore: ChatStorageRepository(db),
       remoteRepository: _Remote(),
       memoryProvider: ScopedMemoryProvider(
         initialEntries: [
@@ -132,7 +136,22 @@ void main() {
       'model_turn_started',
       'model_turn_completed',
       'agent_run_completed',
+      'agent_run_metrics',
     ]);
+    final metrics = sink.agent.last.payload!;
+    final stages = metrics['stages'] as Map;
+    expect(stages['provider']['count'], 2);
+    expect(stages['tool_backend']['count'], 1);
+    expect(stages['state_load']['count'], 1);
+    expect(stages['state_encode']['count'], 2);
+    expect(stages['state_commit']['count'], 2);
+    expect(stages['write_queue']['count'], 5);
+    final counters = metrics['counters'] as Map;
+    expect(counters['snapshot_full'], 1);
+    expect(counters['snapshot_append'], 1);
+    expect(stages['context']['count'], 2);
+    expect(stages['first_token']['total_us'], isNonNegative);
+    expect(metrics.toString(), isNot(contains('q information')));
     expect(sink.agent.map((e) => e.context.runId).toSet(), {'run_x'});
     expect(sink.agent.map((e) => e.context.conversationId).toSet(), {'sess'});
     expect(

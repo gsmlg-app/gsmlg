@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:app_logging/app_logging.dart';
+
 import '../models/inference.dart';
 import '../models/message.dart';
 import '../models/model_config.dart';
@@ -74,9 +76,12 @@ class GemmaLocalLlmGateway implements LocalLlmGateway {
       sync: true,
       onListen: () async {
         _active.add(stopAndClose);
+        final admission = Stopwatch()..start();
+        int? queueUs;
         try {
           request = _access.request(runId: runId);
           lease = await request!.lease;
+          queueUs = admission.elapsedMicroseconds;
           if (cancelled) return;
           final effective = await _prepare(config);
           if (cancelled) return;
@@ -101,6 +106,24 @@ class GemmaLocalLlmGateway implements LocalLlmGateway {
           }
         } finally {
           prepared.complete();
+          if (runId != null) {
+            LogCapture.instance.agent(
+              AgentLogEvent(
+                ts: DateTime.now(),
+                context: LogContext(runId: runId),
+                eventType: 'agent_local_admission',
+                summary: 'Local model queue and preparation',
+                durationMs: admission.elapsedMilliseconds,
+                payload: {
+                  'queue_us': queueUs ?? admission.elapsedMicroseconds,
+                  if (queueUs != null)
+                    'prepare_us': admission.elapsedMicroseconds - queueUs,
+                  'started': native != null,
+                  'cancelled': cancelled,
+                },
+              ),
+            );
+          }
         }
       },
       onCancel: () {

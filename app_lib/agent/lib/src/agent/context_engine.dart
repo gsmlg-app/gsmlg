@@ -48,8 +48,15 @@ class AgentContextEngine extends rt.AgentHook {
 
   static int _bytes(Object value) => utf8.encode(jsonEncode(value)).length;
 
+  // Only cache model-independent numeric sizes. Weak keys allow the provider
+  // admission calculation to reuse the count without retaining transcripts.
+  static final _sizes = Expando<({int textBytes, int images})>();
+
   /// Count transport-free text separately from the model's visual input.
-  static ({int textBytes, int images}) messageSize(rt.LLMMessage message) {
+  static ({int textBytes, int images}) messageSize(rt.LLMMessage message) =>
+      _sizes[message] ??= _measure(message);
+
+  static ({int textBytes, int images}) _measure(rt.LLMMessage message) {
     if (message is rt.UserMessage) {
       final text = message.contents.whereType<rt.TextPart>().toList();
       return (
@@ -62,9 +69,24 @@ class AgentContextEngine extends rt.AgentHook {
     return (textBytes: _bytes(message.toJson()), images: 0);
   }
 
+  // Run- and target-local caches. Runtime messages are immutable; a replaced
+  // entry invalidates its suffix, including summaries that cover the edit.
+  final _source = <rt.LLMMessage>[];
+  final _history = <rt.LLMMessage>[];
+  final _prefixCost = <int>[0];
+  final _costs = Expando<int>();
+  final _schemas = Expando<int>();
+  int _hashed = 0;
+  String? _digest;
+  rt.UserMessage? _lastUser;
+  String? _session;
+
   int _cost(rt.LLMMessage message) {
+    final cached = _costs[message];
+    if (cached != null) return cached;
     final size = messageSize(message);
-    return 8 + size.textBytes + size.images * imageTokenReserve;
+    return _costs[message] =
+        8 + size.textBytes + size.images * imageTokenReserve;
   }
 
   // Base64 length represents transport bytes, independent of visual tokens.
@@ -94,7 +116,7 @@ class AgentContextEngine extends rt.AgentHook {
     }
   }
 
-  static int _schema(rt.Tool t) =>
+  int _schema(rt.Tool t) => _schemas[t] ??=
       8 +
       _bytes({
         'name': t.name,
@@ -108,20 +130,83 @@ class AgentContextEngine extends rt.AgentHook {
   FutureOr<rt.ModelCallHookResult> beforeModelCall(
     rt.ModelCallHookContext context,
   ) {
-    checkCancelled();
-    final limit = math.max<int>(512, window ~/ 4);
-    final latestUser = context.request.messages
-        .whereType<rt.UserMessage>()
-        .lastOrNull;
-    if (latestUser != null) _checkImageLimits([latestUser]);
-    final archivePart = archive;
-    if (archivePart != null &&
-        context.request.messages.any(
-          (m) => _requiresArchive(m, limit, latestUser),
-        )) {
-      return _archiveAndProject(context, limit, latestUser, archivePart);
+    final watch = Stopwatch()..start();
+    void record() => context.agent.metrics.record('context', watch);
+    try {
+      final result = _prepare(context);
+      if (result is Future<rt.ModelCallHookResult>) {
+        return result.whenComplete(record);
+      }
+      record();
+      return result;
+    } catch (_) {
+      record();
+      rethrow;
     }
-    return _project(context);
+  }
+
+  FutureOr<rt.ModelCallHookResult> _prepare(rt.ModelCallHookContext context) {
+    final metrics = context.agent.metrics;
+    checkCancelled();
+    final session = context.agent.state.sessionId;
+    final history = context.request.messages
+        .where((m) => m is! rt.SystemMessage)
+        .toList();
+    final latestUser = history.whereType<rt.UserMessage>().lastOrNull;
+    if (latestUser != null) _checkImageLimits([latestUser]);
+    var prefix = 0;
+    if (session == _session) {
+      while (prefix < history.length &&
+          prefix < _source.length &&
+          identical(history[prefix], _source[prefix])) {
+        // A formerly protected latest user image can now be archived.
+        if (!identical(latestUser, _lastUser) &&
+            (identical(history[prefix], _lastUser) ||
+                identical(history[prefix], latestUser))) {
+          break;
+        }
+        prefix++;
+      }
+    }
+    _session = session;
+    _lastUser = latestUser;
+    _source.length = prefix;
+    _history.length = prefix;
+    _prefixCost.length = prefix + 1;
+    if (prefix < _hashed) _digest = null;
+    metrics.add('context_reused', prefix);
+    metrics.add('context_projected', history.length - prefix);
+    final limit = math.max<int>(512, window ~/ 4);
+    final save = archive;
+
+    void append(rt.LLMMessage original, rt.LLMMessage projected) {
+      final cost = _cost(projected);
+      _source.add(original);
+      _history.add(projected);
+      _prefixCost.add(_prefixCost.last + cost);
+    }
+
+    FutureOr<rt.ModelCallHookResult> finish() {
+      checkCancelled();
+      return _project(context);
+    }
+
+    for (final m in history.skip(prefix)) {
+      if (save != null && _requiresArchive(m, limit, latestUser)) {
+        return () async {
+          for (final item in history.skip(_source.length)) {
+            checkCancelled();
+            final projected = _requiresArchive(item, limit, latestUser)
+                ? await _archive(item, _source.length, limit, save)
+                : item;
+            append(item, projected);
+          }
+          return finish();
+        }();
+      }
+      append(m, m);
+    }
+    return finish();
   }
 
   bool _requiresArchive(
@@ -140,88 +225,68 @@ class AgentContextEngine extends rt.AgentHook {
     _ => false,
   };
 
-  Future<rt.ModelCallHookResult> _archiveAndProject(
-    rt.ModelCallHookContext context,
+  Future<rt.LLMMessage> _archive(
+    rt.LLMMessage m,
+    int index,
     int limit,
-    rt.UserMessage? latestUser,
     ArchiveContextPart save,
   ) async {
-    final messages = <rt.LLMMessage>[];
-    for (final m in context.request.messages) {
-      checkCancelled();
-      if (!_requiresArchive(m, limit, latestUser)) {
-        messages.add(m);
-        continue;
-      }
-      switch (m) {
-        case rt.UserMessage(:final contents):
-          final parts = <rt.UserContentPart>[];
-          for (final part in contents) {
-            if (part is rt.ImagePart && _archiveImage(part, limit)) {
-              final ref = await save(
-                'media:${messages.length}:${parts.length}',
-                'image',
-                part.mimeType,
-                base64Decode(part.base64Data),
-              );
-              parts.add(
-                rt.TextPart(
-                  'Image retained as artifact; original pixels are outside the current model budget. ${jsonEncode(ref)}',
-                ),
-              );
-            } else {
-              parts.add(part);
-            }
-          }
-          messages.add(rt.UserMessage(parts, timestamp: m.timestamp));
-        case rt.FunctionExecutionResultMessage(:final results):
-          final projected = <rt.FunctionExecutionResult>[];
-          for (final r in results) {
-            if (_bytes(r.toJson()) <= limit) {
-              projected.add(r);
-              continue;
-            }
-            final raw = jsonEncode([
-              for (final part in r.content) part.toJson(),
-            ]);
+    switch (m) {
+      case rt.UserMessage(:final contents):
+        final parts = <rt.UserContentPart>[];
+        for (final part in contents) {
+          if (part is rt.ImagePart && _archiveImage(part, limit)) {
             final ref = await save(
-              'tool:${r.id}:${messages.length}',
-              '${r.name}.json',
-              'application/json',
-              utf8.encode(raw),
+              'media:$index:${parts.length}',
+              'image',
+              part.mimeType,
+              base64Decode(part.base64Data),
             );
-            final preview = _clip(
-              r.content.whereType<rt.TextPart>().map((p) => p.text).join('\n'),
-              math.min<int>(512, limit ~/ 4),
-            );
-            projected.add(
-              rt.FunctionExecutionResult(
-                id: r.id,
-                name: r.name,
-                arguments: r.arguments,
-                isError: r.isError,
-                content: [rt.TextPart('${jsonEncode(ref)}\n$preview')],
+            parts.add(
+              rt.TextPart(
+                'Image retained as artifact; original pixels are outside the current model budget. ${jsonEncode(ref)}',
               ),
             );
+          } else {
+            parts.add(part);
           }
-          messages.add(
-            rt.FunctionExecutionResultMessage(
-              results: projected,
-              timestamp: m.timestamp,
+        }
+        return rt.UserMessage(parts, timestamp: m.timestamp);
+      case rt.FunctionExecutionResultMessage(:final results):
+        final projected = <rt.FunctionExecutionResult>[];
+        for (final r in results) {
+          if (_bytes(r.toJson()) <= limit) {
+            projected.add(r);
+            continue;
+          }
+          final raw = jsonEncode([for (final part in r.content) part.toJson()]);
+          final ref = await save(
+            'tool:${r.id}:$index',
+            '${r.name}.json',
+            'application/json',
+            utf8.encode(raw),
+          );
+          final preview = _clip(
+            r.content.whereType<rt.TextPart>().map((p) => p.text).join('\n'),
+            math.min<int>(512, limit ~/ 4),
+          );
+          projected.add(
+            rt.FunctionExecutionResult(
+              id: r.id,
+              name: r.name,
+              arguments: r.arguments,
+              isError: r.isError,
+              content: [rt.TextPart('${jsonEncode(ref)}\n$preview')],
             ),
           );
-        default:
-          messages.add(m);
-      }
+        }
+        return rt.FunctionExecutionResultMessage(
+          results: projected,
+          timestamp: m.timestamp,
+        );
+      default:
+        return m;
     }
-    checkCancelled();
-    return _project(
-      rt.ModelCallHookContext(
-        agent: context.agent,
-        turnIndex: context.turnIndex,
-        request: context.request.copyWith(messages: messages),
-      ),
-    );
   }
 
   FutureOr<rt.ModelCallHookResult> _project(rt.ModelCallHookContext context) {
@@ -238,9 +303,12 @@ class AgentContextEngine extends rt.AgentHook {
     }
     final all = request.messages;
     final system = all.whereType<rt.SystemMessage>().toList();
-    final history = all.where((m) => m is! rt.SystemMessage).toList();
+    final history = _history;
     final instructionCost = _sum(system, _cost);
-    final latestUser = history.whereType<rt.UserMessage>().lastOrNull;
+    final latestUser = _lastUser;
+    final latestUserIndex = history.lastIndexWhere(
+      (m) => identical(m, latestUser),
+    );
     final protectedCost =
         instructionCost + (latestUser == null ? 0 : _cost(latestUser));
     if (protectedCost > budget) {
@@ -249,7 +317,7 @@ class AgentContextEngine extends rt.AgentHook {
       );
     }
     var tools = request.tools;
-    final bodySize = _sum(history, _cost);
+    final bodySize = _prefixCost.last;
     if (instructionCost + bodySize + _sum(tools, _schema) > budget) {
       tools = _selectTools(
         tools,
@@ -285,7 +353,7 @@ class AgentContextEngine extends rt.AgentHook {
       if (covered is int &&
           covered > 0 &&
           covered <= history.length &&
-          checkpoint['prefixHash'] == _hash(history.take(covered))) {
+          checkpoint['prefixHash'] == _hash(covered)) {
         priorCount = covered;
         priorSummary = checkpoint['summary'] as String;
       }
@@ -296,8 +364,7 @@ class AgentContextEngine extends rt.AgentHook {
           'Historical session summary (source messages 1–$covered):\n$summary',
         ),
       ]),
-      if (latestUser != null && history.lastIndexOf(latestUser) < covered)
-        latestUser,
+      if (latestUser != null && latestUserIndex < covered) latestUser,
       ...history.skip(covered),
     ];
     if (priorSummary != null) {
@@ -316,9 +383,8 @@ class AgentContextEngine extends rt.AgentHook {
       var start = cut - 1;
       if (history[start] is rt.FunctionExecutionResultMessage) start--;
       if (start < priorCount) break;
-      final groupCost = _sum(history.getRange(start, cut), _cost);
-      final pinnedUser =
-          latestUser != null && history.lastIndexOf(latestUser) < start
+      final groupCost = _prefixCost[cut] - _prefixCost[start];
+      final pinnedUser = latestUser != null && latestUserIndex < start
           ? _cost(latestUser)
           : 0;
       if (tailCost + groupCost + summaryReserve + pinnedUser > remaining) break;
@@ -368,9 +434,9 @@ class AgentContextEngine extends rt.AgentHook {
     ];
     final source = _clip(parts.join('\n'), maxSource);
     checkCancelled();
-    final summary = (await summarize(
-      source,
-      math.min(512, reserve ~/ 2),
+    final summary = (await context.agent.metrics.measure(
+      'context_summary',
+      () => summarize(source, math.min(512, reserve ~/ 2)),
     )).trim();
     checkCancelled();
     if (summary.isEmpty) {
@@ -387,7 +453,7 @@ class AgentContextEngine extends rt.AgentHook {
       'estimator': 'utf8-plus-vision-v2',
       'promptVersion': 1,
       'coveredMessages': covered,
-      'prefixHash': _hash(history.take(covered)),
+      'prefixHash': _hash(covered),
       'summary': summary,
       'inputEstimate': _sum(projected, _cost),
       'summaryInputBytes': utf8.encode(source).length,
@@ -399,7 +465,7 @@ class AgentContextEngine extends rt.AgentHook {
     return build(projected);
   }
 
-  static List<rt.Tool> _selectTools(
+  List<rt.Tool> _selectTools(
     List<rt.Tool> tools,
     rt.UserMessage? user,
     int budget,
@@ -430,9 +496,19 @@ class AgentContextEngine extends rt.AgentHook {
     return selected;
   }
 
-  static String _hash(Iterable<rt.LLMMessage> messages) => sha256
-      .convert(utf8.encode(jsonEncode([for (final m in messages) m.toJson()])))
-      .toString();
+  String _hash(int covered) {
+    if (_hashed != covered || _digest == null) {
+      _digest = sha256
+          .convert(
+            utf8.encode(
+              jsonEncode([for (final m in _history.take(covered)) m.toJson()]),
+            ),
+          )
+          .toString();
+      _hashed = covered;
+    }
+    return _digest!;
+  }
 
   static String _excerpt(rt.LLMMessage m, int index) {
     final text = switch (m) {

@@ -85,6 +85,7 @@ part 'database.g.dart';
   AgentShellJobTable,
   AgentShellLogTable,
   AgentSessionStateTable,
+  AgentStateChunkTable,
   ChatMessageTable,
   ChatSettingsTable,
   ServiceAccountTable,
@@ -120,7 +121,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 29;
+  int get schemaVersion => 30;
 
   @override
   MigrationStrategy get migration {
@@ -386,6 +387,9 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(knowledgeFiles);
           await m.createTable(knowledgeIntents);
           await m.createTable(knowledgeObservations);
+        }
+        if (from < 30) {
+          await m.createTable(agentStateChunkTable);
         }
       },
     );

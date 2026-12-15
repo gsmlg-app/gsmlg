@@ -1,4 +1,9 @@
+import 'dart:convert';
+
 import 'package:equatable/equatable.dart';
+
+import '../models/agent_metadata.dart';
+import '../models/message.dart';
 
 enum InvocationStatus {
   prepared,
@@ -42,6 +47,30 @@ class ToolInvocationReceipt extends Equatable {
   final int? durationMs;
   final String? errorType;
   final String? stackTrace;
+
+  static String messageId(String runId, String invocationId) =>
+      '$runId:tool:$invocationId';
+
+  /// The same stable projection is used during dispatch and crash recovery.
+  ToolResponseMessage toMessage(String sessionId) => ToolResponseMessage(
+    id: messageId(runId, invocationId),
+    toolName: toolName,
+    toolCallId: callId,
+    content: result is String ? result as String : jsonEncode(result),
+    isError: isError,
+    conversationId: sessionId,
+    timestamp: timestamp,
+    agentMetadata: AgentMessageMetadata(
+      version: 1,
+      toolCallId: callId,
+      toolName: toolName,
+      toolArguments: arguments,
+      isError: isError,
+      receiptId: messageId(runId, invocationId),
+      receiptStatus: status.name,
+      microsecondTimestamp: timestamp.microsecondsSinceEpoch,
+    ).encode(),
+  );
 
   Map<String, dynamic> toJson() => {
     'runId': runId,

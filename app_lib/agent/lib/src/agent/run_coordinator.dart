@@ -104,7 +104,14 @@ class RunCoordinator implements AgentRunner {
       return 'Verify the external outcome of ${unresolved.join(", ")} before resuming.';
     }
     final storage = ChatStorageRepository(db);
-    final raw = await storage.loadAgentState(row.sessionId);
+    final String? raw;
+    try {
+      raw = await storage.loadAgentState(row.sessionId);
+    } on StateError {
+      return 'The saved session transcript is incomplete.';
+    } on FormatException {
+      return 'The saved session transcript is unreadable.';
+    }
     if (raw == null) {
       return 'The host exited before a recoverable turn checkpoint was saved.';
     }
@@ -124,6 +131,85 @@ class RunCoordinator implements AgentRunner {
         marker['turn'] < 0 ||
         marker['attempt'] < 0) {
       return 'The interrupted run has no matching turn checkpoint.';
+    }
+    final recoveredMessages = <ToolResponseMessage>[];
+    if (metadata is Map && metadata.containsKey('pendingToolBatch')) {
+      final batch = metadata['pendingToolBatch'];
+      if (batch is! Map ||
+          batch['turn'] != marker['turn'] ||
+          batch['model'] is! Map<String, dynamic> ||
+          !{'generating', 'planned'}.contains(marker['phase'])) {
+        return 'Invalid pending read checkpoint.';
+      }
+      // The provisional model projection is never canonical. Rebuild only
+      // from matching durable receipts, never repeat an uncertain operation.
+      final history = (state as Map)['history'];
+      if (history is! Map || history['messages'] is! List) {
+        return 'Missing history for pending reads.';
+      }
+      try {
+        final model = rt.ModelMessage.fromJson(batch['model']);
+        final results = <rt.FunctionExecutionResult>[];
+        for (final call in model.functionCalls) {
+          final id = "${batch['turn']}:${call.id}";
+          final invocation =
+              await (db.select(db.agentInvocationTable)..where(
+                    (t) =>
+                        t.runId.equals(row.runId) &
+                        t.sessionId.equals(row.sessionId) &
+                        t.invocationId.equals(id) &
+                        t.toolName.equals(call.name),
+                  ))
+                  .getSingleOrNull();
+          if (invocation?.receiptJson == null) {
+            return 'Missing receipt for pending read $id.';
+          }
+          final receipt = ToolInvocationReceipt.fromJson(
+            jsonDecode(invocation!.receiptJson!),
+          );
+          if (receipt.runId != row.runId ||
+              receipt.invocationId != id ||
+              !{
+                InvocationStatus.succeeded,
+                InvocationStatus.failed,
+              }.contains(receipt.status) ||
+              receipt.status.name != invocation.status ||
+              receipt.toolName != call.name ||
+              receipt.callId != call.id ||
+              receipt.arguments !=
+                  jsonEncode(
+                    jsonDecode(
+                      call.arguments.trim().isEmpty ? '{}' : call.arguments,
+                    ),
+                  )) {
+            return 'Mismatched receipt for pending read $id.';
+          }
+          final message = receipt.toMessage(row.sessionId);
+          recoveredMessages.add(message);
+          results.add(
+            rt.FunctionExecutionResult(
+              id: call.id,
+              name: call.name,
+              arguments: call.arguments,
+              isError: receipt.isError,
+              content: [rt.TextPart(message.content)],
+            ),
+          );
+        }
+        if (results.isEmpty) return 'Missing pending read calls.';
+        (history['messages'] as List).addAll([
+          model.toJson(),
+          rt.FunctionExecutionResultMessage(results: results).toJson(),
+        ]);
+        metadata.remove('pendingToolBatch');
+        if (marker['phase'] == 'generating' && marker['providerId'] != null) {
+          marker['discardReadPlan'] = true;
+        }
+      } on TypeError {
+        return 'Malformed pending read checkpoint.';
+      } on FormatException {
+        return 'Malformed pending read receipt.';
+      }
     }
     final phase = marker['phase'];
     rt.ModelMessage? captured;
@@ -188,6 +274,9 @@ class RunCoordinator implements AgentRunner {
       }
       marker['attempt'] = (marker['attempt'] as int) + 1;
       marker['resume'] = true;
+      for (final message in recoveredMessages) {
+        await storage.saveMessage(message);
+      }
       await storage.saveAgentState(row.sessionId, jsonEncode(state));
     });
     return null;

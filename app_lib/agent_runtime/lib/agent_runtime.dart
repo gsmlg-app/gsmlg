@@ -6,6 +6,7 @@ export 'src/event.dart';
 export 'src/exception.dart';
 export 'src/hook.dart';
 export 'src/message.dart';
+export 'src/metrics.dart';
 export 'src/message_transformer.dart';
 export 'src/provider.dart';
 export 'src/skill.dart';

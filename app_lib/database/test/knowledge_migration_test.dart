@@ -35,7 +35,7 @@ void main() {
     const path = '资料/Note.md';
     try {
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 29);
+      expect(version.read<int>('user_version'), 30);
       expect(await db.select(db.knowledgeReplicas).get(), isEmpty);
       await db
           .into(db.knowledgeReplicas)

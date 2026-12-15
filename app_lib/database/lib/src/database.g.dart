@@ -12418,7 +12418,7 @@ class AgentSessionStateTableData extends DataClass
   /// Session ID matching `ChatConversationTable.id`.
   final String sessionId;
 
-  /// JSON-encoded `AgentState`.
+  /// Legacy JSON-encoded `AgentState` or a header referencing numbered segments.
   final String stateJson;
 
   /// Last update timestamp.
@@ -12570,6 +12570,243 @@ class AgentSessionStateTableCompanion
           ..write('sessionId: $sessionId, ')
           ..write('stateJson: $stateJson, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentStateChunkTableTable extends AgentStateChunkTable
+    with TableInfo<$AgentStateChunkTableTable, AgentStateChunkTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentStateChunkTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sequenceMeta =
+      const VerificationMeta('sequence');
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+      'sequence', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _payloadMeta =
+      const VerificationMeta('payload');
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+      'payload', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [sessionId, sequence, payload];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_state_chunk_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<AgentStateChunkTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('sequence')) {
+      context.handle(_sequenceMeta,
+          sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta));
+    } else if (isInserting) {
+      context.missing(_sequenceMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(_payloadMeta,
+          payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta));
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId, sequence};
+  @override
+  AgentStateChunkTableData map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentStateChunkTableData(
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id'])!,
+      sequence: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sequence'])!,
+      payload: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payload'])!,
+    );
+  }
+
+  @override
+  $AgentStateChunkTableTable createAlias(String alias) {
+    return $AgentStateChunkTableTable(attachedDatabase, alias);
+  }
+}
+
+class AgentStateChunkTableData extends DataClass
+    implements Insertable<AgentStateChunkTableData> {
+  final String sessionId;
+  final int sequence;
+  final String payload;
+  const AgentStateChunkTableData(
+      {required this.sessionId, required this.sequence, required this.payload});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    map['sequence'] = Variable<int>(sequence);
+    map['payload'] = Variable<String>(payload);
+    return map;
+  }
+
+  AgentStateChunkTableCompanion toCompanion(bool nullToAbsent) {
+    return AgentStateChunkTableCompanion(
+      sessionId: Value(sessionId),
+      sequence: Value(sequence),
+      payload: Value(payload),
+    );
+  }
+
+  factory AgentStateChunkTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentStateChunkTableData(
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      sequence: serializer.fromJson<int>(json['sequence']),
+      payload: serializer.fromJson<String>(json['payload']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sessionId': serializer.toJson<String>(sessionId),
+      'sequence': serializer.toJson<int>(sequence),
+      'payload': serializer.toJson<String>(payload),
+    };
+  }
+
+  AgentStateChunkTableData copyWith(
+          {String? sessionId, int? sequence, String? payload}) =>
+      AgentStateChunkTableData(
+        sessionId: sessionId ?? this.sessionId,
+        sequence: sequence ?? this.sequence,
+        payload: payload ?? this.payload,
+      );
+  AgentStateChunkTableData copyWithCompanion(
+      AgentStateChunkTableCompanion data) {
+    return AgentStateChunkTableData(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      payload: data.payload.present ? data.payload.value : this.payload,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentStateChunkTableData(')
+          ..write('sessionId: $sessionId, ')
+          ..write('sequence: $sequence, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sessionId, sequence, payload);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentStateChunkTableData &&
+          other.sessionId == this.sessionId &&
+          other.sequence == this.sequence &&
+          other.payload == this.payload);
+}
+
+class AgentStateChunkTableCompanion
+    extends UpdateCompanion<AgentStateChunkTableData> {
+  final Value<String> sessionId;
+  final Value<int> sequence;
+  final Value<String> payload;
+  final Value<int> rowid;
+  const AgentStateChunkTableCompanion({
+    this.sessionId = const Value.absent(),
+    this.sequence = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentStateChunkTableCompanion.insert({
+    required String sessionId,
+    required int sequence,
+    required String payload,
+    this.rowid = const Value.absent(),
+  })  : sessionId = Value(sessionId),
+        sequence = Value(sequence),
+        payload = Value(payload);
+  static Insertable<AgentStateChunkTableData> custom({
+    Expression<String>? sessionId,
+    Expression<int>? sequence,
+    Expression<String>? payload,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (sequence != null) 'sequence': sequence,
+      if (payload != null) 'payload': payload,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentStateChunkTableCompanion copyWith(
+      {Value<String>? sessionId,
+      Value<int>? sequence,
+      Value<String>? payload,
+      Value<int>? rowid}) {
+    return AgentStateChunkTableCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      sequence: sequence ?? this.sequence,
+      payload: payload ?? this.payload,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentStateChunkTableCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('sequence: $sequence, ')
+          ..write('payload: $payload, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -23684,6 +23921,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $AgentShellLogTableTable(this);
   late final $AgentSessionStateTableTable agentSessionStateTable =
       $AgentSessionStateTableTable(this);
+  late final $AgentStateChunkTableTable agentStateChunkTable =
+      $AgentStateChunkTableTable(this);
   late final $ChatMessageTableTable chatMessageTable =
       $ChatMessageTableTable(this);
   late final $ChatSettingsTableTable chatSettingsTable =
@@ -23753,6 +23992,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         agentShellJobTable,
         agentShellLogTable,
         agentSessionStateTable,
+        agentStateChunkTable,
         chatMessageTable,
         chatSettingsTable,
         serviceAccountTable,
@@ -31441,6 +31681,160 @@ typedef $$AgentSessionStateTableTableProcessedTableManager
         ),
         AgentSessionStateTableData,
         PrefetchHooks Function()>;
+typedef $$AgentStateChunkTableTableCreateCompanionBuilder
+    = AgentStateChunkTableCompanion Function({
+  required String sessionId,
+  required int sequence,
+  required String payload,
+  Value<int> rowid,
+});
+typedef $$AgentStateChunkTableTableUpdateCompanionBuilder
+    = AgentStateChunkTableCompanion Function({
+  Value<String> sessionId,
+  Value<int> sequence,
+  Value<String> payload,
+  Value<int> rowid,
+});
+
+class $$AgentStateChunkTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentStateChunkTableTable> {
+  $$AgentStateChunkTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sequence => $composableBuilder(
+      column: $table.sequence, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get payload => $composableBuilder(
+      column: $table.payload, builder: (column) => ColumnFilters(column));
+}
+
+class $$AgentStateChunkTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentStateChunkTableTable> {
+  $$AgentStateChunkTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sequence => $composableBuilder(
+      column: $table.sequence, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+      column: $table.payload, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AgentStateChunkTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentStateChunkTableTable> {
+  $$AgentStateChunkTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+}
+
+class $$AgentStateChunkTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AgentStateChunkTableTable,
+    AgentStateChunkTableData,
+    $$AgentStateChunkTableTableFilterComposer,
+    $$AgentStateChunkTableTableOrderingComposer,
+    $$AgentStateChunkTableTableAnnotationComposer,
+    $$AgentStateChunkTableTableCreateCompanionBuilder,
+    $$AgentStateChunkTableTableUpdateCompanionBuilder,
+    (
+      AgentStateChunkTableData,
+      BaseReferences<_$AppDatabase, $AgentStateChunkTableTable,
+          AgentStateChunkTableData>
+    ),
+    AgentStateChunkTableData,
+    PrefetchHooks Function()> {
+  $$AgentStateChunkTableTableTableManager(
+      _$AppDatabase db, $AgentStateChunkTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentStateChunkTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentStateChunkTableTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentStateChunkTableTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> sessionId = const Value.absent(),
+            Value<int> sequence = const Value.absent(),
+            Value<String> payload = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentStateChunkTableCompanion(
+            sessionId: sessionId,
+            sequence: sequence,
+            payload: payload,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String sessionId,
+            required int sequence,
+            required String payload,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AgentStateChunkTableCompanion.insert(
+            sessionId: sessionId,
+            sequence: sequence,
+            payload: payload,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$AgentStateChunkTableTable,
+                        AgentStateChunkTableData>(table),
+                    BaseReferences<_$AppDatabase, $AgentStateChunkTableTable,
+                        AgentStateChunkTableData>(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AgentStateChunkTableTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $AgentStateChunkTableTable,
+        AgentStateChunkTableData,
+        $$AgentStateChunkTableTableFilterComposer,
+        $$AgentStateChunkTableTableOrderingComposer,
+        $$AgentStateChunkTableTableAnnotationComposer,
+        $$AgentStateChunkTableTableCreateCompanionBuilder,
+        $$AgentStateChunkTableTableUpdateCompanionBuilder,
+        (
+          AgentStateChunkTableData,
+          BaseReferences<_$AppDatabase, $AgentStateChunkTableTable,
+              AgentStateChunkTableData>
+        ),
+        AgentStateChunkTableData,
+        PrefetchHooks Function()>;
 typedef $$ChatMessageTableTableCreateCompanionBuilder
     = ChatMessageTableCompanion Function({
   required String id,
@@ -38604,6 +38998,8 @@ class $AppDatabaseManager {
   $$AgentSessionStateTableTableTableManager get agentSessionStateTable =>
       $$AgentSessionStateTableTableTableManager(
           _db, _db.agentSessionStateTable);
+  $$AgentStateChunkTableTableTableManager get agentStateChunkTable =>
+      $$AgentStateChunkTableTableTableManager(_db, _db.agentStateChunkTable);
   $$ChatMessageTableTableTableManager get chatMessageTable =>
       $$ChatMessageTableTableTableManager(_db, _db.chatMessageTable);
   $$ChatSettingsTableTableTableManager get chatSettingsTable =>
