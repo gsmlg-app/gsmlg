@@ -23,6 +23,7 @@ import 'package:gsmlg/screens/settings/backplane_settings_screen.dart';
 import 'package:gsmlg/screens/settings/device/activity_monitor_screen.dart';
 import 'package:gsmlg/screens/settings/device/device_info_screen.dart';
 import 'package:gsmlg/screens/settings/device/wifi_info_screen.dart';
+import 'package:gsmlg/screens/settings/gao_knowledge_settings_screen.dart';
 import 'package:gsmlg/screens/settings/local_tools_settings_screen.dart';
 import 'package:gsmlg/screens/settings/log_center_screen.dart';
 import 'package:gsmlg/screens/settings/model_management_screen.dart';
@@ -114,6 +115,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   BackplaneSettingsScreen.name,
                                 );
                               },
+                            ),
+                            SettingsTile.navigation(
+                              leading: const Icon(Icons.library_books_outlined),
+                              title: Text(context.l10n.knowledgeTitle),
+                              onPressed: (context) => context.menuGoNamed(
+                                GaoKnowledgeSettingsScreen.name,
+                              ),
                             ),
                           ],
                         ),

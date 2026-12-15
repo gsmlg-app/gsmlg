@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:accounts_bloc/accounts_bloc.dart';
 import 'package:app_agent/app_agent.dart';
 import 'package:app_database/app_database.dart';
+import 'package:app_knowledge/app_knowledge.dart';
 import 'package:app_locale/app_locale.dart';
 import 'package:app_secure_storage/app_secure_storage.dart';
 import 'package:audio_bloc/audio_bloc.dart';
@@ -10,7 +13,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gsmlg/screens/service/gao_knowledge/gao_knowledge_screen.dart';
+import 'package:gsmlg/screens/settings/gao_knowledge_settings_screen.dart';
+import 'package:gsmlg/screens/settings/settings_routes.dart';
 import 'package:gsmlg/screens/settings/settings_screen.dart';
+import 'package:knowledge_bloc/knowledge_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:theme_bloc/theme_bloc.dart';
 
@@ -74,6 +81,8 @@ void main() {
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.byType(SliverAppBar), findsOneWidget);
       expect(find.text('App Setting'), findsAtLeastNWidgets(1));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -360));
+      await tester.pumpAndSettle();
       expect(find.byIcon(Icons.brightness_medium), findsOneWidget);
       expect(find.byIcon(Icons.palette), findsOneWidget);
       expect(find.byIcon(Icons.api), findsOneWidget);
@@ -167,13 +176,29 @@ void main() {
             .cast<SettingsTile>()
             .map((tile) => (tile.title as Text).data)
             .toList(),
-        ['Service Accounts', 'Backplane'],
+        ['Service Accounts', 'Backplane', 'GaoKnowledge'],
       );
 
       await tester.tap(find.text('Backplane').first);
       await tester.pumpAndSettle();
 
       expect(find.text('Backplane route'), findsOneWidget);
+    });
+
+    testWidgets('opens GaoKnowledge from Account', (tester) async {
+      await _pumpScreen(
+        tester,
+        sharedPreferences: sharedPreferences,
+        toolExecutor: toolExecutor,
+        themeBloc: themeBloc,
+        accountsBloc: accountsBloc,
+        chatSettingsBloc: chatSettingsBloc,
+        gemmaModelBloc: gemmaModelBloc,
+        audioSettingsBloc: audioSettingsBloc,
+      );
+      await tester.tap(find.text('GaoKnowledge'));
+      await tester.pumpAndSettle();
+      expect(find.text('GaoKnowledge route'), findsOneWidget);
     });
 
     testWidgets('navigates to Agent from the Chat section', (
@@ -212,6 +237,8 @@ void main() {
         audioSettingsBloc: audioSettingsBloc,
       );
 
+      await tester.ensureVisible(find.text('Audio Settings'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Audio Settings'));
       await tester.pumpAndSettle();
 
@@ -250,6 +277,113 @@ void main() {
       expect(find.text('Activity Monitor route'), findsOneWidget);
     });
   });
+  testWidgets(
+    'GaoKnowledge settings manage the service replica and its vault entry',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final database = AppDatabase.forTesting(closeStreamsSynchronously: true);
+      addTearDown(database.close);
+      final vault = _MemoryVaultRepository();
+      final repo = KnowledgeRepository(database: database, vault: vault);
+      addTearDown(repo.dispose);
+      final bloc = KnowledgeBloc(repository: repo);
+      addTearDown(bloc.close);
+      final router = GoRouter(
+        initialLocation: '/settings/gao-knowledge',
+        routes: [
+          GoRoute(
+            path: SettingsScreen.path,
+            builder: (_, _) => const SizedBox.shrink(),
+            routes: settingsRoutes().routes,
+          ),
+          GoRoute(
+            path: '/library',
+            builder: (_, _) => const GaoKnowledgeScreen(),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: bloc,
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocale.localizationsDelegates,
+            supportedLocales: AppLocale.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(GaoKnowledgeSettingsScreen), findsOneWidget);
+      await tester.tap(find.text('Add connection'));
+      await tester.pumpAndSettle();
+
+      Future<void> fill(String field, String value) async {
+        final input = find.byKey(Key('knowledge-$field'));
+        await tester.ensureVisible(input);
+        await tester.enterText(input, value);
+      }
+
+      Future<void> saveCredentials(String suffix) async {
+        for (final field in ['token', 'access', 'secret']) {
+          await fill(field, 'test-$field-$suffix');
+        }
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+      }
+
+      await fill('name', 'Team library');
+      await fill('bundle', 'team');
+      await fill('admin', 'https://admin.invalid');
+      await fill('s3', 'https://objects.invalid');
+      await saveCredentials('first');
+      expect(find.text('Team library'), findsOneWidget);
+      final id = bloc.state.replicas.single.id;
+      final key = 'gao_knowledge_$id';
+      expect(
+        jsonDecode((await vault.read(key: key))!)['token'],
+        'test-token-first',
+      );
+
+      await tester.tap(find.text('Team library'));
+      await tester.pumpAndSettle();
+      expect(find.text('Update credentials'), findsOneWidget);
+      expect(find.byKey(const Key('knowledge-admin')), findsNothing);
+      for (final field in ['token', 'access', 'secret']) {
+        final input = tester.widget<TextField>(
+          find.descendant(
+            of: find.byKey(Key('knowledge-$field')),
+            matching: find.byType(TextField),
+          ),
+        );
+        expect(input.obscureText, isTrue);
+        expect(input.controller!.text, isEmpty);
+      }
+      await saveCredentials('second');
+      expect(bloc.state.replicas.single.id, id);
+      expect(
+        jsonDecode((await vault.read(key: key))!),
+        containsPair('secretKey', 'test-secret-second'),
+      );
+
+      await tester.tap(find.byTooltip('Show menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Disconnect'));
+      await tester.pumpAndSettle();
+      expect(await vault.containsKey(key: key), isTrue);
+      await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
+      await tester.pumpAndSettle();
+      expect(await vault.containsKey(key: key), isFalse);
+      expect(bloc.state.replicas.single.connected, isFalse);
+
+      router.go('/library');
+      await tester.pumpAndSettle();
+      expect(find.text('Team library'), findsOneWidget);
+      expect(find.textContaining('Disconnected'), findsOneWidget);
+    },
+  );
 }
 
 Future<void> _pumpScreen(
@@ -274,6 +408,11 @@ Future<void> _pumpScreen(
         path: '/test/account',
         name: 'Account',
         builder: (context, state) => const Text('Account route'),
+      ),
+      GoRoute(
+        path: '/test/gao-knowledge',
+        name: GaoKnowledgeSettingsScreen.name,
+        builder: (context, state) => const Text('GaoKnowledge route'),
       ),
       GoRoute(
         path: '/test/backplane',

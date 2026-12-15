@@ -1,5 +1,88 @@
 part of 'gao_knowledge_screen.dart';
 
+Future<String?> showKnowledgeConnectionDialog(
+  BuildContext context, {
+  KnowledgeReplica? replica,
+}) {
+  final bloc = context.read<KnowledgeBloc>();
+  return showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _ConnectionDialog(bloc: bloc, replica: replica),
+  );
+}
+
+class KnowledgeConnectionTile extends StatelessWidget {
+  const KnowledgeConnectionTile({
+    super.key,
+    required this.replica,
+    this.onOpen,
+  });
+
+  final KnowledgeReplica replica;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final host = Uri.tryParse(replica.admin)?.host ?? '';
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.library_books_outlined),
+        title: Text(replica.name),
+        subtitle: Text(
+          '${replica.bundle} · $host\n${_status(context, replica)}',
+        ),
+        isThreeLine: true,
+        trailing: onOpen == null
+            ? KnowledgeConnectionMenu(replica: replica)
+            : const Icon(Icons.chevron_right),
+        onTap:
+            onOpen ??
+            () => showKnowledgeConnectionDialog(context, replica: replica),
+      ),
+    );
+  }
+}
+
+class KnowledgeConnectionMenu extends StatelessWidget {
+  const KnowledgeConnectionMenu({super.key, required this.replica});
+
+  final KnowledgeReplica replica;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return PopupMenuButton<String>(
+      onSelected: (action) async {
+        if (action == 'credentials') {
+          await showKnowledgeConnectionDialog(context, replica: replica);
+        } else if (await _confirm(
+              context,
+              l.knowledgeDisconnect,
+              l.knowledgeDisconnectHint,
+            ) &&
+            context.mounted) {
+          await _run(
+            context,
+            () => context.read<KnowledgeBloc>().disconnect(replica.id),
+          );
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'credentials',
+          child: Text(l.knowledgeCredentials),
+        ),
+        if (replica.connected)
+          PopupMenuItem(
+            value: 'disconnect',
+            child: Text(l.knowledgeDisconnect),
+          ),
+      ],
+    );
+  }
+}
+
 class _ConnectionDialog extends StatefulWidget {
   const _ConnectionDialog({required this.bloc, this.replica});
   final KnowledgeBloc bloc;

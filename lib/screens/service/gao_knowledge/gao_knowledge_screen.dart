@@ -57,12 +57,8 @@ class _GaoKnowledgeScreenState extends State<GaoKnowledgeScreen> {
     super.dispose();
   }
 
-  Future<void> _connect([KnowledgeReplica? replica]) async {
-    final id = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _ConnectionDialog(bloc: bloc, replica: replica),
-    );
+  Future<void> _connect() async {
+    final id = await showKnowledgeConnectionDialog(context);
     if (mounted && id != null && widget.replicaId == null) {
       context.goNamed(
         GaoKnowledgeScreen.bundleName,
@@ -106,34 +102,7 @@ class _GaoKnowledgeScreenState extends State<GaoKnowledgeScreen> {
                           icon: const Icon(Icons.add),
                         ),
                       if (replica != null)
-                        PopupMenuButton<String>(
-                          onSelected: (action) async {
-                            if (action == 'credentials') {
-                              await _connect(replica);
-                            } else if (await _confirm(
-                                  context,
-                                  l.knowledgeDisconnect,
-                                  l.knowledgeDisconnectHint,
-                                ) &&
-                                context.mounted) {
-                              await _run(
-                                context,
-                                () => bloc.disconnect(replica.id),
-                              );
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'credentials',
-                              child: Text(l.knowledgeCredentials),
-                            ),
-                            if (replica.connected)
-                              PopupMenuItem(
-                                value: 'disconnect',
-                                child: Text(l.knowledgeDisconnect),
-                              ),
-                          ],
-                        ),
+                        KnowledgeConnectionMenu(replica: replica),
                     ],
                   ),
                 ),
@@ -195,21 +164,11 @@ class _GaoKnowledgeScreenState extends State<GaoKnowledgeScreen> {
                           itemCount: state.replicas.length,
                           itemBuilder: (context, i) {
                             final r = state.replicas[i];
-                            return Card(
-                              child: ListTile(
-                                leading: const Icon(
-                                  Icons.library_books_outlined,
-                                ),
-                                title: Text(r.name),
-                                subtitle: Text(
-                                  '${r.bundle} · ${Uri.tryParse(r.admin)?.host ?? ''}\n${_status(context, r)}',
-                                ),
-                                isThreeLine: true,
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => context.goNamed(
-                                  GaoKnowledgeScreen.bundleName,
-                                  pathParameters: {'replicaId': r.id},
-                                ),
+                            return KnowledgeConnectionTile(
+                              replica: r,
+                              onOpen: () => context.goNamed(
+                                GaoKnowledgeScreen.bundleName,
+                                pathParameters: {'replicaId': r.id},
                               ),
                             );
                           },

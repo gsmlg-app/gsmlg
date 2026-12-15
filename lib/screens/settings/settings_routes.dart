@@ -10,6 +10,7 @@ import 'package:gsmlg/screens/settings/backplane_settings_screen.dart';
 import 'package:gsmlg/screens/settings/device/activity_monitor_screen.dart';
 import 'package:gsmlg/screens/settings/device/device_info_screen.dart';
 import 'package:gsmlg/screens/settings/device/wifi_info_screen.dart';
+import 'package:gsmlg/screens/settings/gao_knowledge_settings_screen.dart';
 import 'package:gsmlg/screens/settings/local_tools_settings_screen.dart';
 import 'package:gsmlg/screens/settings/log_center_screen.dart';
 import 'package:gsmlg/screens/settings/model_management_screen.dart';
@@ -121,6 +122,15 @@ GoRoute settingsRoutes() => GoRoute(
         key: state.pageKey,
         restorationId: state.pageKey.value,
         child: const BackplaneSettingsScreen(),
+      ),
+    ),
+    GoRoute(
+      name: GaoKnowledgeSettingsScreen.name,
+      path: GaoKnowledgeSettingsScreen.path,
+      pageBuilder: (context, state) => NoTransitionPage<void>(
+        key: state.pageKey,
+        restorationId: state.pageKey.value,
+        child: const GaoKnowledgeSettingsScreen(),
       ),
     ),
     GoRoute(
