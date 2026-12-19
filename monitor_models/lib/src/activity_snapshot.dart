@@ -685,15 +685,13 @@ class ActivityNetwork {
   };
 
   ActivityNetwork applyDelta(Map<String, dynamic> delta) {
-    final deltaInterfaces = _maps(delta['interfaces']);
-    final mapByName = {
-      for (final iface in deltaInterfaces) iface['name']: iface,
-    };
-    final updatedInterfaces = interfaces.map((i) {
-      final di = mapByName[i.name];
-      if (di == null) return i;
-      return ActivityNetworkInterface.fromJson(di);
-    }).toList();
+    // Each transmitted interfaces field is the full current list, including
+    // additions, removals and the empty list. An omitted field leaves it alone.
+    final updatedInterfaces = delta.containsKey('interfaces')
+        ? _maps(
+            delta['interfaces'],
+          ).map(ActivityNetworkInterface.fromJson).toList()
+        : interfaces;
 
     return ActivityNetwork(
       available: delta['available'] == true,

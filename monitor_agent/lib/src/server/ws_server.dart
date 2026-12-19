@@ -57,14 +57,8 @@ class WsServer {
             // Ignore malformed messages
           }
         },
-        onDone: () {
-          _clients.remove(channel);
-          _clientsController.add(_clients.length);
-        },
-        onError: (_) {
-          _clients.remove(channel);
-          _clientsController.add(_clients.length);
-        },
+        onDone: () => _removeClient(channel),
+        onError: (_) => _removeClient(channel),
       );
     }, pingInterval: const Duration(seconds: 5));
 
@@ -99,12 +93,15 @@ class WsServer {
         return innerHandler(request);
       };
 
+  void _removeClient(WebSocketChannel client) {
+    if (_clients.remove(client)) _clientsController.add(_clients.length);
+  }
+
   void sendTo(WebSocketChannel client, MonitorMessage message) {
     try {
       client.sink.add(jsonEncode(message.toJson()));
     } catch (_) {
-      _clients.remove(client);
-      _clientsController.add(_clients.length);
+      _removeClient(client);
     }
   }
 
@@ -129,11 +126,16 @@ class WsServer {
   }
 
   Future<void> stop() async {
-    for (final client in _clients) {
-      await client.sink.close();
-    }
+    await _server?.close(force: true);
+    // A socket may call onDone while another close is awaiting the peer.
+    // Detach all clients before awaiting so late callbacks are harmless.
+    final clients = _clients.toList();
     _clients.clear();
-    await _server?.close();
-    await _clientsController.close();
+    if (clients.isNotEmpty) _clientsController.add(0);
+    try {
+      await Future.wait([for (final client in clients) client.sink.close()]);
+    } finally {
+      await _clientsController.close();
+    }
   }
 }

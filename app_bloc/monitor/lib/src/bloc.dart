@@ -73,8 +73,9 @@ class MonitorBloc extends Bloc<MonitorEvent, MonitorState> {
     final host = currentState.hosts[event.hostId];
     if (host == null) return;
 
-    // Cancel existing subscription
-    await _hostSubscriptions[event.hostId]?.cancel();
+    if (_hostSubscriptions.containsKey(event.hostId)) {
+      await _disconnect(event.hostId);
+    }
 
     // Look up pinned fingerprint for this host
     final pinnedFingerprint = await _trustStore.getPinnedFingerprint(
@@ -168,13 +169,30 @@ class MonitorBloc extends Bloc<MonitorEvent, MonitorState> {
     }
   }
 
+  // Cancel the consumer and close its socket together. An async generator
+  // waiting for network data cannot finish cancellation on a silent socket.
+  Future<void> _disconnect(String hostId) async {
+    final subscription = _hostSubscriptions.remove(hostId);
+    await Future.wait([
+      if (subscription != null) subscription.cancel(),
+      _repository.disconnect(hostId),
+    ]);
+  }
+
+  Future<void> _disconnectAll() async {
+    final subscriptions = _hostSubscriptions.values.toList();
+    _hostSubscriptions.clear();
+    await Future.wait([
+      for (final subscription in subscriptions) subscription.cancel(),
+      _repository.disconnectAll(),
+    ]);
+  }
+
   Future<void> _onDisconnectHost(
     MonitorDisconnectHost event,
     Emitter<MonitorState> emit,
   ) async {
-    await _hostSubscriptions[event.hostId]?.cancel();
-    _hostSubscriptions.remove(event.hostId);
-    await _repository.disconnect(event.hostId);
+    await _disconnect(event.hostId);
 
     final currentState = state;
     if (currentState is! MonitorLoaded) return;
@@ -197,11 +215,7 @@ class MonitorBloc extends Bloc<MonitorEvent, MonitorState> {
     await _discoverySubscription?.cancel();
     _discoverySubscription = null;
 
-    for (final subscription in _hostSubscriptions.values) {
-      await subscription.cancel();
-    }
-    _hostSubscriptions.clear();
-    await _repository.disconnectAll();
+    await _disconnectAll();
 
     final currentState = state;
     if (currentState is! MonitorLoaded) return;
@@ -224,9 +238,7 @@ class MonitorBloc extends Bloc<MonitorEvent, MonitorState> {
     MonitorRemoveHost event,
     Emitter<MonitorState> emit,
   ) async {
-    await _hostSubscriptions[event.hostId]?.cancel();
-    _hostSubscriptions.remove(event.hostId);
-    await _repository.disconnect(event.hostId);
+    await _disconnect(event.hostId);
     await _trustStore.removePinnedFingerprint(event.hostId);
 
     final currentState = state;
@@ -311,9 +323,7 @@ class MonitorBloc extends Bloc<MonitorEvent, MonitorState> {
     Emitter<MonitorState> emit,
   ) async {
     // Disconnect and remove the untrusted host
-    await _hostSubscriptions[event.hostId]?.cancel();
-    _hostSubscriptions.remove(event.hostId);
-    await _repository.disconnect(event.hostId);
+    await _disconnect(event.hostId);
 
     final currentState = state;
     if (currentState is! MonitorLoaded) return;
@@ -548,11 +558,7 @@ class MonitorBloc extends Bloc<MonitorEvent, MonitorState> {
   @override
   Future<void> close() async {
     await _discoverySubscription?.cancel();
-    for (final sub in _hostSubscriptions.values) {
-      await sub.cancel();
-    }
-    _hostSubscriptions.clear();
-    await _repository.disconnectAll();
+    await _disconnectAll();
     return super.close();
   }
 }

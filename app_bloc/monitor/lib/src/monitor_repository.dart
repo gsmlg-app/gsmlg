@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart';
 import 'package:monitor_models/monitor_models.dart';
 import 'package:multicast_dns/multicast_dns.dart';
 import 'package:web_socket_channel/io.dart';
@@ -51,6 +52,12 @@ final class MonitorCertificateReceived extends MonitorConnectionEvent {
 }
 
 class MonitorRepository {
+  MonitorRepository() : _now = DateTime.now;
+
+  @visibleForTesting
+  MonitorRepository.withClock(DateTime Function() now) : _now = now;
+
+  final DateTime Function() _now;
   final Map<String, WebSocketChannel> _channels = {};
   final Map<String, StreamSubscription> _subscriptions = {};
 
@@ -130,9 +137,9 @@ class MonitorRepository {
     var delay = const Duration(seconds: 1);
     const maxDelay = Duration(seconds: 30);
     const maxRetryDuration = Duration(minutes: 5);
-    final deadline = DateTime.now().add(maxRetryDuration);
+    DateTime? deadline = _now().add(maxRetryDuration);
 
-    while (DateTime.now().isBefore(deadline)) {
+    while (deadline == null || _now().isBefore(deadline)) {
       yield const MonitorConnectionStatusChanged(ConnectionStatus.connecting);
 
       try {
@@ -184,6 +191,10 @@ class MonitorRepository {
         }
 
         try {
+          // A successful connection ends the previous outage. Online time must
+          // not consume the budget for a later reconnect.
+          deadline = null;
+          delay = const Duration(seconds: 1);
           _channels[hostId] = channel;
           yield const MonitorConnectionStatusChanged(
             ConnectionStatus.connected,
@@ -199,18 +210,18 @@ class MonitorRepository {
             }
           }
         } finally {
-          _channels.remove(hostId);
+          if (identical(_channels[hostId], channel)) _channels.remove(hostId);
           await channel.sink.close();
         }
 
-        // Stream ended normally = disconnected, reset delay for next retry
-        delay = const Duration(seconds: 1);
         yield const MonitorConnectionStatusChanged(
           ConnectionStatus.disconnected,
         );
       } catch (e) {
         yield MonitorConnectionStatusChanged(ConnectionStatus.error, e);
       }
+
+      deadline ??= _now().add(maxRetryDuration);
 
       // Wait before retrying with exponential backoff
       await Future.delayed(delay);
@@ -238,8 +249,7 @@ class MonitorRepository {
   Future<void> disconnect(String hostId) async {
     await _subscriptions[hostId]?.cancel();
     _subscriptions.remove(hostId);
-    await _channels[hostId]?.sink.close();
-    _channels.remove(hostId);
+    await _channels.remove(hostId)?.sink.close();
   }
 
   Future<void> disconnectAll() async {
@@ -247,10 +257,10 @@ class MonitorRepository {
       await sub.cancel();
     }
     _subscriptions.clear();
-    for (final channel in _channels.values) {
-      await channel.sink.close();
-    }
+    // A stream can reach its finally block as soon as a close frame arrives.
+    final channels = _channels.values.toList();
     _channels.clear();
+    await Future.wait([for (final channel in channels) channel.sink.close()]);
   }
 
   void sendSetInterval(String hostId, int seconds) {

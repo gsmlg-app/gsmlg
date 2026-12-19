@@ -10,9 +10,10 @@ import 'package:monitor_models/monitor_models.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 class MonitorAgent {
-  MonitorAgent(this.config);
+  MonitorAgent(this.config, {RawCollector? collector}) : _collector = collector;
 
   final AgentConfig config;
+  final RawCollector? _collector;
   late final WsServer _server;
   MdnsService? _mdnsService;
   Timer? _timer;
@@ -38,6 +39,10 @@ class MonitorAgent {
       securityContext: securityContext,
       fingerprint: fingerprint,
     );
+    _server.onClientConnected = (client) {
+      _sendHostInfoTo(client);
+      if (_history.isNotEmpty) _sendHistoryTo(client);
+    };
     await _server.start();
 
     // mDNS registration
@@ -52,15 +57,7 @@ class MonitorAgent {
       await _mdnsService!.register();
     }
 
-    _rawCollector = createRawCollector();
-
-    // When a client connects, immediately send host info and full history
-    _server.onClientConnected = (client) {
-      _sendHostInfoTo(client);
-      if (_history.isNotEmpty) {
-        _sendHistoryTo(client);
-      }
-    };
+    _rawCollector = _collector ?? createRawCollector();
 
     // Warm up the first sample immediately so subsequent ticks have baseline
     try {
@@ -110,14 +107,18 @@ class MonitorAgent {
       );
       _previousSample = raw;
 
+      final firstSnapshot = _history.isEmpty;
       _history.add(snapshot);
       if (_history.length > 60) _history.removeAt(0);
 
       if (_server.currentClientCount > 0) {
         _server.broadcast(
           MonitorMessage(
-            type: MonitorMessageType.metricsDelta,
-            payload: snapshot.toDeltaJson(),
+            // Clients that arrived before collection need a complete baseline.
+            type: firstSnapshot
+                ? MonitorMessageType.metrics
+                : MonitorMessageType.metricsDelta,
+            payload: firstSnapshot ? snapshot.toJson() : snapshot.toDeltaJson(),
           ),
         );
       }
