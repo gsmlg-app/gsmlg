@@ -283,6 +283,136 @@ void main() {
   );
 
   test(
+    'compaction covers every old message and reuses only complete summaries',
+    () async {
+      final input = context([
+        for (var i = 1; i <= 120; i++)
+          if (i.isOdd)
+            rt.UserMessage.text('item-$i! ${'界' * 60}')
+          else
+            rt.ModelMessage(
+              model: 'primary',
+              textOutput: 'item-$i! ${'x' * 180}',
+            ),
+        rt.UserMessage.text('follow earlier conditions'),
+      ]);
+      final sources = <String>[];
+      Map<String, dynamic>? saved;
+      final engine = AgentContextEngine(
+        window: 8192,
+        modelIdentity: 'primary',
+        checkCancelled: () {},
+        summarize: (source, _) async {
+          if (sources.isNotEmpty) {
+            expect(
+              source,
+              startsWith('Previous summary: pass ${sources.length}\n'),
+            );
+          }
+          expect(utf8.encode(source).length, lessThan(8192));
+          sources.add(source);
+          return 'pass ${sources.length}';
+        },
+        persist: (checkpoint) async {
+          saved = {
+            ...input.agent.state.toJson(),
+            'metadata': {'contextCheckpoint': checkpoint},
+          };
+        },
+      );
+      final projected = (await engine.beforeModelCall(input)).request!.messages;
+      final checkpoint = saved!['metadata']['contextCheckpoint'] as Map;
+      final covered = checkpoint['coveredMessages'] as int;
+      expect(covered, greaterThan(60));
+      final markers = RegExp(r'item-(\d+)!').allMatches(sources.join('\n'));
+      expect(
+        markers.map((m) => int.parse(m[1]!)),
+        List.generate(covered, (i) => i + 1),
+      );
+      expect(sources.length, greaterThan(1));
+      expect(
+        projected.skip(2),
+        input.agent.state.history.messages.skip(covered),
+      );
+      final count = sources.length;
+      expect(
+        (await engine.beforeModelCall(context([], saved))).request!.messages,
+        projected,
+      );
+      expect(sources, hasLength(count));
+
+      // Older checkpoints may claim messages removed by the old whole-input clip.
+      checkpoint['promptVersion'] = 1;
+      sources.clear();
+      await engine.beforeModelCall(context([], saved));
+      expect(sources, hasLength(count));
+    },
+  );
+
+  test(
+    'rolling summaries keep multi-call messages with all their results',
+    () async {
+      final input = context([
+        for (var i = 0; i < 22; i++) ...[
+          rt.UserMessage.text('question $i ${'界' * (50 + i)}'),
+          ...batch(),
+        ],
+        rt.UserMessage.text('continue'),
+      ]);
+      final sources = <String>[];
+      late int covered;
+      final engine = AgentContextEngine(
+        window: 2300,
+        modelIdentity: 'primary',
+        checkCancelled: () {},
+        summarize: (source, _) async {
+          sources.add(source);
+          return 'saved';
+        },
+        persist: (checkpoint) async {
+          covered = checkpoint['coveredMessages'] as int;
+        },
+      );
+      await engine.beforeModelCall(input);
+      expect(sources.length, greaterThan(1));
+      for (var result = 3; result <= covered; result += 3) {
+        final source = sources.singleWhere((s) => s.contains('#$result '));
+        expect(source, contains('#${result - 1} '));
+        expect(source, contains('result a'));
+        expect(source, contains('result b'));
+      }
+      expect(covered % 3, isNot(2));
+    },
+  );
+
+  test(
+    'a failed follow-up summary does not persist a partial prefix',
+    () async {
+      final input = context([
+        for (var i = 0; i < 45; i++) rt.UserMessage.text('$i ${'x' * 220}'),
+        rt.UserMessage.text('continue'),
+      ]);
+      var calls = 0;
+      final engine = AgentContextEngine(
+        window: 4096,
+        modelIdentity: 'primary',
+        checkCancelled: () {},
+        summarize: (source, _) async {
+          if (++calls == 2) throw StateError('second pass failed');
+          return 'first pass';
+        },
+        persist: (_) => fail('a partial summary must not be committed'),
+      );
+      await expectLater(
+        Future.sync(() => engine.beforeModelCall(input)),
+        throwsStateError,
+      );
+      expect(calls, 2);
+      expect(input.agent.state.metadata, isNot(contains('contextCheckpoint')));
+    },
+  );
+
+  test(
     'failed summary or cancellation keeps existing checkpoint intact',
     () async {
       for (final cancel in [false, true]) {

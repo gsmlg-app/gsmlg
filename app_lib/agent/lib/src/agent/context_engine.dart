@@ -37,6 +37,9 @@ class AgentContextEngine extends rt.AgentHook {
     required this.checkCancelled,
   });
 
+  // Version 1 could omit whole messages from the middle of a clipped prefix.
+  static const _promptVersion = 2;
+
   final int window;
   final int imageTokenReserve;
   final int maxImageInputBytes;
@@ -347,6 +350,7 @@ class AgentContextEngine extends rt.AgentHook {
     String? priorSummary;
     if (checkpoint is Map &&
         checkpoint['schemaVersion'] == 1 &&
+        checkpoint['promptVersion'] == _promptVersion &&
         checkpoint['modelIdentity'] == modelIdentity &&
         checkpoint['summary'] is String) {
       final covered = checkpoint['coveredMessages'];
@@ -428,19 +432,51 @@ class AgentContextEngine extends rt.AgentHook {
         'Insufficient budget to summarize context',
       );
     }
-    final parts = <String>[
-      if (previous != null) 'Previous summary: $previous',
-      for (var i = priorCount; i < covered; i++) _excerpt(history[i], i + 1),
-    ];
-    final source = _clip(parts.join('\n'), maxSource);
-    checkCancelled();
-    final summary = (await context.agent.metrics.measure(
-      'context_summary',
-      () => summarize(source, math.min(512, reserve ~/ 2)),
-    )).trim();
-    checkCancelled();
-    if (summary.isEmpty) {
-      throw StateError('The context summarizer returned no text');
+    var summary = previous ?? '';
+    var next = priorCount;
+    var inputBytes = 0;
+    // Fold contiguous batches into a running summary. Clipping the joined
+    // source would silently drop messages while advancing the checkpoint.
+    while (next < covered) {
+      checkCancelled();
+      final prefix = summary.isEmpty ? '' : 'Previous summary: $summary\n';
+      final source = StringBuffer(prefix);
+      var bytes = utf8.encode(prefix).length;
+      final start = next;
+      while (next < covered) {
+        final paired =
+            next + 1 < covered &&
+            history[next + 1] is rt.FunctionExecutionResultMessage;
+        final count = paired ? 2 : 1;
+        // Only shorten individual excerpts when even one whole group would
+        // not fit in a fresh pass. A call and its results stay together.
+        final limit = next == start
+            ? (maxSource - bytes) ~/ count - 1
+            : maxSource;
+        final group = [
+          for (var i = next; i < next + count; i++)
+            _excerpt(history[i], i + 1, limit),
+        ].join('\n');
+        final groupBytes = utf8.encode(group).length + 1;
+        if (bytes + groupBytes > maxSource) break;
+        source.writeln(group);
+        bytes += groupBytes;
+        next += count;
+      }
+      if (next == start) {
+        throw const ContextWindowExceeded(
+          'Insufficient budget for a history batch',
+        );
+      }
+      inputBytes += bytes;
+      summary = (await context.agent.metrics.measure(
+        'context_summary',
+        () => summarize(source.toString(), math.min(512, reserve ~/ 2)),
+      )).trim();
+      checkCancelled();
+      if (summary.isEmpty) {
+        throw StateError('The context summarizer returned no text');
+      }
     }
     final projected = project(covered, summary);
     if (_sum(projected, _cost) > remaining) {
@@ -451,12 +487,12 @@ class AgentContextEngine extends rt.AgentHook {
       'modelIdentity': modelIdentity,
       'window': window,
       'estimator': 'utf8-plus-vision-v2',
-      'promptVersion': 1,
+      'promptVersion': _promptVersion,
       'coveredMessages': covered,
       'prefixHash': _hash(covered),
       'summary': summary,
       'inputEstimate': _sum(projected, _cost),
-      'summaryInputBytes': utf8.encode(source).length,
+      'summaryInputBytes': inputBytes,
       'summaryOutputBytes': utf8.encode(summary).length,
     };
     await persist(checkpoint);
@@ -510,7 +546,14 @@ class AgentContextEngine extends rt.AgentHook {
     return _digest!;
   }
 
-  static String _excerpt(rt.LLMMessage m, int index) {
+  static String _excerpt(rt.LLMMessage m, int index, int budget) {
+    final prefix = '#$index ${m.role} ';
+    final limit = math.min(768, budget - utf8.encode(prefix).length);
+    if (limit < 16) {
+      throw const ContextWindowExceeded(
+        'Insufficient budget for a history excerpt',
+      );
+    }
     final text = switch (m) {
       rt.UserMessage(:final contents) =>
         contents.map((p) => p is rt.TextPart ? p.text : '[image]').join(' '),
@@ -527,7 +570,7 @@ class AgentContextEngine extends rt.AgentHook {
             .join('\n'),
       rt.SystemMessage(:final content) => content,
     };
-    return '#$index ${m.role} ${_clip(text, 768)}';
+    return '$prefix${_clip(text, limit)}';
   }
 
   static String _clip(String value, int maxBytes) {
