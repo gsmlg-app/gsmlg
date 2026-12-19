@@ -1,105 +1,55 @@
-import 'dart:async';
-
+import 'package:app_artwork/logo/gsmlg_dev.dart';
 import 'package:flutter/material.dart';
-import 'package:gsmlg/screens/app/splash_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-// Test version of SplashScreen that doesn't use Timer
-class TestSplashScreen extends StatelessWidget {
-  const TestSplashScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    double screenWidth = MediaQuery.of(context).size.width;
-    double screenHeight = MediaQuery.of(context).size.height;
-    double w = screenWidth;
-    if (screenHeight < screenWidth) {
-      w = screenHeight;
-    }
-
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Center(
-        child: SizedBox(
-          width: w * 0.618,
-          height: w * 0.618,
-          child: Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.rectangle,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            child: const Center(
-              child: Text('Logo'), // Simplified for testing
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+import 'package:gsmlg/screens/app/splash_screen.dart';
 
 void main() {
-  group('SplashScreen Tests', () {
-    testWidgets('SplashScreen renders correctly with logo container', (
-      WidgetTester tester,
+  Future<void> showSplash(WidgetTester tester, {ThemeData? theme}) async {
+    await tester.pumpWidget(
+      MaterialApp(home: const SplashScreen(), theme: theme),
+    );
+    // Unmount before the production timer asks GoRouter to open Home.
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+  }
+
+  testWidgets('SplashScreen centers the app logo', (tester) async {
+    await showSplash(tester);
+    expect(find.byType(SplashScreen), findsOneWidget);
+    final logo = find.byType(LogoGSMLGDEV);
+    expect(logo, findsOneWidget);
+    expect(
+      tester.getCenter(logo),
+      offsetMoreOrLessEquals(tester.getCenter(find.byType(Scaffold))),
+    );
+  });
+
+  for (final size in [const Size(600, 800), const Size(1200, 800)]) {
+    testWidgets('logo box uses the shortest screen dimension at $size', (
+      tester,
     ) async {
-      await tester.pumpWidget(MaterialApp(home: const TestSplashScreen()));
-
-      expect(find.byType(TestSplashScreen), findsOneWidget);
-      expect(find.byType(Container), findsOneWidget);
-      expect(find.byType(Center), findsWidgets);
-      expect(find.text('Logo'), findsOneWidget);
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await showSplash(tester);
+      final box = find
+          .ancestor(
+            of: find.byType(LogoGSMLGDEV),
+            matching: find.byType(SizedBox),
+          )
+          .first;
+      expect(tester.getSize(box), Size.square(size.shortestSide * 0.618));
     });
+  }
 
-    testWidgets('uses correct screen dimensions for logo container', (
-      WidgetTester tester,
-    ) async {
-      tester.binding.window.physicalSizeTestValue = const Size(800, 600);
-      tester.binding.window.devicePixelRatioTestValue = 1.0;
-
-      await tester.pumpWidget(MaterialApp(home: const TestSplashScreen()));
-
-      final sizedBox = tester.widget<SizedBox>(find.byType(SizedBox));
-
-      // The actual value is 370.8, which suggests the calculation is using a different base
-      expect(sizedBox.width, closeTo(370.8, 1.0));
-      expect(sizedBox.height, closeTo(370.8, 1.0));
-    });
-
-    testWidgets('handles landscape orientation correctly', (
-      WidgetTester tester,
-    ) async {
-      tester.binding.window.physicalSizeTestValue = const Size(1200, 800);
-      tester.binding.window.devicePixelRatioTestValue = 1.0;
-
-      await tester.pumpWidget(MaterialApp(home: const TestSplashScreen()));
-
-      final sizedBox = tester.widget<SizedBox>(find.byType(SizedBox));
-
-      // In landscape, height (800) is smaller than width (1200), so w = 800
-      // The actual calculation gives us 494.4 for 800 * 0.618
-      expect(sizedBox.width, closeTo(494.4, 1.0));
-      expect(sizedBox.height, closeTo(494.4, 1.0));
-    });
-
-    testWidgets('uses theme colors correctly', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: const TestSplashScreen(),
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.blue,
-              surface: Colors.grey,
-              primary: Colors.green,
-            ),
-          ),
-        ),
-      );
-
-      final container = tester.widget<Container>(find.byType(Container));
-      final decoration = container.decoration as BoxDecoration;
-
-      expect(decoration.color, equals(Colors.green));
-    });
+  testWidgets('SplashScreen uses the theme surface color', (tester) async {
+    final theme = ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.blue,
+        surface: Colors.grey,
+      ),
+    );
+    await showSplash(tester, theme: theme);
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(scaffold.backgroundColor, theme.colorScheme.surface);
   });
 }

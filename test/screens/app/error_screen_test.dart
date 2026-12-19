@@ -42,8 +42,6 @@ void main() {
     testWidgets('ErrorScreen renders correctly with error message', (
       WidgetTester tester,
     ) async {
-      const errorMessage = 'Test error message';
-
       await tester.pumpWidget(
         MaterialApp.router(
           routerConfig: router,
@@ -55,6 +53,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ErrorScreen), findsOneWidget);
+      final context = tester.element(find.byType(ErrorScreen));
+      expect(find.text(context.l10n.errorOccurred), findsOneWidget);
       expect(find.byType(Column), findsOneWidget);
       expect(find.byType(ElevatedButton), findsOneWidget);
     });
