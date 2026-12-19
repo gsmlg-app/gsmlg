@@ -71,8 +71,23 @@ class _EditorDialogState extends State<_EditorDialog> {
   String? error;
   bool busy = false;
 
+  VoidCallback? _unregister;
+
+  @override
+  void initState() {
+    super.initState();
+    _unregister = AppExitGuard.register(context, _confirmExit);
+  }
+
+  Future<bool> _confirmExit() async {
+    if (busy || ModalRoute.of(context)?.isCurrent != true) return false;
+    if (controller.text == widget.source.text) return true;
+    return confirmUnsavedChanges(context, save: _save, name: widget.path);
+  }
+
   @override
   void dispose() {
+    _unregister?.call();
     controller.dispose();
     super.dispose();
   }
@@ -90,11 +105,11 @@ class _EditorDialogState extends State<_EditorDialog> {
     if (mounted) Navigator.pop(context);
   }
 
-  Future<void> _save({bool copy = false}) async {
+  Future<bool> _save({bool copy = false}) async {
     final path = copy
         ? await _pathDialog(context, context.l10n.editorSaveAs, widget.path)
         : widget.path;
-    if (!mounted || path == null) return;
+    if (!mounted || path == null) return false;
     setState(() {
       busy = true;
       error = null;
@@ -107,6 +122,7 @@ class _EditorDialogState extends State<_EditorDialog> {
         expectedSeq: copy ? 0 : widget.seq,
       );
       if (mounted) Navigator.pop(context);
+      return true;
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -116,6 +132,7 @@ class _EditorDialogState extends State<_EditorDialog> {
               : _message(context, e);
         });
       }
+      return false;
     }
   }
 

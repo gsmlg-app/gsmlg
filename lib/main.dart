@@ -108,8 +108,8 @@ void main(List<String> args) async {
                       context.read<RemoteGatewayClient>().close(),
                       context.read<AgentControlPlane>().close(),
                     ]);
-                    await sessionStore?.close();
                     await isolates.stop();
+                    await sessionStore?.close();
                   },
                 ),
               ),

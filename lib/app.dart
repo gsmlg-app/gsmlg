@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show AppExitResponse;
 
 import 'package:app_locale/app_locale.dart';
 import 'package:app_editor/app_editor.dart';
@@ -10,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:navigation_bloc/navigation_bloc.dart';
 import 'package:theme_bloc/theme_bloc.dart';
 
+import 'core/app_exit_guard.dart';
 import 'core/usage/usage_tracker.dart';
 import 'destination.dart';
 import 'duo/duo_chat_fallback.dart';
@@ -18,6 +18,7 @@ import 'router.dart';
 import 'screens/chat/widgets/desktop_host_window_controls.dart';
 import 'screens/toolbox/bluetooth/bluetooth_scanner_screen.dart';
 import 'screens/toolbox/editor/editor_screen.dart';
+import 'screens/toolbox/terminal/services/session_controller.dart';
 
 class App extends StatefulWidget {
   const App({
@@ -47,7 +48,7 @@ class _AppState extends State<App> {
   StreamSubscription<DmThemeState>? _themeSub;
   StreamSubscription<void>? _editorSub;
   late final AppLifecycleListener _exitListener;
-  late final UsageTracker _usage;
+  late UsageTracker _usage;
 
   Future<void> _flushLogs() async {
     try {
@@ -57,28 +58,42 @@ class _AppState extends State<App> {
     }
   }
 
-  Future<AppExitResponse>? _pendingQuit;
+  Future<bool> _confirmQuit() async {
+    final screen = AppRouter.key.currentContext;
+    if (screen == null) return false;
+    return EditorScreen.confirmExit(screen, onQuit: _shutdown);
+  }
 
-  Future<AppExitResponse> _requestQuit() =>
-      _pendingQuit ??= _finishQuit().whenComplete(() => _pendingQuit = null);
-
-  Future<AppExitResponse> _finishQuit() async {
-    final decision = await _confirmExit();
-    if (decision == AppExitResponse.cancel) return decision;
-    _usage.dispose();
-    await _flushLogs();
+  Future<void> _shutdown() async {
+    final sessions = context.read<SessionController?>();
+    var ended = false;
     try {
+      // Persist while the journal and the host are still available. A failed
+      // write must leave the app open and allow another exit attempt.
+      await sessions?.prepareExit();
+      await sessions?.finishExit();
+      _usage.dispose();
+      ended = true;
+      await _flushLogs();
       await widget.onExit?.call();
-      return AppExitResponse.exit;
     } catch (error, stackTrace) {
-      AppLogger().e('Shutdown failed', error, stackTrace);
-      final screen = AppRouter.key.currentContext;
-      if (screen != null && screen.mounted) {
-        ScaffoldMessenger.maybeOf(screen)?.showSnackBar(
-          SnackBar(content: Text('${screen.l10n.error}: $error')),
-        );
+      if (mounted) {
+        if (ended) {
+          _usage = UsageTracker()..start();
+          _trackRoute();
+        }
+        try {
+          await sessions?.resumeAfterCanceledExit();
+        } catch (_) {
+          AppLogger().e(
+            'Shutdown failed before session recovery',
+            error,
+            stackTrace,
+          );
+          rethrow;
+        }
       }
-      return AppExitResponse.cancel;
+      rethrow;
     }
   }
 
@@ -87,14 +102,6 @@ class _AppState extends State<App> {
   void _onBackground() {
     _usage.onBackground();
     unawaited(_flushLogs());
-  }
-
-  Future<AppExitResponse> _confirmExit() async {
-    final navigationContext = AppRouter.key.currentContext;
-    if (navigationContext == null) return AppExitResponse.exit;
-    return await EditorScreen.confirmExit(navigationContext)
-        ? AppExitResponse.exit
-        : AppExitResponse.cancel;
   }
 
   @override
@@ -110,7 +117,6 @@ class _AppState extends State<App> {
       onDetach: () => _usage.onBackground(),
       onHide: _onBackground,
       onPause: _onBackground,
-      onExitRequested: _requestQuit,
     );
     unawaited(
       editorFiles
@@ -265,7 +271,11 @@ class _AppState extends State<App> {
           key: const Key('app'),
           debugShowCheckedModeBanner: false,
           routerConfig: router,
-          builder: (context, child) => DesktopHostShortcuts(child: child!),
+          builder: (context, child) => AppExitGuard(
+            navigatorKey: AppRouter.key,
+            onBeforeExit: _confirmQuit,
+            child: DesktopHostShortcuts(child: child!),
+          ),
           onGenerateTitle: (context) => context.l10n.appName,
           theme: entry.light,
           darkTheme: entry.dark,

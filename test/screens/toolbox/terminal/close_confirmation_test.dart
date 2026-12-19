@@ -18,6 +18,8 @@ import 'package:terminal_tabs/terminal_tabs.dart';
 import 'package:gsmlg/screens/toolbox/terminal/close_confirmation.dart';
 import 'package:gsmlg/screens/toolbox/terminal/terminal_screen.dart';
 
+import '../../../core/exit_test_app.dart';
+
 class _FakeVaultRepository implements VaultRepository {
   final Map<String, String> _storage = <String, String>{};
 
@@ -282,6 +284,7 @@ void main() {
   group('AppExitGuard', () {
     late TerminalTabBloc tabBloc;
     late List<PluginTab> tabs;
+    late int shutdowns;
 
     Future<void> pumpGuard(WidgetTester tester, List<bool> busy) async {
       tabBloc = TerminalTabBloc()..add(TerminalTabStart());
@@ -300,19 +303,13 @@ void main() {
       });
       await tester.pump();
 
-      final navigatorKey = GlobalKey<NavigatorState>();
-      await tester.pumpWidget(
-        BlocProvider<TerminalTabBloc>.value(
-          value: tabBloc,
-          child: MaterialApp(
-            navigatorKey: navigatorKey,
-            localizationsDelegates: AppLocale.localizationsDelegates,
-            supportedLocales: AppLocale.supportedLocales,
-            builder: (BuildContext context, Widget? child) =>
-                AppExitGuard(navigatorKey: navigatorKey, child: child!),
-            home: const SizedBox.shrink(),
-          ),
-        ),
+      shutdowns = 0;
+      await pumpExitApp(
+        tester,
+        tabs: tabBloc,
+        onExit: () async {
+          shutdowns++;
+        },
       );
     }
 
@@ -326,6 +323,7 @@ void main() {
 
       expect(find.byType(AlertDialog), findsNothing);
       expect(await response, AppExitResponse.exit);
+      expect(shutdowns, 1);
     });
 
     testWidgets('lists busy tabs and cancels the quit', (tester) async {
@@ -351,6 +349,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
       expect(await response, AppExitResponse.cancel);
+      expect(shutdowns, 0);
     });
 
     testWidgets('quits once the user confirms', (tester) async {
@@ -362,6 +361,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(await response, AppExitResponse.exit);
+      expect(shutdowns, 1);
     });
   });
 

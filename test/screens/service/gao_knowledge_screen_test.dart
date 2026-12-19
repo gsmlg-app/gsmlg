@@ -1,15 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:app_knowledge/app_knowledge.dart';
 import 'package:app_locale/app_locale.dart';
 import 'package:duskmoon_ui/duskmoon_ui.dart' as dm;
+import 'package:editor_bloc/editor_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gsmlg/screens/service/gao_knowledge/gao_knowledge_screen.dart';
 import 'package:knowledge_bloc/knowledge_bloc.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../core/exit_test_app.dart';
 
 class _Repository extends Mock implements KnowledgeRepository {}
 
@@ -79,6 +83,93 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  for (final choice in ['Discard', 'Save']) {
+    testWidgets('app quit preserves a canceled draft, then accepts $choice', (
+      tester,
+    ) async {
+      var shutdowns = 0;
+      var reject = true;
+      final writes = <String>[];
+      when(repo.watchReplicas).thenAnswer((_) => Stream.value([_replica]));
+      when(
+        () => repo.watchEntries('1'),
+      ).thenAnswer((_) => Stream.value([_text]));
+      when(
+        () => repo.read('1', 'docs/a.md', expectedSeq: 9),
+      ).thenAnswer((_) async => Uint8List.fromList(utf8.encode('before')));
+      when(() => repo.save('1', 'docs/a.md', any(), expectedSeq: 9)).thenAnswer(
+        (call) async {
+          if (reject) throw const KnowledgeException('revision_conflict');
+          writes.add(utf8.decode(call.positionalArguments[2] as Uint8List));
+        },
+      );
+      await pumpExitApp(
+        tester,
+        knowledge: repo,
+        page: const GaoKnowledgeScreen(replicaId: '1'),
+        onExit: () async {
+          shutdowns++;
+        },
+      );
+      await tester.tap(find.text('docs'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('a.md'));
+      await tester.pumpAndSettle();
+      final controller = tester
+          .widget<dm.DmCodeEditor>(find.byKey(const Key('knowledge-editor')))
+          .controller!;
+      controller.text = 'unsaved';
+      await tester.pump();
+
+      Future<AppExitResponse> choose(String answer) async {
+        final request = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+        final dialog = find.byType(AlertDialog);
+        expect(dialog, findsOneWidget);
+        await tester.tap(
+          find.descendant(of: dialog, matching: find.text(answer)),
+        );
+        await tester.pumpAndSettle();
+        return request;
+      }
+
+      expect(await choose('Cancel'), AppExitResponse.cancel);
+      expect(controller.text, 'unsaved');
+      expect(shutdowns, 0);
+      if (choice == 'Discard') {
+        // A later check can still veto the quit. Neither draft may be lost.
+        final mainEditor = tester
+            .element(find.byType(GaoKnowledgeScreen))
+            .read<EditorCubit>();
+        mainEditor.updateText('other unsaved text');
+        final first = tester.binding.handleRequestAppExit();
+        final repeated = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget);
+        await tester.tap(find.text('Discard'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(await first, AppExitResponse.cancel);
+        expect(await repeated, AppExitResponse.cancel);
+        expect(shutdowns, 0);
+        expect(mainEditor.state.text, 'other unsaved text');
+        expect(controller.text, 'unsaved');
+        mainEditor.discardChanges();
+      }
+      if (choice == 'Save') {
+        expect(await choose('Save'), AppExitResponse.cancel);
+        expect(find.textContaining('The file changed.'), findsOneWidget);
+        expect(controller.text, 'unsaved');
+        expect(shutdowns, 0);
+        reject = false;
+      }
+      expect(await choose(choice), AppExitResponse.exit);
+      expect(shutdowns, 1);
+      expect(writes, choice == 'Save' ? ['unsaved'] : isEmpty);
+    });
   }
 
   testWidgets('credentials are obscured and required before saving', (

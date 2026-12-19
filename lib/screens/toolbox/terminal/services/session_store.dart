@@ -291,9 +291,28 @@ class SessionStore {
       await _box.deleteAll(['current', 'current.previous']);
       await _box.flush();
       _current = null;
-      await _rotateHistory();
     }
     _finished = true;
+  });
+
+  /// A later shutdown step failed. Restore the journal before removing the
+  /// provisional archive, so an interruption always leaves a usable layout.
+  Future<void> resumeAfterCanceledExit() => _enqueue(() async {
+    _finished = false;
+    final archived = _history.where((s) => s.id == _currentId).firstOrNull;
+    if (archived == null) return;
+    final restored = SessionSnapshot(
+      id: archived.id,
+      kind: SessionSnapshotKind.recovery,
+      createdAt: archived.createdAt,
+      layout: archived.layout,
+    );
+    _current = restored;
+    await _box.put('current', restored.toJson());
+    await _box.flush();
+    await _box.delete('history/${archived.id}');
+    await _box.flush();
+    _history.remove(archived);
   });
 
   Future<void> _rotateHistory() async {
@@ -307,6 +326,8 @@ class SessionStore {
 
   Future<void> close() async {
     await _pending;
+    // Do not evict an older clean exit if the host cancels this one.
+    if (_finished) await _rotateHistory();
     await _box.close();
   }
 }

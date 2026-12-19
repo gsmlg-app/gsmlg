@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gsmlg/constants.dart';
+import 'package:gsmlg/core/unsaved_changes.dart';
 import 'package:gsmlg/destination.dart';
 import 'package:gsmlg/screens/toolbox/toolbox_screen.dart';
 
@@ -21,12 +22,15 @@ class EditorScreen extends StatefulWidget {
 
   static final _confirming = Expando<Completer<bool>>();
 
-  static Future<bool> confirmExit(BuildContext context) =>
-      _confirmChanges(context, discard: true);
+  static Future<bool> confirmExit(
+    BuildContext context, {
+    Future<void> Function()? onQuit,
+  }) => _confirmChanges(context, leaving: true, onQuit: onQuit);
 
   static Future<bool> _confirmChanges(
     BuildContext context, {
-    bool discard = false,
+    bool leaving = false,
+    Future<void> Function()? onQuit,
   }) async {
     final cubit = context.read<editor.EditorCubit>();
     if (cubit.state.busy || _confirming[cubit] != null) return false;
@@ -34,46 +38,21 @@ class EditorScreen extends StatefulWidget {
     _confirming[cubit] = confirmation;
     var acceptedExit = false;
     try {
-      if (!cubit.state.isDirty) {
-        acceptedExit = discard;
-        return true;
+      if (cubit.state.isDirty &&
+          !await confirmUnsavedChanges(
+            context,
+            save: cubit.save,
+            // Opening a file or quitting can still fail. Keep the draft
+            // until the document is actually replaced or the process exits.
+            discard: leaving && onQuit == null ? cubit.discardChanges : null,
+          )) {
+        return false;
       }
-      final l10n = context.l10n;
-      final choice = await showDialog<_UnsavedChoice>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(l10n.editorConfirmTitle),
-          content: Text(l10n.editorConfirmMessage),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, _UnsavedChoice.cancel),
-              child: Text(l10n.editorCancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, _UnsavedChoice.discard),
-              child: Text(l10n.editorDiscard),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, _UnsavedChoice.save),
-              child: Text(l10n.editorSave),
-            ),
-          ],
-        ),
-      );
-      if (choice == _UnsavedChoice.save) {
-        final saved = await cubit.save();
-        acceptedExit = discard && saved;
-        return saved;
-      }
-      if (choice == _UnsavedChoice.discard) {
-        // Open retains the old document until its picker and read succeed.
-        if (discard) cubit.discardChanges();
-        acceptedExit = discard;
-        return true;
-      }
-      return false;
+      await onQuit?.call();
+      acceptedExit = leaving;
+      return true;
     } finally {
-      // An accepted exit remains marked until the route actually unmounts.
+      // A failed shutdown must release queued opens and let the user retry.
       if (!acceptedExit) _confirming[cubit] = null;
       confirmation.complete(acceptedExit);
     }
@@ -82,8 +61,6 @@ class EditorScreen extends StatefulWidget {
   @override
   State<EditorScreen> createState() => _EditorScreenState();
 }
-
-enum _UnsavedChoice { save, discard, cancel }
 
 class _EditorScreenState extends State<EditorScreen> {
   late final editor.EditorCubit _cubit;

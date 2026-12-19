@@ -98,9 +98,13 @@ class SessionController extends ChangeNotifier with WidgetsBindingObserver {
     _directories[tab] = directory;
   }
 
-  void resumeAfterCanceledExit() {
-    _closing = false;
-    _syncDirectorySchedule();
+  Future<void> resumeAfterCanceledExit() async {
+    try {
+      await store.resumeAfterCanceledExit();
+    } finally {
+      _closing = false;
+      _syncDirectorySchedule();
+    }
   }
 
   void markReady() {
@@ -363,6 +367,7 @@ class SessionController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> prepareExit() async {
+    await capture();
     _closing = true;
     _syncDirectorySchedule();
     if (persistenceError != null && _lastLayout != null) {
