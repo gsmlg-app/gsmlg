@@ -4,7 +4,7 @@ import 'package:xml/xml.dart';
 /// Dio transformer that converts XML responses to JSON-like Maps.
 ///
 /// Route53 API returns XML, but Retrofit expects JSON.
-/// This transformer parses XML and converts it to Map<String, dynamic>.
+/// This transformer parses XML and converts it to `Map<String, dynamic>`.
 class XmlTransformer extends BackgroundTransformer {
   @override
   Future<dynamic> transformResponse(
@@ -13,8 +13,8 @@ class XmlTransformer extends BackgroundTransformer {
   ) async {
     final response = await super.transformResponse(options, responseBody);
 
-    // If response is a string and looks like XML, parse it
-    if (response is String && response.trim().startsWith('<?xml')) {
+    // The XML declaration is optional.
+    if (response is String && response.trimLeft().startsWith('<')) {
       try {
         final document = XmlDocument.parse(response);
         return _xmlToMap(document.rootElement);
@@ -35,6 +35,7 @@ class XmlTransformer extends BackgroundTransformer {
     final specialNames = {
       'TTL': 'ttl',
       'ID': 'id',
+      'DNSName': 'dnsName',
     };
     if (specialNames.containsKey(name)) {
       return specialNames[name]!;
@@ -55,6 +56,9 @@ class XmlTransformer extends BackgroundTransformer {
     }
 
     // Special cases for AWS naming
+    if (name == 'ResourceRecordSets') {
+      return children.every((c) => c.name.local == 'ResourceRecordSet');
+    }
     if (name == 'ResourceRecords') {
       return children.every((c) => c.name.local == 'ResourceRecord');
     }
@@ -67,18 +71,22 @@ class XmlTransformer extends BackgroundTransformer {
     final children = element.childElements.toList();
 
     if (children.isEmpty) {
-      // Leaf node - return text content with type conversion
+      // Coerce only the scalar fields with non-string API types. In
+      // particular, identifiers and cursor values can contain leading zeros.
       final text = element.innerText.trim();
-
-      // Convert boolean strings
-      if (text.toLowerCase() == 'true') return true;
-      if (text.toLowerCase() == 'false') return false;
-
-      // Convert integer strings
-      final intValue = int.tryParse(text);
-      if (intValue != null) return intValue;
-
-      return text;
+      return switch (element.name.local) {
+        'MaxItems' ||
+        'ResourceRecordSetCount' ||
+        'TTL' ||
+        'Weight' =>
+          int.tryParse(text) ?? text,
+        'EvaluateTargetHealth' ||
+        'IsTruncated' ||
+        'MultiValueAnswer' ||
+        'PrivateZone' =>
+          bool.tryParse(text, caseSensitive: false) ?? text,
+        _ => text,
+      };
     }
 
     final map = <String, dynamic>{};
