@@ -1,5 +1,4 @@
 import 'package:app_locale/app_locale.dart';
-import 'package:bloc/bloc.dart';
 import 'package:bluetooth_bloc/bluetooth_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';

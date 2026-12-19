@@ -158,7 +158,6 @@ class _BluetoothDeviceScreenState extends State<BluetoothDeviceScreen> {
                                     },
                                     child: const Text('Connect'),
                                   ),
-                                _ => const SizedBox(),
                               };
                             } else {
                               return const Text('Loading...');
