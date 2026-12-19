@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gsmlg/screens/toolbox/toolbox_routes.dart';
 import 'package:gsmlg/screens/toolbox/toolbox_screen.dart';
 import 'package:gsmlg/screens/toolbox/tts_dataset/tts_dataset_project_screen.dart';
 import 'package:gsmlg/screens/toolbox/tts_dataset/tts_dataset_screen.dart';
@@ -33,9 +34,35 @@ void main() {
     });
 
     testWidgets('toolbox includes a TTS Dataset tile', (tester) async {
-      await tester.pumpWidget(_localizedApp(const ToolboxScreen()));
-
-      expect(find.text('TTS Dataset'), findsOneWidget);
+      final router = GoRouter(
+        initialLocation: ToolboxScreen.path,
+        routes: [toolboxRoutes()],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        RepositoryProvider.value(
+          value: repository,
+          child: BlocProvider.value(
+            value: bloc,
+            child: _localizedRouterApp(router),
+          ),
+        ),
+      );
+      final tile = find.text('TTS Dataset');
+      await tester.scrollUntilVisible(
+        tile,
+        250,
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(tile, findsOneWidget);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(find.byType(TtsDatasetScreen), findsOneWidget);
     });
 
     testWidgets('shows only project list controls on the dataset screen', (
