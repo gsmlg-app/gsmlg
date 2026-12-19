@@ -3,6 +3,8 @@ part of 'record_bloc.dart';
 sealed class RecordState extends Equatable {
   const RecordState();
 
+  DnsZoneTableData? get zone => null;
+
   @override
   List<Object?> get props => [];
 }
@@ -12,6 +14,7 @@ final class RecordInitial extends RecordState {
 }
 
 final class RecordLoading extends RecordState {
+  @override
   final DnsZoneTableData zone;
   final List<DnsRecordModel>? records;
 
@@ -22,6 +25,7 @@ final class RecordLoading extends RecordState {
 }
 
 final class RecordLoaded extends RecordState {
+  @override
   final DnsZoneTableData zone;
   final List<DnsRecordModel> records;
 
@@ -35,6 +39,7 @@ final class RecordLoaded extends RecordState {
 }
 
 final class RecordFailure extends RecordState {
+  @override
   final DnsZoneTableData zone;
   final String error;
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_adaptive_widgets/app_adaptive_widgets.dart';
 import 'package:app_data_list/app_data_list.dart';
 import 'package:app_database/app_database.dart';
@@ -23,30 +25,54 @@ class ZoneDetailScreen extends StatefulWidget {
 
 class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
   DnsZoneTableData? _zone;
+  late final StreamSubscription<ZoneState> _zones;
   final _filterController = TextEditingController();
   String _filterText = '';
 
   @override
   void initState() {
     super.initState();
+    final zones = context.read<ZoneBloc>();
+    _zones = zones.stream.listen((_) => _loadZone());
+    if (zones.state is ZoneInitial) zones.add(const ZoneSync());
     _loadZone();
   }
 
   @override
   void dispose() {
+    unawaited(_zones.cancel());
     _filterController.dispose();
     super.dispose();
   }
 
   void _loadZone() {
     final state = context.read<ZoneBloc>().state;
-    if (state is ZoneLoaded) {
-      final zone = state.zones.where((z) => z.id == widget.zoneId).firstOrNull;
-      if (zone != null) {
-        setState(() => _zone = zone);
-        context.read<RecordBloc>().add(RecordSync(zone));
-      }
+    final zone = state is ZoneLoaded
+        ? state.zones.where((z) => z.id == widget.zoneId).firstOrNull
+        : null;
+    if (zone == _zone) return;
+    setState(() => _zone = zone);
+    if (zone != null) context.read<RecordBloc>().add(RecordSync(zone));
+  }
+
+  @override
+  void didUpdateWidget(covariant ZoneDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.zoneId != widget.zoneId) {
+      _zone = null;
+      _loadZone();
     }
+  }
+
+  bool _canEdit(DnsZoneTableData zone, [DnsRecordModel? record]) {
+    if (!mounted || _zone != zone || zone.id != widget.zoneId) return false;
+    final state = context.read<RecordBloc>().state;
+    return state is RecordLoaded &&
+        state.zone == zone &&
+        (record == null ||
+            record.zoneId == zone.id &&
+                record.editable &&
+                state.records.contains(record));
   }
 
   @override
@@ -61,7 +87,25 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
         destinations: Destinations.navs(context),
         onSelectedIndexChange: (idx) =>
             Destinations.changeHandler(idx, context),
-        body: (_) => const Center(child: CircularProgressIndicator()),
+        body: (_) => BlocBuilder<ZoneBloc, ZoneState>(
+          builder: (context, state) => Center(
+            child: state is ZoneLoaded || state is ZoneFailure
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        state is ZoneFailure ? state.error : 'Zone not found',
+                      ),
+                      ElevatedButton(
+                        onPressed: () =>
+                            context.read<ZoneBloc>().add(const ZoneSync()),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  )
+                : const CircularProgressIndicator(),
+          ),
+        ),
       );
     }
 
@@ -77,7 +121,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
       onSelectedIndexChange: (idx) => Destinations.changeHandler(idx, context),
       body: (_) => BlocListener<RecordBloc, RecordState>(
         listener: (context, state) {
-          if (state is RecordFailure) {
+          if (state is RecordFailure && state.zone == zone) {
             showErrorToast(context: context, message: state.error);
           }
         },
@@ -97,16 +141,25 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
                   floating: true,
                   title: Text(zone.zoneName),
                   actions: [
-                    IconButton(
-                      icon: const Icon(Icons.add),
-                      onPressed: () => _showAddRecordDialog(context, zone),
-                      tooltip: 'Add Record',
+                    BlocBuilder<RecordBloc, RecordState>(
+                      builder: (context, state) => IconButton(
+                        icon: const Icon(Icons.add),
+                        onPressed: _canEdit(zone)
+                            ? () => _showAddRecordDialog(context, zone)
+                            : null,
+                        tooltip: 'Add Record',
+                      ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.refresh),
-                      onPressed: () =>
-                          context.read<RecordBloc>().add(RecordSync(zone)),
-                      tooltip: 'Refresh',
+                    BlocBuilder<RecordBloc, RecordState>(
+                      builder: (context, state) => IconButton(
+                        icon: const Icon(Icons.refresh),
+                        onPressed: state is RecordLoading && state.zone == zone
+                            ? null
+                            : () => context.read<RecordBloc>().add(
+                                RecordSync(zone),
+                              ),
+                        tooltip: 'Refresh',
+                      ),
                     ),
                   ],
                 ),
@@ -165,7 +218,9 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
               // Loading indicator (shown at top when refreshing with existing records)
               BlocBuilder<RecordBloc, RecordState>(
                 builder: (context, state) {
-                  if (state is RecordLoading && state.records != null) {
+                  if (state is RecordLoading &&
+                      state.zone == zone &&
+                      state.records != null) {
                     return const SliverToBoxAdapter(
                       child: LinearProgressIndicator(),
                     );
@@ -176,38 +231,17 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
               // Records list
               BlocBuilder<RecordBloc, RecordState>(
                 builder: (context, state) {
+                  if (state.zone != zone) {
+                    return const SliverFillRemaining(
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
                   return switch (state) {
-                    RecordInitial() => const SliverFillRemaining(
-                      child: Center(
-                        child: Text('Select a zone to view records'),
-                      ),
+                    RecordInitial() ||
+                    RecordLoading(records: null) ||
+                    RecordLoading(records: []) => const SliverFillRemaining(
+                      child: Center(child: CircularProgressIndicator()),
                     ),
-                    // Initial loading (no existing records)
-                    RecordLoading(:final records) when records == null =>
-                      const SliverFillRemaining(
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
-                    // Refreshing with existing records - show the records
-                    RecordLoading(:final records!) when records.isEmpty =>
-                      SliverFillRemaining(
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.dns_outlined, size: 64),
-                              const SizedBox(height: 16),
-                              const Text('No DNS records'),
-                              const SizedBox(height: 16),
-                              ElevatedButton.icon(
-                                onPressed: () =>
-                                    _showAddRecordDialog(context, zone),
-                                icon: const Icon(Icons.add),
-                                label: const Text('Add Record'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
                     RecordLoading(:final records!) => _buildRecordList(
                       context,
                       zone,
@@ -311,7 +345,11 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
         ),
         DataColumnDef<DnsRecordModel>(
           label: 'TTL',
-          getValue: (r) => r.ttl == 1 ? 'Auto' : r.ttl.toString(),
+          getValue: (r) => r.route53Set?.aliasTarget != null
+              ? '—'
+              : r.ttl == 1 && zone.provider == DnsProvider.cloudflare
+              ? 'Auto'
+              : r.ttl.toString(),
         ),
         if (zone.provider == DnsProvider.cloudflare)
           DataColumnDef<DnsRecordModel>(
@@ -323,13 +361,17 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
       actionsBuilder: (record) => [
         IconButton(
           icon: const Icon(Icons.edit, size: 20),
-          onPressed: () => _showEditRecordDialog(context, zone, record),
+          onPressed: _canEdit(zone, record)
+              ? () => _showEditRecordDialog(context, zone, record)
+              : null,
           tooltip: 'Edit',
           visualDensity: VisualDensity.compact,
         ),
         IconButton(
           icon: Icon(Icons.delete, size: 20, color: colorScheme.error),
-          onPressed: () => _showDeleteRecordDialog(context, zone, record),
+          onPressed: _canEdit(zone, record)
+              ? () => _showDeleteRecordDialog(context, zone, record)
+              : null,
           tooltip: 'Delete',
           visualDensity: VisualDensity.compact,
         ),
@@ -338,12 +380,14 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
   }
 
   void _showAddRecordDialog(BuildContext context, DnsZoneTableData zone) {
+    if (!_canEdit(zone)) return;
     showDialog(
       context: context,
       builder: (context) => _RecordFormDialog(
         zone: zone,
         title: 'Add DNS Record',
         onSave: (record) {
+          if (!_canEdit(zone)) return;
           context.read<RecordBloc>().add(RecordAdd(zone: zone, record: record));
         },
       ),
@@ -355,6 +399,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
     DnsZoneTableData zone,
     DnsRecordModel record,
   ) {
+    if (!_canEdit(zone, record)) return;
     showDialog(
       context: context,
       builder: (context) => _RecordFormDialog(
@@ -362,6 +407,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
         record: record,
         title: 'Edit DNS Record',
         onSave: (updatedRecord) {
+          if (!_canEdit(zone, record)) return;
           context.read<RecordBloc>().add(
             RecordUpdate(zone: zone, record: updatedRecord),
           );
@@ -375,6 +421,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
     DnsZoneTableData zone,
     DnsRecordModel record,
   ) {
+    if (!_canEdit(zone, record)) return;
     showDmDialog(
       context: context,
       title: const Text('Delete Record'),
@@ -390,9 +437,11 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
         ),
         DmDialogAction(
           onPressed: (ctx) {
-            context.read<RecordBloc>().add(
-              RecordRemove(zone: zone, record: record),
-            );
+            if (_canEdit(zone, record)) {
+              context.read<RecordBloc>().add(
+                RecordRemove(zone: zone, record: record),
+              );
+            }
             Navigator.of(ctx).pop();
           },
           child: const Text('Delete'),
@@ -479,17 +528,22 @@ class _RecordFormDialogState extends State<_RecordFormDialog> {
                   items: recordTypes
                       .map((t) => DropdownMenuItem(value: t, child: Text(t)))
                       .toList(),
-                  onChanged: (value) => setState(() => _type = value!),
+                  onChanged: widget.record?.route53Set != null
+                      ? null
+                      : (value) => setState(() => _type = value!),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _nameController,
+                  readOnly: widget.record?.route53Set != null,
                   decoration: InputDecoration(
                     labelText: 'Name',
                     hintText: widget.zone.provider == DnsProvider.route53
                         ? 'subdomain (or @ for root)'
                         : widget.zone.zoneName,
-                    helperText: widget.zone.provider == DnsProvider.route53
+                    helperText:
+                        widget.record == null &&
+                            widget.zone.provider == DnsProvider.route53
                         ? 'Will be appended with .${widget.zone.zoneName}'
                         : null,
                     border: const OutlineInputBorder(),
@@ -559,7 +613,8 @@ class _RecordFormDialogState extends State<_RecordFormDialog> {
             if (_formKey.currentState!.validate()) {
               // For Route53, ensure name is fully qualified
               var recordName = _nameController.text.trim();
-              if (widget.zone.provider == DnsProvider.route53) {
+              if (widget.record == null &&
+                  widget.zone.provider == DnsProvider.route53) {
                 final zoneName = widget.zone.zoneName.endsWith('.')
                     ? widget.zone.zoneName
                     : '${widget.zone.zoneName}.';
@@ -579,6 +634,9 @@ class _RecordFormDialogState extends State<_RecordFormDialog> {
               widget.onSave(
                 DnsRecordModel(
                   id: widget.record?.id,
+                  zoneId: widget.zone.id,
+                  route53Set: widget.record?.route53Set,
+                  originalContent: widget.record?.originalContent,
                   name: recordName,
                   type: _type,
                   content: _contentController.text,

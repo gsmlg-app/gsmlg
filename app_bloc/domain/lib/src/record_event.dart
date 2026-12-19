@@ -11,35 +11,21 @@ final class RecordSync extends RecordEvent {
   const RecordSync(this.zone);
 }
 
-/// Add a new DNS record.
-final class RecordAdd extends RecordEvent {
+sealed class RecordMutation extends RecordEvent {
   final DnsZoneTableData zone;
   final DnsRecordModel record;
 
-  const RecordAdd({
-    required this.zone,
-    required this.record,
-  });
+  const RecordMutation({required this.zone, required this.record});
 }
 
-/// Update an existing DNS record.
-final class RecordUpdate extends RecordEvent {
-  final DnsZoneTableData zone;
-  final DnsRecordModel record;
-
-  const RecordUpdate({
-    required this.zone,
-    required this.record,
-  });
+final class RecordAdd extends RecordMutation {
+  const RecordAdd({required super.zone, required super.record});
 }
 
-/// Remove a DNS record.
-final class RecordRemove extends RecordEvent {
-  final DnsZoneTableData zone;
-  final DnsRecordModel record;
+final class RecordUpdate extends RecordMutation {
+  const RecordUpdate({required super.zone, required super.record});
+}
 
-  const RecordRemove({
-    required this.zone,
-    required this.record,
-  });
+final class RecordRemove extends RecordMutation {
+  const RecordRemove({required super.zone, required super.record});
 }

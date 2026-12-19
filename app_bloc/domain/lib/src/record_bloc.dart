@@ -24,9 +24,7 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
 
   RecordBloc(this.vault) : super(const RecordInitial()) {
     on<RecordSync>(_onSync);
-    on<RecordAdd>(_onCreate);
-    on<RecordUpdate>(_onUpdate);
-    on<RecordRemove>(_onDelete);
+    on<RecordMutation>(_onMutation);
   }
 
   /// Retrieve credentials for a zone by reading the linked service account
@@ -76,15 +74,6 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
       region: credentials.region,
       serviceName: 'route53',
     ));
-    dio.interceptors.add(LogInterceptor(
-      request: true,
-      requestHeader: true,
-      requestBody: true,
-      responseHeader: true,
-      responseBody: true,
-      error: true,
-      logPrint: print,
-    ));
     dio.interceptors.add(ApiCaptureInterceptor(category: 'route53'));
     return dio;
   }
@@ -99,13 +88,6 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
       },
     ))
       ..interceptors.add(ApiCaptureInterceptor(category: 'cloudflare_dns'));
-  }
-
-  cf.CloudflareDns _createCloudflareClient(CloudflareCredentials credentials) {
-    return cf.CloudflareDns(
-      createCloudflareDio(credentials),
-      enableLogging: true,
-    );
   }
 
   cf.DnsRecordType _findCloudflareRecordType(String type) {
@@ -128,230 +110,295 @@ class RecordBloc extends Bloc<RecordEvent, RecordState> {
     );
   }
 
-  Future<void> _onSync(
-    RecordSync event,
-    Emitter<RecordState> emit,
-  ) async {
-    final existingRecords = state is RecordLoaded
-        ? (state as RecordLoaded).records
-        : state is RecordLoading
-            ? (state as RecordLoading).records
-            : null;
-    emit(RecordLoading(event.zone, records: existingRecords));
+  // Reads and writes can overlap while switching routes. Only the latest
+  // operation owns the visible list, even when two requests target one zone.
+  int _generation = 0;
+
+  Future<void> _onSync(RecordSync event, Emitter<RecordState> emit) async {
+    final zone = event.zone;
+    final generation = ++_generation;
+    final existing = state.zone == zone
+        ? switch (state) {
+            RecordLoaded(:final records) => records,
+            RecordLoading(:final records) => records,
+            _ => null,
+          }
+        : null;
+    emit(RecordLoading(zone, records: existing));
     try {
-      final records = <DnsRecordModel>[];
-
-      switch (event.zone.provider) {
-        case DnsProvider.route53:
-          final credentials = await _getRoute53Credentials(event.zone);
-          final dio = createRoute53Dio(credentials);
-          final client = r53.Route53(dio);
-
-          final response = await client.resourceRecordSets
-              .listResourceRecordSets(hostedZoneId: event.zone.zoneId);
-
-          for (final rrset in response.resourceRecordSets) {
-            for (final rr in rrset.resourceRecords ?? <r53.ResourceRecord>[]) {
-              records.add(DnsRecordModel(
-                name: rrset.name,
-                type: rrset.type.toString(),
-                content: rr.value,
-                ttl: rrset.ttl ?? 300,
-              ));
-            }
-          }
-
-        case DnsProvider.cloudflare:
-          final credentials = await _getCloudflareCredentials(event.zone);
-          final client = _createCloudflareClient(credentials);
-
-          final response = await client.dnsRecords.listDnsRecords(
-            zoneId: event.zone.zoneId,
-          );
-
-          for (final record in response.result) {
-            records.add(DnsRecordModel(
-              id: record.id,
-              name: record.name,
-              type: record.type.toString(),
-              content: record.content,
-              ttl: record.ttl ?? 1,
-              proxied: record.proxied,
-              comment: record.comment,
-            ));
-          }
+      final records = switch (zone.provider) {
+        DnsProvider.route53 => await _readRoute53(zone, generation),
+        DnsProvider.cloudflare => await _readCloudflare(zone, generation),
+      };
+      if (generation == _generation && !emit.isDone) {
+        emit(RecordLoaded(zone: zone, records: records));
       }
-
-      emit(RecordLoaded(zone: event.zone, records: records));
     } catch (e) {
-      emit(RecordFailure(zone: event.zone, error: e.toString()));
+      if (generation == _generation && !emit.isDone) {
+        emit(RecordFailure(zone: zone, error: e.toString()));
+      }
     }
   }
 
-  Future<void> _onCreate(
-    RecordAdd event,
-    Emitter<RecordState> emit,
+  Future<List<DnsRecordModel>> _readRoute53(
+    DnsZoneTableData zone,
+    int generation,
   ) async {
+    final credentials = await _getRoute53Credentials(zone);
+    final dio = createRoute53Dio(credentials);
     try {
-      switch (event.zone.provider) {
-        case DnsProvider.route53:
-          final credentials = await _getRoute53Credentials(event.zone);
-          final dio = createRoute53Dio(credentials);
-          final client = r53.Route53(dio);
-
-          await client.resourceRecordSets.changeResourceRecordSets(
-            hostedZoneId: event.zone.zoneId,
-            body: r53.ChangeResourceRecordSetsRequest(
-              changeBatch: r53.ChangeBatch(
-                changes: [
-                  r53.Change(
-                    action: r53.ChangeAction.create,
-                    resourceRecordSet: r53.ResourceRecordSet(
-                      name: event.record.name,
-                      type: _findRoute53RecordType(event.record.type),
-                      ttl: event.record.ttl,
-                      resourceRecords: [
-                        r53.ResourceRecord(value: event.record.content),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-
-        case DnsProvider.cloudflare:
-          final credentials = await _getCloudflareCredentials(event.zone);
-          final client = _createCloudflareClient(credentials);
-
-          await client.dnsRecords.createDnsRecord(
-            zoneId: event.zone.zoneId,
-            body: cf.CreateDnsRecordRequest(
-              name: event.record.name,
-              type: _findCloudflareRecordType(event.record.type),
-              content: event.record.content,
-              ttl: event.record.ttl,
-              proxied: event.record.proxied ?? false,
-              comment: event.record.comment,
-            ),
-          );
+      final client = r53.Route53(dio).resourceRecordSets;
+      String? name, identifier;
+      r53.RecordType? type;
+      final cursors = <(String, r53.RecordType, String?)>{};
+      final sets = <(String, r53.RecordType, String?), r53.ResourceRecordSet>{};
+      while (generation == _generation && !isClosed) {
+        final response = await client.listResourceRecordSets(
+          hostedZoneId: zone.zoneId,
+          name: name,
+          type: type,
+          identifier: identifier,
+        );
+        for (final set in response.resourceRecordSets) {
+          final key = (set.name, set.type, set.setIdentifier);
+          final previous = sets[key];
+          if (previous != null && jsonEncode(previous) != jsonEncode(set)) {
+            throw StateError(
+                'Route 53 records changed during pagination. Refresh this zone.');
+          }
+          sets[key] = set;
+        }
+        if (!response.isTruncated) break;
+        name = response.nextRecordName;
+        type = response.nextRecordType;
+        identifier = response.nextRecordIdentifier;
+        if (name == null ||
+            name.isEmpty ||
+            type == null ||
+            !cursors.add((name, type, identifier))) {
+          throw StateError('Incomplete Route 53 pagination cursor');
+        }
       }
-
-      add(RecordSync(event.zone));
-    } catch (e) {
-      emit(RecordFailure(zone: event.zone, error: e.toString()));
+      return [
+        for (final set in sets.values)
+          for (final value in {
+            for (final record in set.resourceRecords ?? <r53.ResourceRecord>[])
+              record.value,
+            if (set.aliasTarget != null) set.aliasTarget!.dnsName,
+          })
+            DnsRecordModel(
+              name: set.name,
+              type: set.type.toString(),
+              content: value,
+              ttl: set.ttl ?? 0,
+              zoneId: zone.id,
+              route53Set: set,
+              originalContent: value,
+            ),
+      ];
+    } finally {
+      dio.close();
     }
   }
 
-  Future<void> _onUpdate(
-    RecordUpdate event,
-    Emitter<RecordState> emit,
+  Future<List<DnsRecordModel>> _readCloudflare(
+    DnsZoneTableData zone,
+    int generation,
   ) async {
+    final credentials = await _getCloudflareCredentials(zone);
+    final dio = createCloudflareDio(credentials);
     try {
-      switch (event.zone.provider) {
-        case DnsProvider.route53:
-          final credentials = await _getRoute53Credentials(event.zone);
-          final dio = createRoute53Dio(credentials);
-          final client = r53.Route53(dio);
-
-          await client.resourceRecordSets.changeResourceRecordSets(
-            hostedZoneId: event.zone.zoneId,
-            body: r53.ChangeResourceRecordSetsRequest(
-              changeBatch: r53.ChangeBatch(
-                changes: [
-                  r53.Change(
-                    action: r53.ChangeAction.upsert,
-                    resourceRecordSet: r53.ResourceRecordSet(
-                      name: event.record.name,
-                      type: _findRoute53RecordType(event.record.type),
-                      ttl: event.record.ttl,
-                      resourceRecords: [
-                        r53.ResourceRecord(value: event.record.content),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+      final client = cf.CloudflareDns(dio).dnsRecords;
+      final records = <String, DnsRecordModel>{};
+      for (var page = 1; generation == _generation && !isClosed; page++) {
+        final response =
+            await client.listDnsRecords(zoneId: zone.zoneId, page: page);
+        if (!response.success) {
+          throw StateError('Cloudflare DNS request failed');
+        }
+        final before = records.length;
+        for (final r in response.result) {
+          records[r.id] = DnsRecordModel(
+            id: r.id,
+            name: r.name,
+            type: r.type.toString(),
+            content: r.content,
+            originalContent: r.content,
+            ttl: r.ttl ?? 1,
+            proxied: r.proxied,
+            comment: r.comment,
+            zoneId: zone.id,
           );
-
-        case DnsProvider.cloudflare:
-          final credentials = await _getCloudflareCredentials(event.zone);
-          final client = _createCloudflareClient(credentials);
-
-          if (event.record.id == null) {
-            throw Exception('Record ID is required for Cloudflare updates');
-          }
-
-          await client.dnsRecords.updateDnsRecord(
-            zoneId: event.zone.zoneId,
-            dnsRecordId: event.record.id!,
-            body: cf.UpdateDnsRecordRequest(
-              name: event.record.name,
-              type: _findCloudflareRecordType(event.record.type),
-              content: event.record.content,
-              ttl: event.record.ttl,
-              proxied: event.record.proxied,
-              comment: event.record.comment,
-            ),
-          );
+        }
+        final info = response.resultInfo;
+        final pages = info?.totalPages;
+        final total = info?.totalCount;
+        if (info?.page != null && info!.page != page) {
+          throw StateError('Unexpected Cloudflare page number');
+        }
+        if (pages == 0 && page == 1 && records.isEmpty && (total ?? 0) == 0) {
+          break;
+        }
+        if (pages != null && pages < page) {
+          throw StateError('Invalid Cloudflare page count');
+        }
+        final done = pages != null
+            ? page == pages
+            : total != null
+                ? records.length >= total
+                : response.result.length < (info?.perPage ?? 100);
+        if (done && (total == null || records.length >= total)) break;
+        if (done || records.length == before) {
+          throw StateError(
+              'Incomplete Cloudflare DNS results. Refresh this zone.');
+        }
       }
-
-      add(RecordSync(event.zone));
-    } catch (e) {
-      emit(RecordFailure(zone: event.zone, error: e.toString()));
+      return records.values.toList();
+    } finally {
+      dio.close();
     }
   }
 
-  Future<void> _onDelete(
-    RecordRemove event,
-    Emitter<RecordState> emit,
-  ) async {
-    try {
-      switch (event.zone.provider) {
-        case DnsProvider.route53:
-          final credentials = await _getRoute53Credentials(event.zone);
-          final dio = createRoute53Dio(credentials);
-          final client = r53.Route53(dio);
-
-          await client.resourceRecordSets.changeResourceRecordSets(
-            hostedZoneId: event.zone.zoneId,
-            body: r53.ChangeResourceRecordSetsRequest(
-              changeBatch: r53.ChangeBatch(
-                changes: [
-                  r53.Change(
-                    action: r53.ChangeAction.delete,
-                    resourceRecordSet: r53.ResourceRecordSet(
-                      name: event.record.name,
-                      type: _findRoute53RecordType(event.record.type),
-                      ttl: event.record.ttl,
-                      resourceRecords: [
-                        r53.ResourceRecord(value: event.record.content),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-
-        case DnsProvider.cloudflare:
-          final credentials = await _getCloudflareCredentials(event.zone);
-          final client = _createCloudflareClient(credentials);
-
-          if (event.record.id == null) {
-            throw Exception('Record ID is required for Cloudflare deletions');
-          }
-
-          await client.dnsRecords.deleteDnsRecord(
-            zoneId: event.zone.zoneId,
-            dnsRecordId: event.record.id!,
-          );
-      }
-
-      add(RecordSync(event.zone));
-    } catch (e) {
-      emit(RecordFailure(zone: event.zone, error: e.toString()));
+  bool _canWrite(RecordLoaded current, RecordMutation event) {
+    final record = event.record;
+    if (event is RecordAdd) {
+      return record.zoneId == null || record.zoneId == event.zone.id;
     }
+    if (!record.editable || record.zoneId != event.zone.id) return false;
+    return current.records.any((row) =>
+        row.originalContent == record.originalContent &&
+        (event.zone.provider == DnsProvider.route53
+            ? row.route53Set != null &&
+                identical(row.route53Set, record.route53Set)
+            : row.id != null && row.id == record.id));
+  }
+
+  Future<void> _onMutation(
+      RecordMutation event, Emitter<RecordState> emit) async {
+    final zone = event.zone;
+    final current = state;
+    if (current is! RecordLoaded || current.zone != zone) return;
+    if (!_canWrite(current, event)) {
+      emit(RecordFailure(
+          zone: zone,
+          error: 'DNS records changed. Refresh this zone before editing.'));
+      return;
+    }
+    final generation = ++_generation;
+    emit(RecordLoading(zone, records: current.records));
+    try {
+      switch (zone.provider) {
+        case DnsProvider.route53:
+          final credentials = await _getRoute53Credentials(zone);
+          if (generation != _generation || emit.isDone) return;
+          final dio = createRoute53Dio(credentials);
+          try {
+            await r53.Route53(dio).resourceRecordSets.changeResourceRecordSets(
+                  hostedZoneId: zone.zoneId,
+                  body: r53.ChangeResourceRecordSetsRequest(
+                    changeBatch:
+                        r53.ChangeBatch(changes: _route53Changes(event)),
+                  ),
+                );
+          } finally {
+            dio.close();
+          }
+        case DnsProvider.cloudflare:
+          final credentials = await _getCloudflareCredentials(zone);
+          if (generation != _generation || emit.isDone) return;
+          final dio = createCloudflareDio(credentials);
+          try {
+            await _changeCloudflare(cf.CloudflareDns(dio), event);
+          } finally {
+            dio.close();
+          }
+      }
+      if (state.zone == zone && !isClosed && !emit.isDone) {
+        await _onSync(RecordSync(zone), emit);
+      }
+    } catch (e) {
+      if (generation == _generation && !emit.isDone) {
+        emit(RecordFailure(zone: zone, error: e.toString()));
+      }
+    }
+  }
+
+  List<r53.Change> _route53Changes(RecordMutation event) {
+    final record = event.record;
+    final original = record.route53Set;
+    final adding = event is RecordAdd;
+    if (!adding &&
+        (original == null ||
+            original.name != record.name ||
+            original.type.toString() != record.type)) {
+      throw StateError(
+          'A record set cannot change its name or type in the value editor.');
+    }
+    final values = <String>{
+      if (!adding)
+        for (final value in original!.resourceRecords!)
+          if (value.value != record.originalContent) value.value,
+      if (event is! RecordRemove) record.content,
+    };
+    return [
+      // Route 53 validates the entire old set before applying this batch.
+      // A concurrent change therefore fails without overwriting any sibling.
+      if (!adding)
+        r53.Change(
+            action: r53.ChangeAction.delete, resourceRecordSet: original!),
+      if (values.isNotEmpty)
+        r53.Change(
+          action: r53.ChangeAction.create,
+          resourceRecordSet: r53.ResourceRecordSet(
+            name: record.name,
+            type: _findRoute53RecordType(record.type),
+            ttl: event is RecordRemove ? original!.ttl : record.ttl,
+            multiValueAnswer: original?.multiValueAnswer,
+            resourceRecords: [
+              for (final value in values) r53.ResourceRecord(value: value)
+            ],
+          ),
+        ),
+    ];
+  }
+
+  Future<void> _changeCloudflare(
+      cf.CloudflareDns client, RecordMutation event) async {
+    final records = client.dnsRecords;
+    final id = event.zone.zoneId;
+    final r = event.record;
+    final success = switch (event) {
+      RecordAdd() => (await records.createDnsRecord(
+          zoneId: id,
+          body: cf.CreateDnsRecordRequest(
+            name: r.name,
+            type: _findCloudflareRecordType(r.type),
+            content: r.content,
+            ttl: r.ttl,
+            proxied: r.proxied ?? false,
+            comment: r.comment,
+          ),
+        ))
+            .success,
+      RecordUpdate() => (await records.updateDnsRecord(
+          zoneId: id,
+          dnsRecordId: r.id!,
+          body: cf.UpdateDnsRecordRequest(
+            name: r.name,
+            type: _findCloudflareRecordType(r.type),
+            content: r.content,
+            ttl: r.ttl,
+            proxied: r.proxied,
+            comment: r.comment,
+          ),
+        ))
+            .success,
+      RecordRemove() => (await records.deleteDnsRecord(
+          zoneId: id,
+          dnsRecordId: r.id!,
+        ))
+            .success,
+    };
+    if (!success) throw StateError('Cloudflare DNS change failed');
   }
 }

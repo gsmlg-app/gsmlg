@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:route53/route53.dart' as r53;
 
 /// Unified DNS record model for both Route53 and Cloudflare.
 class DnsRecordModel extends Equatable {
@@ -10,6 +11,28 @@ class DnsRecordModel extends Equatable {
   final bool? proxied; // Cloudflare only
   final String? comment;
 
+  /// Source row identity survives changes made in the edit form.
+  final int? zoneId;
+  final r53.ResourceRecordSet? route53Set;
+  final String? originalContent;
+
+  bool get editable {
+    final set = route53Set;
+    if (set == null) return DnsRecordTypes.cloudflare.contains(type);
+    // Only simple sets can be recreated by the value editor without loss.
+    return DnsRecordTypes.route53.contains(type) &&
+        set.ttl != null &&
+        set.resourceRecords?.isNotEmpty == true &&
+        set.aliasTarget == null &&
+        set.setIdentifier == null &&
+        set.weight == null &&
+        set.region == null &&
+        set.geoLocation == null &&
+        set.failover == null &&
+        set.multiValueAnswer != true &&
+        set.healthCheckId == null;
+  }
+
   const DnsRecordModel({
     this.id,
     required this.name,
@@ -18,6 +41,9 @@ class DnsRecordModel extends Equatable {
     this.ttl = 300,
     this.proxied,
     this.comment,
+    this.zoneId,
+    this.route53Set,
+    this.originalContent,
   });
 
   DnsRecordModel copyWith({
@@ -37,11 +63,25 @@ class DnsRecordModel extends Equatable {
       ttl: ttl ?? this.ttl,
       proxied: proxied ?? this.proxied,
       comment: comment ?? this.comment,
+      zoneId: zoneId,
+      route53Set: route53Set,
+      originalContent: originalContent,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, type, content, ttl, proxied, comment];
+  List<Object?> get props => [
+        id,
+        name,
+        type,
+        content,
+        ttl,
+        proxied,
+        comment,
+        zoneId,
+        route53Set,
+        originalContent,
+      ];
 }
 
 /// Supported DNS record types.
