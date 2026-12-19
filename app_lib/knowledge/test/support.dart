@@ -10,10 +10,12 @@ import 'package:gao_knowledge_api/gao_knowledge_api.dart';
 
 class TestVault implements VaultRepository {
   final _data = <String, String>{};
+  bool failWrites = false;
   @override
   Future<String?> read({required String key}) async => _data[key];
   @override
   Future<void> write({required String key, required String value}) async {
+    if (failWrites) throw StateError('Test vault write failed');
     _data[key] = value;
   }
 

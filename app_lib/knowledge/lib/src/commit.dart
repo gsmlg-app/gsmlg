@@ -1,20 +1,29 @@
 part of 'repository.dart';
 
 extension _Commit on _Sync {
-  Future<IntentRow?> _prepare(String path) => db.transaction(() async {
+  Future<IntentRow?> _prepare(
+    String path, {
+    bool moving = false,
+  }) => db.transaction(() async {
     final existing = await repo._intent(id, path);
-    if (existing != null) return existing;
+    if (existing != null) {
+      // A move submits its conditional deletion only after checking both paths.
+      if (!moving && existing.stageJson == null && await _hasMove(existing)) {
+        return null;
+      }
+      return existing;
+    }
     final f = await repo._file(id, path);
     if (f == null ||
         f.rejected != null ||
-        !f.dirty ||
+        (!moving && !f.dirty) ||
         f.conflict ||
         f.unknownRemote ||
         f.baseRevision != f.remoteRevision ||
         f.remoteHash != null && !f.downloaded) {
       return null;
     }
-    final hash = f.localHash;
+    final hash = moving ? null : f.localHash;
     if (hash == null && f.baseRevision == null) return null;
     final request = const Uuid().v4();
     final common = {
@@ -79,6 +88,23 @@ extension _Commit on _Sync {
     }
   }
 
+  // Check a missing delete receipt in the same transaction that releases
+  // the request for retry. A concurrent cancellation sees either state.
+  Future<bool> _retryDeleteNow(IntentRow intent) => db.transaction(() async {
+    if (await _hasMove(intent)) {
+      // Reuse this request ID only after the next pull validates both paths.
+      await (db.update(db.knowledgeIntents)
+            ..where((i) => i.requestId.equals(intent.requestId)))
+          .write(const KnowledgeIntentsCompanion(sent: Value(false)));
+      return false;
+    }
+    if ((await repo._file(id, intent.path))?.localHash == null) return true;
+    // No move still requires this delete and the source is present. The
+    // user may also have edited it after canceling the move.
+    await _remove(intent);
+    return false;
+  });
+
   Future<void> _submit(IntentRow intent) async {
     final request = jsonDecode(intent.commitJson) as _Json;
     if (request['scope'] != scope) {
@@ -88,11 +114,19 @@ extension _Commit on _Sync {
       _Json? response;
       if (intent.sent) {
         response = await _lookup(intent);
+        if (response == null &&
+            request['action'] == 'delete' &&
+            !await _retryDeleteNow(intent)) {
+          return;
+        }
       } else {
         await _stage(intent);
-        await (db.update(db.knowledgeIntents)
-              ..where((i) => i.requestId.equals(intent.requestId)))
-            .write(const KnowledgeIntentsCompanion(sent: Value(true)));
+        final marked =
+            await (db.update(db.knowledgeIntents)
+                  ..where((i) => i.requestId.equals(intent.requestId)))
+                .write(const KnowledgeIntentsCompanion(sent: Value(true)));
+        // A canceled move can remove its unsent source deletion.
+        if (marked == 0) return;
       }
       if (response == null) {
         try {
@@ -135,22 +169,44 @@ extension _Commit on _Sync {
                 receipt: jsonEncode(response),
               ),
             );
+        var moved = false;
+        if (deleted) {
+          final linked =
+              await (db.update(db.knowledgeFiles)..where(
+                    (d) =>
+                        d.replica.equals(id) &
+                        d.moveFrom.equals(intent.path) &
+                        d.moveSeq.equals(intent.seq),
+                  ))
+                  .write(
+                    const KnowledgeFilesCompanion(
+                      moveFrom: Value(null),
+                      moveSeq: Value(null),
+                    ),
+                  );
+          // If the user canceled the move while the delete was in flight,
+          // the receipt confirms a remote deletion only. Restore the source
+          // from the retained local snapshot instead of dropping both paths.
+          moved = linked > 0 && f.seq == intent.seq && f.localHash != null;
+        }
         await repo._put(
           f.copyWith(
+            seq: moved ? f.seq + 1 : f.seq,
+            localHash: moved ? const Value(null) : const Value.absent(),
+            localSize: moved ? 0 : f.localSize,
             baseRevision: Value(revision),
             baseHash: Value(hash),
             remoteRevision: newer ? const Value.absent() : Value(revision),
             remoteHash: newer ? const Value.absent() : Value(hash),
             remoteSize: newer ? f.remoteSize : request['size'] as int? ?? 0,
             downloaded: newer ? f.downloaded : !deleted,
-            dirty: f.seq != intent.seq,
+            dirty:
+                f.seq != intent.seq ||
+                (deleted && !moved && f.localHash != null),
             conflict: false,
           ),
         );
         await _remove(intent);
-        if (f.moveFrom != null && !deleted && f.seq == intent.seq) {
-          await _finishMove(f);
-        }
       });
       wrote = true;
     } on KnowledgeApiException catch (e) {
@@ -163,7 +219,9 @@ extension _Commit on _Sync {
         await db.transaction(() async {
           await _remove(intent);
           final f = (await repo._file(id, intent.path))!;
-          await repo._put(f.copyWith(rejected: Value(e.code)));
+          if (f.seq == intent.seq) {
+            await repo._put(f.copyWith(rejected: Value(e.code)));
+          }
         });
         return;
       }
@@ -209,29 +267,72 @@ extension _Commit on _Sync {
     )..where((i) => i.requestId.equals(intent.requestId))).go();
   }
 
-  Future<void> _finishMove(KnowledgeRow dest) async {
+  Future<bool> _hasMove(IntentRow intent) async {
+    final query = db.select(db.knowledgeFiles)
+      ..where(
+        (d) =>
+            d.replica.equals(id) &
+            d.moveFrom.equals(intent.path) &
+            d.moveSeq.equals(intent.seq),
+      )
+      ..limit(1);
+    return await query.getSingleOrNull() != null;
+  }
+
+  // A create receipt proves only the revision we wrote. Preserve the source
+  // and the move dependency until its conditional delete is acknowledged.
+  Future<IntentRow?> _prepareMove(String path) => db.transaction(() async {
+    final dest = await repo._file(id, path);
+    if (dest == null ||
+        dest.moveFrom == null ||
+        dest.dirty ||
+        dest.conflict ||
+        dest.unknownRemote) {
+      return null;
+    }
+
     final source = await repo._file(id, dest.moveFrom!);
-    final current = (await repo._file(id, dest.path))!;
-    await repo._put(
-      current.copyWith(moveFrom: const Value(null), moveSeq: const Value(null)),
-    );
-    if (source == null ||
+    final intent = await repo._intent(id, dest.moveFrom!);
+    if (intent != null &&
+        (intent.sent ||
+            intent.stageJson != null ||
+            intent.seq != dest.moveSeq)) {
+      return null;
+    }
+    if (dest.baseRevision == null ||
+        dest.remoteRevision != dest.baseRevision ||
+        dest.remoteHash == null ||
+        dest.remoteHash != dest.localHash ||
+        !dest.downloaded ||
+        source == null ||
         source.seq != dest.moveSeq ||
         source.conflict ||
-        source.localHash != dest.localHash ||
-        await repo._intent(id, source.path) != null) {
+        source.unknownRemote ||
+        source.baseRevision != source.remoteRevision ||
+        source.localHash != dest.localHash) {
+      if (intent != null) await _remove(intent);
+      await repo._put(
+        dest.copyWith(conflict: true, dirty: true, seq: dest.seq + 1),
+      );
       error = 'revision_conflict';
-      return;
+      return null;
     }
-    if (source.baseRevision != null) moveDeletes.add(source.path);
+    if (source.baseRevision != null) {
+      return _prepare(source.path, moving: true);
+    }
+    // The original never left this device.
+    await repo._put(
+      dest.copyWith(moveFrom: const Value(null), moveSeq: const Value(null)),
+    );
     await repo._put(
       source.copyWith(
         seq: source.seq + 1,
-        dirty: source.baseRevision != null,
+        dirty: false,
         rejected: const Value(null),
         localHash: const Value(null),
         localSize: 0,
       ),
     );
-  }
+    return null;
+  });
 }

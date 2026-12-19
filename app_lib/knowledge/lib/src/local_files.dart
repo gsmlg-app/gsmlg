@@ -210,6 +210,19 @@ abstract class _LocalFiles {
     await _db.transaction(() async {
       final f = await _editable(id, path, expectedSeq);
       if (f.localHash == null) throw const KnowledgeException('not_found');
+      if (f.moveFrom != null && f.moveSeq != null) {
+        // Cancel an unsent source delete with its destination. A sent one
+        // must keep its request ID until we have checked the receipt.
+        await (_db.delete(_db.knowledgeIntents)..where(
+              (i) =>
+                  i.replica.equals(id) &
+                  i.path.equals(f.moveFrom!) &
+                  i.seq.equals(f.moveSeq!) &
+                  i.stageJson.isNull() &
+                  i.sent.not(),
+            ))
+            .go();
+      }
       await _put(
         f.copyWith(
           seq: f.seq + 1,

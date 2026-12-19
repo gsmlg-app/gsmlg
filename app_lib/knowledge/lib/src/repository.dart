@@ -142,7 +142,7 @@ class KnowledgeRepository extends _LocalFiles {
       COALESCE(SUM(f.remote_size),0) AS total_bytes,
       COUNT(CASE WHEN f.downloaded THEN f.remote_hash END) AS downloaded,
       COALESCE(SUM(CASE WHEN f.downloaded THEN f.remote_size ELSE 0 END),0) AS bytes,
-      COUNT(CASE WHEN f.dirty THEN 1 END) AS pending,
+      COUNT(CASE WHEN f.dirty OR f.move_from IS NOT NULL THEN 1 END) AS pending,
       COUNT(CASE WHEN f.conflict THEN 1 END) AS conflicts,
       (SELECT COUNT(*) FROM knowledge_intents i WHERE i.replica=r.id AND i.sent) AS uncertain
     FROM knowledge_replicas r LEFT JOIN knowledge_files f ON r.id=f.replica
@@ -215,7 +215,7 @@ class KnowledgeRepository extends _LocalFiles {
                     size: f.localHash == null ? f.remoteSize : f.localSize,
                     deleted: f.localHash == null && f.dirty,
                     available: f.localHash != null,
-                    pending: f.dirty,
+                    pending: f.dirty || f.moveFrom != null,
                     error: f.rejected,
                     conflict: f.conflict,
                     remoteDeleted: f.remoteHash == null && !f.unknownRemote,
@@ -263,13 +263,16 @@ class KnowledgeRepository extends _LocalFiles {
       s3Ready: false,
       pages: 0,
     );
-    await _storeCredentials(
-      row,
-      token,
-      accessKey,
-      secretKey,
-      certificatePem,
-      privateKeyPem,
+    await _vault.write(
+      key: _vaultKey(id),
+      value: _validatedCredentials(
+        row,
+        token,
+        accessKey,
+        secretKey,
+        certificatePem,
+        privateKeyPem,
+      ),
     );
     try {
       await _db.into(_db.knowledgeReplicas).insert(row);
@@ -303,14 +306,14 @@ class KnowledgeRepository extends _LocalFiles {
     );
   }
 
-  Future<void> _storeCredentials(
+  String _validatedCredentials(
     ReplicaRow row,
     String token,
     String accessKey,
     String secretKey,
     String? certificate,
     String? key,
-  ) async {
+  ) {
     final credentials = <String, dynamic>{
       'token': token,
       'accessKey': accessKey,
@@ -324,8 +327,7 @@ class KnowledgeRepository extends _LocalFiles {
     } catch (_) {
       throw const KnowledgeException('invalid_configuration');
     }
-    // One vault mutation prevents mixing keys from two credential rotations.
-    await _vault.write(key: _vaultKey(row.id), value: jsonEncode(credentials));
+    return jsonEncode(credentials);
   }
 
   Future<void> updateCredentials(
@@ -336,15 +338,23 @@ class KnowledgeRepository extends _LocalFiles {
     String? certificatePem,
     String? privateKeyPem,
   }) async {
-    await setPaused(id, true);
-    await _storeCredentials(
-      await _replica(id),
+    final row = await _replica(id);
+    final credentials = _validatedCredentials(
+      row,
       token,
       accessKey,
       secretKey,
       certificatePem,
       privateKeyPem,
     );
+    await setPaused(id, true);
+    try {
+      // One vault mutation prevents mixing keys from different rotations.
+      await _vault.write(key: _vaultKey(id), value: credentials);
+    } catch (_) {
+      await setPaused(id, row.paused);
+      rethrow;
+    }
     await _update(
       id,
       const KnowledgeReplicasCompanion(

@@ -34,7 +34,7 @@ class _Sync {
   late String scope;
   String? error;
   bool wrote = false;
-  final moveDeletes = <String>{};
+  final moveTargets = <String>{};
 
   Future<_Json> post(String action, _Json body) {
     repo._check(id);
@@ -57,22 +57,29 @@ class _Sync {
     final dirty = await (db.select(
       db.knowledgeFiles,
     )..where((f) => f.replica.equals(id) & f.dirty & f.conflict.not())).get();
-    final outgoing = dirty.map((file) => file.path).toSet();
-    while (outgoing.isNotEmpty) {
+    for (final file in dirty) {
       repo._check(id);
-      final path = outgoing.first;
-      outgoing.remove(path);
-      final intent = await _prepare(path);
+      final intent = await _prepare(file.path);
       if (intent == null || intent.sent) continue;
       await _submit(intent);
-      if (moveDeletes.isNotEmpty) {
-        outgoing.addAll(moveDeletes);
-        moveDeletes.clear();
-      }
     }
     if (wrote ||
         error == 'version_unavailable' ||
         error == 'checksum_mismatch') {
+      await _pull();
+      await _apply();
+    }
+    // Reconcile complete pages and finish both sides in the same sync. A
+    // restart rebuilds the candidates from the persisted destination links.
+    var deleted = false;
+    for (final path in moveTargets) {
+      repo._check(id);
+      final intent = await _prepareMove(path);
+      if (intent == null) continue;
+      await _submit(intent);
+      deleted = true;
+    }
+    if (deleted) {
       await _pull();
       await _apply();
     }
@@ -82,6 +89,7 @@ class _Sync {
                 (f) =>
                     f.replica.equals(id) &
                     (f.dirty |
+                        f.moveFrom.isNotNull() |
                         f.conflict |
                         f.unknownRemote |
                         (f.remoteHash.isNotNull() & f.downloaded.not())),
@@ -269,6 +277,7 @@ class _Sync {
   }
 
   Future<void> _apply() async {
+    moveTargets.clear();
     final files = await (db.select(
       db.knowledgeFiles,
     )..where((f) => f.replica.equals(id))).get();
@@ -317,7 +326,8 @@ class _Sync {
         }
       } else if (!target.dirty &&
           target.baseRevision == target.remoteRevision &&
-          !target.conflict) {
+          !target.conflict &&
+          target.moveFrom == null) {
         return;
       }
     }
@@ -333,7 +343,18 @@ class _Sync {
         await repo._put(f);
         return;
       }
-      if (f.dirty && f.localHash != hash) {
+      // A failed move requires explicit resolution even when a later writer
+      // restores the same bytes. It has not authorized deleting the source.
+      if (f.moveFrom != null && f.conflict) {
+        await repo._put(f);
+        return;
+      }
+      if (f.moveFrom != null && !f.dirty) {
+        await repo._put(f);
+        moveTargets.add(f.path);
+        return;
+      }
+      if (f.dirty && (f.localHash != hash || f.moveFrom != null)) {
         await repo._put(
           f.copyWith(
             conflict: f.conflict || f.baseRevision != f.remoteRevision,
@@ -357,9 +378,6 @@ class _Sync {
           localSize: f.remoteSize,
         ),
       );
-      if (f.moveFrom != null && hash != null && f.localHash == hash) {
-        await _finishMove(f);
-      }
     });
   }
 
