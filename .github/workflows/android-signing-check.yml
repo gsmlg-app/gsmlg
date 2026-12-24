@@ -1,0 +1,142 @@
+name: Android signing credential check
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Setup JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare verifier and test with disposable credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP"
+          cat > SigningPreflight.java <<'JAVA'
+          import java.io.*;
+          import java.nio.charset.StandardCharsets;
+          import java.nio.file.*;
+          import java.security.*;
+          import java.util.*;
+
+          public class SigningPreflight {
+            static final class CheckFailed extends Error {
+              final int code;
+              CheckFailed(int code) { this.code = code; }
+            }
+            static void fail(String message, int code) {
+              System.err.println("::error::" + message);
+              throw new CheckFailed(code);
+            }
+            static String required(String name) {
+              String v = System.getenv(name);
+              if (v == null || v.isEmpty()) fail(name + " is missing", 2);
+              return v;
+            }
+            static Properties read(byte[] data) throws IOException {
+              Properties p = new Properties();
+              p.load(new ByteArrayInputStream(data));
+              return p;
+            }
+            public static void main(String[] args) {
+              try { verify(); } catch (CheckFailed failure) { System.exit(failure.code); }
+            }
+            static void verify() {
+              String storePassword = required("ANDROID_KEYSTORE_PASSWORD");
+              String keyPassword = required("ANDROID_KEY_PASSWORD");
+              String alias = required("ANDROID_KEY_ALIAS");
+              byte[] bytes = null;
+              Path file = null;
+              int result = 0;
+              try {
+                try {
+                  bytes = Base64.getDecoder().decode(required("ANDROID_KEYSTORE_BASE64").replaceAll("\\s", ""));
+                  if (bytes.length == 0) throw new IllegalArgumentException();
+                  file = Files.createTempFile("android-signing-", ".keystore");
+                  Files.write(file, bytes);
+                  System.out.println("PASS: keystore Base64 decoded");
+                } catch (Exception e) { fail("Keystore Base64 or temporary file invalid", 3); }
+                KeyStore ks = null;
+                try {
+                  ks = KeyStore.getInstance(file.toFile(), storePassword.toCharArray());
+                  System.out.println("PASS: keystore opens with stored password");
+                } catch (Exception e) { fail("Cannot open keystore with stored store password", 4); }
+                try {
+                  if (!ks.isKeyEntry(alias)) fail("Stored alias does not identify a key entry", 5);
+                  System.out.println("PASS: alias identifies a key entry");
+                } catch (KeyStoreException e) { fail("Cannot inspect key entry", 5); }
+                try {
+                  if (!(ks.getKey(alias, keyPassword.toCharArray()) instanceof PrivateKey))
+                    fail("Alias is not a private signing key", 6);
+                  System.out.println("PASS: stored private key password unlocks existing signing key");
+                } catch (GeneralSecurityException e) {
+                  // Never emit exception text, key data, aliases, or passwords.
+                  System.err.println("::error::Stored private key password cannot unlock existing signing key");
+                  result = 7;
+                }
+                Properties expected = new Properties();
+                expected.setProperty("storePassword", storePassword);
+                expected.setProperty("keyPassword", keyPassword);
+                expected.setProperty("keyAlias", alias);
+                expected.setProperty("storeFile", "../keystore/upload-keystore.jks");
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                expected.store(out, null);
+                if (!expected.equals(read(out.toByteArray()))) fail("Safe Java properties round-trip failed", 8);
+                System.out.println("PASS: safe Java properties round-trip");
+                // Model the old raw properties encoding, without executing any secret as shell syntax.
+                try {
+                  String old = "storePassword=" + storePassword + "\nkeyPassword=" + keyPassword
+                    + "\nkeyAlias=" + alias + "\nstoreFile=../keystore/upload-keystore.jks\n";
+                  Properties legacy = read(old.getBytes(StandardCharsets.UTF_8));
+                  for (String name : List.of("storePassword", "keyPassword", "keyAlias")) {
+                    if (!Objects.equals(expected.getProperty(name), legacy.getProperty(name)))
+                      System.out.println("::warning::Legacy raw properties changes " + name);
+                    else System.out.println("PASS: legacy raw properties preserves " + name);
+                  }
+                } catch (IllegalArgumentException e) {
+                  System.out.println("::warning::Legacy raw properties cannot be parsed safely");
+                }
+              } catch (Exception e) { fail("Unexpected verifier failure (details suppressed)", 9); }
+              finally {
+                if (bytes != null) Arrays.fill(bytes, (byte) 0);
+                if (file != null) try { Files.deleteIfExists(file); } catch (IOException ignored) {}
+              }
+              if (result != 0) System.exit(result);
+            }
+          }
+          JAVA
+          javac SigningPreflight.java
+          export ANDROID_KEYSTORE_PASSWORD='fixture-store-password'
+          export ANDROID_KEY_PASSWORD=' fixture-$key\path"é'
+          export ANDROID_KEY_ALIAS=fixture
+          keytool -genkeypair -storetype JKS -keystore fixture.jks -storepass:env ANDROID_KEYSTORE_PASSWORD -keypass:env ANDROID_KEY_PASSWORD -alias fixture -keyalg RSA -keysize 2048 -validity 1 -dname CN=Fixture -noprompt >/dev/null 2>&1
+          export ANDROID_KEYSTORE_BASE64="$(base64 -w 0 fixture.jks)"
+          java -cp "$RUNNER_TEMP" SigningPreflight
+          export ANDROID_KEY_PASSWORD='deliberately-wrong-fixture'
+          set +e
+          java -cp "$RUNNER_TEMP" SigningPreflight >/dev/null 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -ne 7 ]; then
+            echo '::error::Verifier did not reject dummy private-key password correctly'
+            exit 1
+          fi
+          rm -f fixture.jks
+          echo 'PASS: correct and incorrect disposable private-key passwords distinguished'
+      - name: Verify configured GitHub signing secrets (no build or upload)
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          java -cp "$RUNNER_TEMP" SigningPreflight
