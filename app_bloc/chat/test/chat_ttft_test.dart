@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show sleep;
 import 'dart:typed_data';
 
 import 'package:app_agent/app_agent.dart';
@@ -17,6 +18,9 @@ void main() {
         () async {
       final fixture = _Fixture();
       addTearDown(fixture.close);
+      // The runtime starts after send but before the repository starts its
+      // clock. Bound TTFT with both clocks, including any cold-start delay.
+      final sinceSend = Stopwatch()..start();
       await fixture.start(const ChatSendMessage(content: 'hello'));
       fixture.repository.controller.add(const ChatTextChunk(''));
       fixture.repository.controller.add(const ChatThinkingChunk(''));
@@ -26,15 +30,17 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 30));
       final beforeChunk = fixture.repository.clock.elapsed;
       fixture.repository.controller.add(firstChunk);
-      final queueDelay = Stopwatch()..start();
-      while (queueDelay.elapsedMilliseconds < 150) {}
+      final afterChunk = sinceSend.elapsed;
+      // Hold the event loop after synchronous delivery, before Bloc processing.
+      const queueDelay = Duration(milliseconds: 150);
+      sleep(queueDelay);
       await _flush();
       final firstInfo = fixture.assistant.responseInfo!;
       expect(firstInfo.timeToFirstToken, isNotNull);
       expect(firstInfo.timeToFirstToken!, greaterThanOrEqualTo(beforeChunk));
-      expect(firstInfo.timeToFirstToken!,
-          lessThan(beforeChunk + const Duration(milliseconds: 100)));
-      expect(firstInfo.duration, greaterThan(firstInfo.timeToFirstToken!));
+      expect(firstInfo.timeToFirstToken!, lessThanOrEqualTo(afterChunk));
+      expect(firstInfo.duration - firstInfo.timeToFirstToken!,
+          greaterThanOrEqualTo(queueDelay));
 
       fixture.repository.controller.add(const ChatTextChunk('answer'));
       fixture.repository.controller.add(const ChatThinkingChunk('thought'));
