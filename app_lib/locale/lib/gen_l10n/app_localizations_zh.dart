@@ -2583,6 +2583,124 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get knowledgeScopeChanged => '账号或存储已变更。请核对原凭据，或另建连接。';
+
+  @override
+  String get backendAccount => '账户与云服务';
+
+  @override
+  String get backendIntro =>
+      '连接可信的 GSMLG 服务器即可使用云端模型，并可选择云端 WHOIS 查询。本地工具无需登录。';
+
+  @override
+  String get backendEmail => '电子邮箱';
+
+  @override
+  String get backendPassword => '密码';
+
+  @override
+  String get backendDevice => '设备名称';
+
+  @override
+  String get backendLogin => '登录';
+
+  @override
+  String get backendRegister => '注册账户';
+
+  @override
+  String get backendLogout => '退出登录';
+
+  @override
+  String get backendShowPassword => '切换密码可见性';
+
+  @override
+  String get backendUnauthorized => '请检查邮箱和密码，或重新登录。';
+
+  @override
+  String get backendInvalid => '请检查填写的信息后重试。';
+
+  @override
+  String get backendRegistrationDisabled => '此服务器未开放注册，请使用已有账户登录。';
+
+  @override
+  String get backendRateLimited => '请求过于频繁，请稍后重试。';
+
+  @override
+  String get backendUnavailable => '无法加载账户。请检查服务器和网络后重试。';
+
+  @override
+  String get backendLogoutFailed => '未能确认服务器已注销此会话。如有需要，请从其他会话撤销该设备。';
+
+  @override
+  String get backendOrigin => '请输入服务器的 HTTPS 地址，不含路径。';
+
+  @override
+  String get backendPasswordRule => '至少 8 个字符，最多 72 个 UTF-8 字节。';
+
+  @override
+  String get backendIncomplete => '部分数据未能刷新，请稍后重试。';
+
+  @override
+  String get backendServices => '可用服务';
+
+  @override
+  String get backendWhois => '云端 WHOIS';
+
+  @override
+  String get backendWhoisHelp => '将工具箱的查询发送至此服务器。关闭后直接使用 TCP 查询。';
+
+  @override
+  String get backendRequests => '累计请求';
+
+  @override
+  String get backendTokens => '累计 Token';
+
+  @override
+  String get backendRpm => '每分钟请求上限';
+
+  @override
+  String get backendRpd => '每日请求上限';
+
+  @override
+  String get backendModelsHelp => '打开 Agent 设置，为每个 Agent 选择模型。';
+
+  @override
+  String get backendDevices => '已登录设备';
+
+  @override
+  String get backendRevoke => '撤销设备授权';
+
+  @override
+  String get backendRevokeConfirm => '该设备将失去访问权限，需重新登录。';
+
+  @override
+  String get backendDeviceFailure => '设备操作失败，请刷新后重试。';
+
+  @override
+  String get backendDns => 'DNS 记录';
+
+  @override
+  String get backendIP => 'IP 地理位置';
+
+  @override
+  String get backendOcr => '图片文字识别';
+
+  @override
+  String get backendSend => '发送至服务器';
+
+  @override
+  String get backendImage => '选择 PNG 或 JPEG 图片，最大 3 MiB';
+
+  @override
+  String get backendUploadNotice => '点击发送后，图片及其元数据将提交给此服务器和上游 AI 服务。';
+
+  @override
+  String get backendEmpty => '未找到结果';
+
+  @override
+  String get backendToolFailure => '请求失败，请检查输入、权限和网络连接。';
+
+  @override
+  String get backendRecordType => '记录类型';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -4264,6 +4382,124 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get knowledgeScopeChanged => '账号或存储已变更。请核对原凭据，或另建连接。';
+
+  @override
+  String get backendAccount => '账户与云服务';
+
+  @override
+  String get backendIntro =>
+      '连接可信的 GSMLG 服务器即可使用云端模型，并可选择云端 WHOIS 查询。本地工具无需登录。';
+
+  @override
+  String get backendEmail => '电子邮箱';
+
+  @override
+  String get backendPassword => '密码';
+
+  @override
+  String get backendDevice => '设备名称';
+
+  @override
+  String get backendLogin => '登录';
+
+  @override
+  String get backendRegister => '注册账户';
+
+  @override
+  String get backendLogout => '退出登录';
+
+  @override
+  String get backendShowPassword => '切换密码可见性';
+
+  @override
+  String get backendUnauthorized => '请检查邮箱和密码，或重新登录。';
+
+  @override
+  String get backendInvalid => '请检查填写的信息后重试。';
+
+  @override
+  String get backendRegistrationDisabled => '此服务器未开放注册，请使用已有账户登录。';
+
+  @override
+  String get backendRateLimited => '请求过于频繁，请稍后重试。';
+
+  @override
+  String get backendUnavailable => '无法加载账户。请检查服务器和网络后重试。';
+
+  @override
+  String get backendLogoutFailed => '未能确认服务器已注销此会话。如有需要，请从其他会话撤销该设备。';
+
+  @override
+  String get backendOrigin => '请输入服务器的 HTTPS 地址，不含路径。';
+
+  @override
+  String get backendPasswordRule => '至少 8 个字符，最多 72 个 UTF-8 字节。';
+
+  @override
+  String get backendIncomplete => '部分数据未能刷新，请稍后重试。';
+
+  @override
+  String get backendServices => '可用服务';
+
+  @override
+  String get backendWhois => '云端 WHOIS';
+
+  @override
+  String get backendWhoisHelp => '将工具箱的查询发送至此服务器。关闭后直接使用 TCP 查询。';
+
+  @override
+  String get backendRequests => '累计请求';
+
+  @override
+  String get backendTokens => '累计 Token';
+
+  @override
+  String get backendRpm => '每分钟请求上限';
+
+  @override
+  String get backendRpd => '每日请求上限';
+
+  @override
+  String get backendModelsHelp => '打开 Agent 设置，为每个 Agent 选择模型。';
+
+  @override
+  String get backendDevices => '已登录设备';
+
+  @override
+  String get backendRevoke => '撤销设备授权';
+
+  @override
+  String get backendRevokeConfirm => '该设备将失去访问权限，需重新登录。';
+
+  @override
+  String get backendDeviceFailure => '设备操作失败，请刷新后重试。';
+
+  @override
+  String get backendDns => 'DNS 记录';
+
+  @override
+  String get backendIP => 'IP 地理位置';
+
+  @override
+  String get backendOcr => '图片文字识别';
+
+  @override
+  String get backendSend => '发送至服务器';
+
+  @override
+  String get backendImage => '选择 PNG 或 JPEG 图片，最大 3 MiB';
+
+  @override
+  String get backendUploadNotice => '点击发送后，图片及其元数据将提交给此服务器和上游 AI 服务。';
+
+  @override
+  String get backendEmpty => '未找到结果';
+
+  @override
+  String get backendToolFailure => '请求失败，请检查输入、权限和网络连接。';
+
+  @override
+  String get backendRecordType => '记录类型';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5778,4 +6014,122 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get knowledgeScopeChanged => '帳號或儲存位置已變更。請核對原認證資料，或另建連線。';
+
+  @override
+  String get backendAccount => '帳號與雲端服務';
+
+  @override
+  String get backendIntro =>
+      '連線到可信任的 GSMLG 伺服器即可使用雲端模型，並可選擇雲端 WHOIS 查詢。本機工具無需登入。';
+
+  @override
+  String get backendEmail => '電子郵件';
+
+  @override
+  String get backendPassword => '密碼';
+
+  @override
+  String get backendDevice => '裝置名稱';
+
+  @override
+  String get backendLogin => '登入';
+
+  @override
+  String get backendRegister => '建立帳號';
+
+  @override
+  String get backendLogout => '登出';
+
+  @override
+  String get backendShowPassword => '切換密碼可見性';
+
+  @override
+  String get backendUnauthorized => '請檢查信箱和密碼，或重新登入。';
+
+  @override
+  String get backendInvalid => '請檢查填寫的資訊後重試。';
+
+  @override
+  String get backendRegistrationDisabled => '此伺服器未開放註冊，請使用現有帳號登入。';
+
+  @override
+  String get backendRateLimited => '請求過於頻繁，請稍後重試。';
+
+  @override
+  String get backendUnavailable => '無法載入帳號。請檢查伺服器和網路後重試。';
+
+  @override
+  String get backendLogoutFailed => '未能確認伺服器已登出此工作階段。如有需要，請從其他工作階段撤銷此裝置。';
+
+  @override
+  String get backendOrigin => '請輸入伺服器的 HTTPS 網址，不含路徑。';
+
+  @override
+  String get backendPasswordRule => '至少 8 個字元，最多 72 個 UTF-8 位元組。';
+
+  @override
+  String get backendIncomplete => '部分資料未能重新整理，請稍後重試。';
+
+  @override
+  String get backendServices => '可用服務';
+
+  @override
+  String get backendWhois => '雲端 WHOIS';
+
+  @override
+  String get backendWhoisHelp => '將工具箱的查詢傳送至此伺服器。關閉後直接使用 TCP 查詢。';
+
+  @override
+  String get backendRequests => '累計請求';
+
+  @override
+  String get backendTokens => '累計 Token';
+
+  @override
+  String get backendRpm => '每分鐘請求上限';
+
+  @override
+  String get backendRpd => '每日請求上限';
+
+  @override
+  String get backendModelsHelp => '開啟 Agent 設定，為每個 Agent 選擇模型。';
+
+  @override
+  String get backendDevices => '已登入裝置';
+
+  @override
+  String get backendRevoke => '撤銷裝置授權';
+
+  @override
+  String get backendRevokeConfirm => '此裝置將失去存取權限，需重新登入。';
+
+  @override
+  String get backendDeviceFailure => '裝置操作失敗，請重新整理後再試。';
+
+  @override
+  String get backendDns => 'DNS 記錄';
+
+  @override
+  String get backendIP => 'IP 地理位置';
+
+  @override
+  String get backendOcr => '圖片文字辨識';
+
+  @override
+  String get backendSend => '傳送至伺服器';
+
+  @override
+  String get backendImage => '選取 PNG 或 JPEG 圖片，最大 3 MiB';
+
+  @override
+  String get backendUploadNotice => '按下傳送後，圖片及其中繼資料將提交給此伺服器及上游 AI 服務。';
+
+  @override
+  String get backendEmpty => '找不到結果';
+
+  @override
+  String get backendToolFailure => '請求失敗，請檢查輸入、權限和網路連線。';
+
+  @override
+  String get backendRecordType => '記錄類型';
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app_agent/app_agent.dart';
 import 'package:app_locale/app_locale.dart';
+import 'package:auth_bloc/auth_bloc.dart';
 import 'package:chat_bloc/chat_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -352,6 +353,8 @@ String agentModelLabel(BuildContext context, ModelConfig config) {
           ? (GemmaModelInfo.findById(config.localModelId!)?.displayName ??
                 config.localModelId!)
           : context.l10n.agentModelSelectLocal,
+    ChatInferenceMode.remote when config.backendAccountId != null =>
+      'GSMLG Backend · ${config.remoteModel}',
     ChatInferenceMode.remote =>
       '${config.remoteProvider.displayName} · '
           '${config.remoteApiType.displayName} · ${config.remoteModel}',
@@ -398,6 +401,9 @@ ModelConfig applyModelChoice(ModelConfig base, AgentModelChoice choice) {
     remoteAuthType: config.remoteAuthType,
     remoteAuthHeaderName: config.remoteAuthHeaderName,
     clearRemoteAuthHeaderName: config.remoteAuthHeaderName == null,
+    remoteStreamingEnabled: config.backendAccountId == null
+        ? base.remoteStreamingEnabled
+        : true,
     managedRemoteId: config.managedRemoteId,
     clearManagedRemote: config.managedRemoteId == null,
   );
@@ -450,6 +456,23 @@ List<AgentModelChoice> _configuredRemoteModels(BuildContext context) {
       preferences.getStringList('remote_model_provider_profiles') ??
       const <String>[];
   final choices = <AgentModelChoice>[];
+  final profile = BackendProfile.read(preferences);
+  if (profile != null) {
+    for (final model in profile.models) {
+      choices.add(
+        AgentModelChoice(
+          title: model,
+          subtitle: 'GSMLG Backend',
+          icon: Icons.cloud_queue,
+          config: ModelConfig.gsmlgBackend(
+            apiBaseUrl: profile.apiBaseUrl,
+            accountId: profile.accountId,
+            model: model,
+          ),
+        ),
+      );
+    }
+  }
   final backplane = BackplaneSettingsBloc.readSettings(preferences);
   for (final model in backplane.models) {
     choices.add(

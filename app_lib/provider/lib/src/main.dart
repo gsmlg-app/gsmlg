@@ -114,6 +114,10 @@ class MainProvider extends StatelessWidget {
         RepositoryProvider<IsolateHub>.value(value: hub),
         RepositoryProvider<LogStore>.value(value: logStore),
         RepositoryProvider<VaultRepository>(create: (context) => vault),
+        RepositoryProvider<BackendSession>(
+          create: (_) => BackendSession(sharedPrefs, vault),
+          dispose: (session) => session.close(),
+        ),
         RepositoryProvider<KnowledgeRepository>(
           lazy: false,
           create: (_) =>
@@ -128,8 +132,11 @@ class MainProvider extends StatelessWidget {
               LocalModelAccess.forResource(context.read<GemmaRepository>()),
         ),
         RepositoryProvider<RemoteLlmRepository>(
-          create: (context) =>
-              RemoteLlmRepository(secrets: VaultSecretReader(vault)),
+          create: (context) => RemoteLlmRepository(
+            secrets: VaultSecretReader(vault),
+            backendToken: context.read<BackendSession>().tokenFor,
+          ),
+          dispose: (repository) => repository.dispose(),
         ),
         RepositoryProvider<BackplaneServiceRepository>(
           create: (context) => BackplaneServiceRepository(
@@ -205,6 +212,7 @@ class MainProvider extends StatelessWidget {
                 logIngest: logIngest?.call(),
                 logIngestChanges: logIngestChanges,
                 mcpProfiles: _remoteMcpProfiles,
+                backendToken: context.read<BackendSession>().tokenFor,
               )..start(
                 desktopHost:
                     !kIsWeb &&
@@ -257,8 +265,15 @@ class MainProvider extends StatelessWidget {
             create: (context) =>
                 KnowledgeBloc(repository: context.read<KnowledgeRepository>()),
           ),
-          BlocProvider<AuthBloc>(create: (context) => AuthBloc()),
-          BlocProvider<WhoisBloc>(create: (context) => WhoisBloc(database)),
+          BlocProvider<AuthBloc>(
+            create: (context) => AuthBloc(context.read<BackendSession>()),
+          ),
+          BlocProvider<WhoisBloc>(
+            create: (context) => WhoisBloc(
+              database,
+              cloudLookup: context.read<BackendSession>().cloudLookup,
+            ),
+          ),
           BlocProvider<WhoisHistoryBloc>(
             create: (context) => WhoisHistoryBloc(database),
           ),

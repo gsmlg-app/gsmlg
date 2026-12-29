@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gsmlg/screens/agents/agents_screen.dart';
 import 'package:gsmlg/screens/app/error_screen.dart';
 import 'package:gsmlg/screens/app/splash_screen.dart';
 import 'package:gsmlg/screens/chat/chat_routes.dart';
@@ -57,7 +58,7 @@ class AppRouter {
         return NoTransitionPage<void>(
           key: state.pageKey,
           restorationId: state.pageKey.value,
-          child: const AuthScreen(),
+          child: const AuthScreen(agentsRoute: AgentsScreen.name),
         );
       },
     ),

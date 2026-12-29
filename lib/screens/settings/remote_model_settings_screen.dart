@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gsmlg/destination.dart';
+import 'package:gsmlg/screens/sign/auth_screen.dart';
 import 'package:gsmlg/screens/settings/account_screen.dart';
 import 'package:gsmlg/screens/settings/backplane_settings_screen.dart';
 import 'package:gsmlg/screens/settings/settings_screen.dart';
@@ -86,6 +87,17 @@ class _RemoteModelSettingsScreenState extends State<RemoteModelSettingsScreen> {
                             state.config,
                             provider,
                           ),
+                        SettingsSection(
+                          title: const Text('GSMLG Backend'),
+                          tiles: [
+                            SettingsTile.navigation(
+                              leading: const Icon(Icons.cloud_outlined),
+                              title: Text(context.l10n.backendAccount),
+                              onPressed: (_) =>
+                                  context.pushNamed(AuthScreen.name),
+                            ),
+                          ],
+                        ),
                         _buildBackplaneSection(context),
                         SettingsSection(
                           title: const Text('Accounts'),

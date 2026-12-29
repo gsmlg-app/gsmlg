@@ -7,6 +7,9 @@ environment:
 resolution: workspace
 
 dependencies:
+  app_secure_storage: any
+  gsmlg_backend: any
+  shared_preferences: ^2.5.6
   bloc: ^9.2.1
   equatable: ^3.0.0
   flutter:

@@ -347,6 +347,13 @@ class AgentServicesClient
     for (final z in v as List) DnsZoneTableData.fromJson(_json(z)),
   ];
 
+  Future<String> backendToken(String apiBaseUrl, String accountId) async =>
+      await _call(opBackendToken, {
+            'apiBaseUrl': apiBaseUrl,
+            'accountId': accountId,
+          })
+          as String;
+
   @override
   Future<String?> read(String key) async =>
       await _call(opSecretsRead, {

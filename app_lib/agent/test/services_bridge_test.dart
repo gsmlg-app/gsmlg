@@ -236,6 +236,45 @@ void main() {
   setUp(() async => f = await _Fixture.create());
   tearDown(() => f.dispose());
 
+  test(
+    'only live runs with a matching model can request backend access',
+    () async {
+      const target = ('https://backend.example/api/v1', 'alice');
+      var accesses = 0;
+      final server = AgentServicesServer(
+        secrets: VaultSecretReader(_MemoryVault()),
+        data: DatabaseToolDataSource(f.database),
+        localLlm: _FakeLocalLlm(),
+        backendToken: (url, account) async {
+          accesses++;
+          return 'ephemeral';
+        },
+      );
+      addTearDown(server.close);
+      final client = AgentServicesClient(
+        server.bindRun('run', 'agent', 'session', backendTargets: {target}),
+      );
+      addTearDown(client.close);
+      final unbound = AgentServicesClient(server.port);
+      addTearDown(unbound.close);
+      await expectLater(
+        unbound.backendToken(target.$1, target.$2),
+        throwsA(isA<RemoteAgentError>()),
+      );
+      await expectLater(
+        client.backendToken(target.$1, 'other'),
+        throwsA(isA<RemoteAgentError>()),
+      );
+      await expectLater(
+        client.backendToken('https://other.example', target.$2),
+        throwsA(isA<RemoteAgentError>()),
+      );
+      expect(accesses, 0);
+      expect(await client.backendToken(target.$1, target.$2), 'ephemeral');
+      expect(accesses, 1);
+    },
+  );
+
   test('isolate snapshot and delta preserve the host revision guard', () async {
     final q = await f.run('checkpoints');
     addTearDown(q.close);

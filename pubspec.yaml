@@ -39,6 +39,7 @@ workspace:
   - app_lib/knowledge
   - app_bloc/knowledge
   - app_api/gao_knowledge
+  - app_api/gsmlg_backend
   - app_lib/theme
   - app_lib/locale
   - app_lib/provider
@@ -182,6 +183,7 @@ dependencies:
   cloudflare_dns: any
   route53: any
   gao_knowledge_api: any
+  gsmlg_backend: any
   github_api: any
   vultr_api: any
   openai_compatible: any

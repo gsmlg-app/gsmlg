@@ -17,6 +17,7 @@ import 'package:gsmlg/screens/service/gao_knowledge/gao_knowledge_screen.dart';
 import 'package:gsmlg/screens/settings/gao_knowledge_settings_screen.dart';
 import 'package:gsmlg/screens/settings/settings_routes.dart';
 import 'package:gsmlg/screens/settings/settings_screen.dart';
+import 'package:gsmlg/screens/sign/auth_screen.dart';
 import 'package:knowledge_bloc/knowledge_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:theme_bloc/theme_bloc.dart';
@@ -176,13 +177,29 @@ void main() {
             .cast<SettingsTile>()
             .map((tile) => (tile.title as Text).data)
             .toList(),
-        ['Service Accounts', 'Backplane', 'GaoKnowledge'],
+        ['GSMLG Backend', 'Service Accounts', 'Backplane', 'GaoKnowledge'],
       );
 
       await tester.tap(find.text('Backplane').first);
       await tester.pumpAndSettle();
 
       expect(find.text('Backplane route'), findsOneWidget);
+    });
+
+    testWidgets('opens the GSMLG Backend account screen', (tester) async {
+      await _pumpScreen(
+        tester,
+        sharedPreferences: sharedPreferences,
+        toolExecutor: toolExecutor,
+        themeBloc: themeBloc,
+        accountsBloc: accountsBloc,
+        chatSettingsBloc: chatSettingsBloc,
+        gemmaModelBloc: gemmaModelBloc,
+        audioSettingsBloc: audioSettingsBloc,
+      );
+      await tester.tap(find.text('GSMLG Backend'));
+      await tester.pumpAndSettle();
+      expect(find.text('Backend route'), findsOneWidget);
     });
 
     testWidgets('opens GaoKnowledge from Account', (tester) async {
@@ -403,6 +420,11 @@ Future<void> _pumpScreen(
         path: SettingsScreen.path,
         name: SettingsScreen.name,
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: AuthScreen.path,
+        name: AuthScreen.name,
+        builder: (context, state) => const Text('Backend route'),
       ),
       GoRoute(
         path: '/test/account',

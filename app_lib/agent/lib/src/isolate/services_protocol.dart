@@ -14,6 +14,7 @@ const opReadSkill = 'skills.read';
 const opWorkspaceContext = 'workspace.context';
 const opWorkspaceExecute = 'workspace.execute';
 const opSecretsRead = 'secrets.read';
+const opBackendToken = 'backend.modelToken';
 const opListDnsZones = 'data.listDnsZones';
 const opFindDnsZones = 'data.findDnsZones';
 const opServiceAccountById = 'data.serviceAccountById';

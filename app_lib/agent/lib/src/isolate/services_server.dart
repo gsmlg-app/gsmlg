@@ -39,6 +39,7 @@ class AgentServicesServer {
     AgentSessionStore? sessionStore,
     this.workspaces,
     this.journal,
+    this.backendToken,
   }) : _secrets = secrets,
        _data = data,
        _localLlm = localLlm,
@@ -53,6 +54,7 @@ class AgentServicesServer {
   final _mcpRequests =
       <(SendPort, int), ({String runId, CancelToken cancel})>{};
   final InvocationJournal? journal;
+  final Future<String> Function(String, String)? backendToken;
   ChildRunService? children;
   AgentScheduler? scheduler;
   final AgentWorkspaceRepository? workspaces;
@@ -84,6 +86,7 @@ class AgentServicesServer {
     List<String> Function()? mcpProfiles,
     String userPrompt = '',
     Set<int> modelAccounts = const {},
+    Set<(String, String)> backendTargets = const {},
     int? ownerEpoch,
   }) {
     if (_closed || _runPorts.containsKey(runId)) {
@@ -96,6 +99,7 @@ class AgentServicesServer {
       allowedTools,
       userPrompt,
       Set.unmodifiable(modelAccounts),
+      Set.unmodifiable(backendTargets),
     );
     port.listen((raw) async {
       if (raw is! Map || !identical(_runPorts[runId], port)) return;
@@ -275,6 +279,7 @@ class AgentServicesServer {
     if (!bound &&
         (journal != null ||
             op == opSessionSaveCancelledPartial ||
+            op == opBackendToken ||
             op == opMcpCall ||
             op == opMcpDiscover ||
             op == opScheduleOperation ||
@@ -806,6 +811,21 @@ class AgentServicesServer {
             }
           },
         );
+      case opBackendToken:
+        final runId = a['runId'] as String;
+        final binding = _mcpBindings[runId];
+        final target = (a['apiBaseUrl'] as String, a['accountId'] as String);
+        final resolve = backendToken;
+        if (binding == null ||
+            !binding.backendTargets.contains(target) ||
+            resolve == null) {
+          throw StateError('Backend model outside run scope');
+        }
+        final token = await resolve(target.$1, target.$2);
+        if (!identical(binding, _mcpBindings[runId])) {
+          throw StateError('Run binding has ended');
+        }
+        return token;
       case opSecretsRead:
         final key = a['key'] as String;
         final runId = a['runId'] as String?;
@@ -1053,8 +1073,10 @@ class _RunMcpBinding {
     this.allowedTools,
     this.userPrompt,
     this.modelAccounts,
+    this.backendTargets,
   );
   final Set<int> modelAccounts;
+  final Set<(String, String)> backendTargets;
   final String userPrompt;
   String? skillId;
   final List<String> Function()? profiles;

@@ -703,6 +703,7 @@ class ModelConfig extends Equatable {
     remoteApiType.name,
     remoteProvider.name,
     remoteAccountId,
+    if (backendAccountId != null) managedRemoteId,
     remoteBaseUrl,
     backend.name,
   ].join('|');
@@ -832,9 +833,35 @@ class ModelConfig extends Equatable {
     };
   }
 
+  static const _backendPrefix = 'gsmlg_backend:';
+
+  /// Public account identifier, never a token. Preserved in AgentDefinition.
+  String? get backendAccountId {
+    final id = managedRemoteId;
+    return id != null && id.startsWith(_backendPrefix)
+        ? id.substring(_backendPrefix.length)
+        : null;
+  }
+
+  factory ModelConfig.gsmlgBackend({
+    required String apiBaseUrl,
+    required String accountId,
+    required String model,
+  }) => ModelConfig.platformDefaultConfig.copyWith(
+    inferenceMode: ChatInferenceMode.remote,
+    remoteProvider: RemoteLlmProvider.openAiCompatible,
+    remoteApiType: RemoteLlmApiType.openAiChatCompletions,
+    remoteBaseUrl: apiBaseUrl,
+    remoteModel: model,
+    remoteAuthType: RemoteAuthType.bearerToken,
+    managedRemoteId: '$_backendPrefix$accountId',
+  );
+
   /// Whether enough non-secret remote settings are present.
   bool get isRemoteConfigured {
-    return (remoteAccountId != null || remoteUsesDummyToken) &&
+    return (remoteAccountId != null ||
+            remoteUsesDummyToken ||
+            (backendAccountId?.isNotEmpty ?? false)) &&
         remoteBaseUrl.trim().isNotEmpty &&
         remoteModel.trim().isNotEmpty;
   }

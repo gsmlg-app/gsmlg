@@ -11,7 +11,9 @@ import 'package:duskmoon_theme/duskmoon_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gsmlg/core/usage/menu_navigation.dart';
+import 'package:go_router/go_router.dart';
 import 'package:gsmlg/destination.dart';
+import 'package:gsmlg/screens/sign/auth_screen.dart';
 import 'package:gsmlg/screens/agents/agents_screen.dart';
 import 'package:gsmlg/screens/settings/secrethub_agent/secrethub_agent_settings_screen.dart';
 import 'package:gsmlg/screens/settings/accent_color_settings_screen.dart';
@@ -89,6 +91,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         SettingsSection(
                           title: Text(context.l10n.account),
                           tiles: <SettingsTile>[
+                            SettingsTile.navigation(
+                              leading: const Icon(Icons.cloud_outlined),
+                              title: const Text('GSMLG Backend'),
+                              onPressed: (context) =>
+                                  context.pushNamed(AuthScreen.name),
+                            ),
                             SettingsTile.navigation(
                               leading: const Icon(Icons.manage_accounts),
                               title: const Text('Service Accounts'),

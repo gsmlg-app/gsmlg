@@ -150,6 +150,7 @@ class AgentWorker extends Worker<Object?> with WorkerMetricsMixin<Object?> {
     final config = start.modelConfig;
     final services = AgentServicesClient(start.servicesPort!);
     final remote = RemoteLlmRepository(
+      backendToken: services.backendToken,
       secrets: _RunSecrets(
         key: config.remoteAccountId == null
             ? null

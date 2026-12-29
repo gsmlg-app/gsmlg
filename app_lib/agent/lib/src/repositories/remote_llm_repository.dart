@@ -21,6 +21,7 @@ class RemoteLlmRepository {
     SecretReader? secrets,
     VaultRepository? vault,
     http.Client? client,
+    this.backendToken,
   }) : _secrets =
            secrets ??
            VaultSecretReader(
@@ -29,6 +30,9 @@ class RemoteLlmRepository {
        _client = LoggingHttpClient(client ?? http.Client()),
        _ownsClient = client == null;
 
+  /// Only for a managed model, scoped to its exact endpoint and identity.
+  final Future<String> Function(String apiBaseUrl, String accountId)?
+  backendToken;
   final SecretReader _secrets;
   final http.Client _client;
   final bool _ownsClient;
@@ -57,6 +61,7 @@ class RemoteLlmRepository {
     ModelConfig config, {
     LogContext? context,
   }) {
+    if (config.backendAccountId != null) request.followRedirects = false;
     final customHeader = config.remoteAuthType == RemoteAuthType.customHeader
         ? config.remoteAuthHeaderName?.trim()
         : null;
@@ -73,6 +78,13 @@ class RemoteLlmRepository {
 
   /// Whether the configured account has an API key in secure storage.
   Future<bool> isReady(ModelConfig config) async {
+    if (config.backendAccountId != null) {
+      try {
+        return (await _apiKeyFor(config)).isNotEmpty;
+      } catch (_) {
+        return false;
+      }
+    }
     if (config.remoteUsesDummyToken && config.remoteBaseUrl.trim().isNotEmpty) {
       return true;
     }
@@ -323,6 +335,9 @@ class RemoteLlmRepository {
         final decoded = jsonDecode(data);
         if (decoded is! Map<String, dynamic>) continue;
 
+        if (config.backendAccountId != null && decoded['error'] != null) {
+          throw const RemoteLlmException('GSMLG Backend stream failed.');
+        }
         final choices = decoded['choices'];
         if (choices is! List || choices.isEmpty) continue;
         final first = choices.first;
@@ -352,7 +367,10 @@ class RemoteLlmRepository {
           }
         }
 
-        if (finishReason == 'tool_calls' || finishReason == 'function_call') {
+        // The managed gateway commits a turn at [DONE]. Never dispatch a tool
+        // from a turn that may still terminate with an error or early EOF.
+        if (config.backendAccountId == null &&
+            (finishReason == 'tool_calls' || finishReason == 'function_call')) {
           for (final chunk in thinkTagParser.close()) {
             yield chunk;
           }
@@ -361,6 +379,9 @@ class RemoteLlmRepository {
           }
           return;
         }
+      }
+      if (config.backendAccountId != null && !abort.isCompleted) {
+        throw const RemoteLlmException('GSMLG Backend stream ended early.');
       }
     } on http.RequestAbortedException {
       // A requested stop is normal completion, including when subscription
@@ -393,6 +414,18 @@ class RemoteLlmRepository {
   }
 
   Future<String> _apiKeyFor(ModelConfig config) async {
+    final account = config.backendAccountId;
+    if (account != null) {
+      final token = backendToken;
+      if (account.isEmpty ||
+          token == null ||
+          config.remoteAccountId != null ||
+          config.remoteAuthType != RemoteAuthType.bearerToken ||
+          config.remoteApiType != RemoteLlmApiType.openAiChatCompletions) {
+        throw const RemoteLlmException('Invalid GSMLG Backend model.');
+      }
+      return token(config.remoteBaseUrl, account);
+    }
     if (config.remoteUsesDummyToken) {
       return 'dummy';
     }
@@ -516,6 +549,8 @@ class RemoteLlmRepository {
     List<Map<String, dynamic>> tools = const [],
   }) {
     final extra = <String, dynamic>{
+      if (config.backendAccountId != null && config.remoteStreamingEnabled)
+        'stream_options': {'include_usage': true},
       (config.remoteProvider == RemoteLlmProvider.openAi
               ? 'max_completion_tokens'
               : 'max_tokens'):
