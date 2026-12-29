@@ -113,10 +113,9 @@ class _BodyViewerState extends State<BodyViewer> {
             ),
           );
         }
-        final prettyJson =
-            widget.body!.length < 150000
-                ? const JsonEncoder.withIndent('  ').convert(parsed)
-                : widget.body!;
+        final prettyJson = widget.body!.length < 150000
+            ? const JsonEncoder.withIndent('  ').convert(parsed)
+            : widget.body!;
         return _renderTextContent(context, prettyJson);
       } on FormatException {
         // Fall through to plain text rendering.
@@ -184,12 +183,11 @@ class _BodyViewerState extends State<BodyViewer> {
   }
 
   int _estimateBase64Bytes(String base64String) {
-    final padding =
-        base64String.endsWith('==')
-            ? 2
-            : base64String.endsWith('=')
-            ? 1
-            : 0;
+    final padding = base64String.endsWith('==')
+        ? 2
+        : base64String.endsWith('=')
+        ? 1
+        : 0;
     return (base64String.length * 3 ~/ 4) - padding;
   }
 }

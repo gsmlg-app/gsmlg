@@ -4944,6 +4944,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Account or storage changed. Verify the original credentials or create a separate connection.'**
   String get knowledgeScopeChanged;
+
+  /// No description provided for @backendAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account and cloud services'**
+  String get backendAccount;
+
+  /// No description provided for @backendIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a trusted GSMLG server for AI models and optional WHOIS lookups. Local tools work without signing in.'**
+  String get backendIntro;
+
+  /// No description provided for @backendEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get backendEmail;
+
+  /// No description provided for @backendPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get backendPassword;
+
+  /// No description provided for @backendDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device name'**
+  String get backendDevice;
+
+  /// No description provided for @backendLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get backendLogin;
+
+  /// No description provided for @backendRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get backendRegister;
+
+  /// No description provided for @backendLogout.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get backendLogout;
+
+  /// No description provided for @backendShowPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle password visibility'**
+  String get backendShowPassword;
+
+  /// No description provided for @backendUnauthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email and password or sign in again.'**
+  String get backendUnauthorized;
+
+  /// No description provided for @backendInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the details and try again.'**
+  String get backendInvalid;
+
+  /// No description provided for @backendRegistrationDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This server does not allow new accounts. Sign in with an existing account.'**
+  String get backendRegistrationDisabled;
+
+  /// No description provided for @backendRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many requests. Try again later.'**
+  String get backendRateLimited;
+
+  /// No description provided for @backendUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load this account. Check the server and network, then retry.'**
+  String get backendUnavailable;
+
+  /// No description provided for @backendLogoutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not confirm sign-out on the server. Revoke this device from another session if needed.'**
+  String get backendLogoutFailed;
+
+  /// No description provided for @backendOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the server HTTPS URL without a path.'**
+  String get backendOrigin;
+
+  /// No description provided for @backendPasswordRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 8 characters and at most 72 UTF-8 bytes.'**
+  String get backendPasswordRule;
+
+  /// No description provided for @backendIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Some data could not be refreshed. Try again later.'**
+  String get backendIncomplete;
+
+  /// No description provided for @backendServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Available services'**
+  String get backendServices;
+
+  /// No description provided for @backendWhois.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud WHOIS'**
+  String get backendWhois;
+
+  /// No description provided for @backendWhoisHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Send toolbox queries to this server. Turn off for direct TCP lookups.'**
+  String get backendWhoisHelp;
+
+  /// No description provided for @backendRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Total requests'**
+  String get backendRequests;
+
+  /// No description provided for @backendTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Total tokens'**
+  String get backendTokens;
+
+  /// No description provided for @backendRpm.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests per minute'**
+  String get backendRpm;
+
+  /// No description provided for @backendRpd.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests per day'**
+  String get backendRpd;
+
+  /// No description provided for @backendModelsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Agents to select a model for each agent.'**
+  String get backendModelsHelp;
+
+  /// No description provided for @backendDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed-in devices'**
+  String get backendDevices;
+
+  /// No description provided for @backendRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke device'**
+  String get backendRevoke;
+
+  /// No description provided for @backendRevokeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'This device will lose access and must sign in again.'**
+  String get backendRevokeConfirm;
+
+  /// No description provided for @backendDeviceFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Device request failed. Refresh and try again.'**
+  String get backendDeviceFailure;
+
+  /// No description provided for @backendDns.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS records'**
+  String get backendDns;
+
+  /// No description provided for @backendIP.
+  ///
+  /// In en, this message translates to:
+  /// **'IP location'**
+  String get backendIP;
+
+  /// No description provided for @backendOcr.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract image text'**
+  String get backendOcr;
+
+  /// No description provided for @backendSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to server'**
+  String get backendSend;
+
+  /// No description provided for @backendImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Select PNG or JPEG · up to 3 MiB'**
+  String get backendImage;
+
+  /// No description provided for @backendUploadNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected image, including its metadata, goes to this server and its AI provider only when you press Send.'**
+  String get backendUploadNotice;
+
+  /// No description provided for @backendEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get backendEmpty;
+
+  /// No description provided for @backendToolFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Request failed. Check the input, permissions and connection.'**
+  String get backendToolFailure;
+
+  /// No description provided for @backendRecordType.
+  ///
+  /// In en, this message translates to:
+  /// **'Record type'**
+  String get backendRecordType;
 }
 
 class _AppLocalizationsDelegate

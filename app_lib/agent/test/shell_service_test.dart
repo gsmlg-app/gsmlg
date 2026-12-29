@@ -11,6 +11,53 @@ import 'package:terminal_hosts/terminal_hosts.dart';
 import 'package:test/test.dart';
 
 void main() {
+  group('ShellSession output after process exit', () {
+    late _DelayedPipes process;
+    late ShellSession session;
+
+    setUp(() async {
+      process = _DelayedPipes();
+      session = ShellSession(
+        sessionId: 'pipes',
+        runId: 'run',
+        command: 'fixture',
+        host: 'local',
+        isPty: false,
+        startedAt: DateTime.now(),
+        process: process,
+      );
+      process.exit.complete(0);
+      await process.exitCode;
+    });
+
+    tearDown(() async {
+      await process.out.close();
+      await process.err.close();
+    });
+
+    test('completion waits for stdout and stderr EOF', () async {
+      expect(session.isCompleted, isFalse);
+      process.out.add(utf8.encode('first'));
+      await process.out.close();
+      expect(session.isCompleted, isFalse);
+      process.err.add(utf8.encode(' last'));
+      await process.err.close();
+      expect(await session.done, 0);
+      expect(session.read()['output'], 'first last');
+    });
+
+    test(
+      'cleanup detaches inherited pipes without signalling a dead process',
+      () async {
+        expect(await session.terminate(), isTrue);
+        expect(process.out.hasListener, isFalse);
+        expect(process.err.hasListener, isFalse);
+        expect(await session.done, -1);
+        expect(session.exitCode, -1);
+      },
+    );
+  });
+
   group('ShellExecutionService', () {
     late ShellExecutionService service;
 
@@ -412,6 +459,21 @@ void main() {
       },
     );
   });
+}
+
+class _DelayedPipes implements Process {
+  final exit = Completer<int>();
+  final out = StreamController<List<int>>();
+  final err = StreamController<List<int>>();
+
+  @override
+  Future<int> get exitCode => exit.future;
+  @override
+  Stream<List<int>> get stdout => out.stream;
+  @override
+  Stream<List<int>> get stderr => err.stream;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeHost implements Host {

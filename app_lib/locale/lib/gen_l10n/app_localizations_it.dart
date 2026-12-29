@@ -2643,4 +2643,134 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get knowledgeScopeChanged =>
       'Account or storage changed. Verify the original credentials or create a separate connection.';
+
+  @override
+  String get backendAccount => 'Account and cloud services';
+
+  @override
+  String get backendIntro =>
+      'Connect a trusted GSMLG server for AI models and optional WHOIS lookups. Local tools work without signing in.';
+
+  @override
+  String get backendEmail => 'Email';
+
+  @override
+  String get backendPassword => 'Password';
+
+  @override
+  String get backendDevice => 'Device name';
+
+  @override
+  String get backendLogin => 'Sign in';
+
+  @override
+  String get backendRegister => 'Create account';
+
+  @override
+  String get backendLogout => 'Sign out';
+
+  @override
+  String get backendShowPassword => 'Toggle password visibility';
+
+  @override
+  String get backendUnauthorized =>
+      'Check your email and password or sign in again.';
+
+  @override
+  String get backendInvalid => 'Check the details and try again.';
+
+  @override
+  String get backendRegistrationDisabled =>
+      'This server does not allow new accounts. Sign in with an existing account.';
+
+  @override
+  String get backendRateLimited => 'Too many requests. Try again later.';
+
+  @override
+  String get backendUnavailable =>
+      'Unable to load this account. Check the server and network, then retry.';
+
+  @override
+  String get backendLogoutFailed =>
+      'Could not confirm sign-out on the server. Revoke this device from another session if needed.';
+
+  @override
+  String get backendOrigin => 'Enter the server HTTPS URL without a path.';
+
+  @override
+  String get backendPasswordRule =>
+      'Use at least 8 characters and at most 72 UTF-8 bytes.';
+
+  @override
+  String get backendIncomplete =>
+      'Some data could not be refreshed. Try again later.';
+
+  @override
+  String get backendServices => 'Available services';
+
+  @override
+  String get backendWhois => 'Cloud WHOIS';
+
+  @override
+  String get backendWhoisHelp =>
+      'Send toolbox queries to this server. Turn off for direct TCP lookups.';
+
+  @override
+  String get backendRequests => 'Total requests';
+
+  @override
+  String get backendTokens => 'Total tokens';
+
+  @override
+  String get backendRpm => 'Requests per minute';
+
+  @override
+  String get backendRpd => 'Requests per day';
+
+  @override
+  String get backendModelsHelp =>
+      'Open Agents to select a model for each agent.';
+
+  @override
+  String get backendDevices => 'Signed-in devices';
+
+  @override
+  String get backendRevoke => 'Revoke device';
+
+  @override
+  String get backendRevokeConfirm =>
+      'This device will lose access and must sign in again.';
+
+  @override
+  String get backendDeviceFailure =>
+      'Device request failed. Refresh and try again.';
+
+  @override
+  String get backendDns => 'DNS records';
+
+  @override
+  String get backendIP => 'IP location';
+
+  @override
+  String get backendOcr => 'Extract image text';
+
+  @override
+  String get backendSend => 'Send to server';
+
+  @override
+  String get backendImage => 'Select PNG or JPEG · up to 3 MiB';
+
+  @override
+  String get backendUploadNotice =>
+      'The selected image, including its metadata, goes to this server and its AI provider only when you press Send.';
+
+  @override
+  String get backendEmpty => 'No results';
+
+  @override
+  String get backendToolFailure =>
+      'Request failed. Check the input, permissions and connection.';
+
+  @override
+  String get backendRecordType => 'Record type';
 }

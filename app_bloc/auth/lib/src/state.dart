@@ -1,6 +1,5 @@
 part of 'bloc.dart';
 
-@immutable
 sealed class AuthState extends Equatable {
   const AuthState();
 
@@ -17,22 +16,29 @@ final class AuthLoading extends AuthState {
 }
 
 final class AuthSuccess extends AuthState {
-  final dynamic user;
-  final bool isNewUser;
-
-  const AuthSuccess(this.user, this.isNewUser);
+  const AuthSuccess(this.overview);
+  final BackendOverview overview;
 
   @override
-  List<Object?> get props => [user, isNewUser];
+  List<Object?> get props => [overview];
+}
+
+enum AuthError {
+  unauthorized,
+  invalid,
+  registrationDisabled,
+  rateLimited,
+  unavailable,
+  signOut,
 }
 
 final class AuthFailure extends AuthState {
-  final String message;
-
-  const AuthFailure(this.message);
+  const AuthFailure(this.reason, this.profile);
+  final AuthError reason;
+  final BackendProfile? profile;
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [reason, profile];
 }
 
 final class AuthSignedOut extends AuthState {

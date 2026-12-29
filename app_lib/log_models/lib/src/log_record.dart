@@ -71,13 +71,17 @@ class LogRecord extends Equatable {
         json['uri'] as String? ??
         json['url'] as String?;
   }
+
   String? get message =>
       json['msg'] as String? ??
       json['message'] as String? ??
       json['log'] as String? ??
       json['content'] as String?;
   bool get isHttp =>
-      request != null || response != null || method != null || statusCode != null;
+      request != null ||
+      response != null ||
+      method != null ||
+      statusCode != null;
   bool get isError =>
       (statusCode != null && statusCode! >= 400) ||
       recordType.toLowerCase() == 'error' ||

@@ -53,22 +53,25 @@ class LogListTile extends StatelessWidget {
           );
 
     // High contrast line number pill
-    final (Color linePillBg, Color linePillText, Color linePillBorder) =
-        isSelected
-            ? (colorScheme.primary, colorScheme.onPrimary, colorScheme.primary)
-            : effectiveIsError
-            ? (const Color(0xFFEF4444), Colors.white, const Color(0xFFDC2626))
-            : isDark
-            ? (
-                const Color(0xFF1E293B),
-                const Color(0xFFF1F5F9),
-                const Color(0xFF475569),
-              )
-            : (
-                const Color(0xFFF1F5F9),
-                const Color(0xFF1E293B),
-                const Color(0xFFCBD5E1),
-              );
+    final (
+      Color linePillBg,
+      Color linePillText,
+      Color linePillBorder,
+    ) = isSelected
+        ? (colorScheme.primary, colorScheme.onPrimary, colorScheme.primary)
+        : effectiveIsError
+        ? (const Color(0xFFEF4444), Colors.white, const Color(0xFFDC2626))
+        : isDark
+        ? (
+            const Color(0xFF1E293B),
+            const Color(0xFFF1F5F9),
+            const Color(0xFF475569),
+          )
+        : (
+            const Color(0xFFF1F5F9),
+            const Color(0xFF1E293B),
+            const Color(0xFFCBD5E1),
+          );
 
     // Text colors with WCAG AAA contrast
     final titleColor = isSelected
@@ -293,8 +296,8 @@ class LogListTile extends StatelessWidget {
       final statusText = status > 0 ? '$status' : 'OK';
       final idShort = record!.requestId.isNotEmpty
           ? (record!.requestId.length > 8
-              ? record!.requestId.substring(0, 8)
-              : record!.requestId)
+                ? record!.requestId.substring(0, 8)
+                : record!.requestId)
           : '';
       if (idShort.isNotEmpty) {
         return 'Response [$statusText] • req_$idShort';
@@ -343,72 +346,78 @@ class _MethodBadge extends StatelessWidget {
     final upper = method.toUpperCase();
 
     final (Color bg, Color text, Color border) = switch (upper) {
-      'GET' => isDark
-          ? (
-              const Color(0xFF064E3B),
-              const Color(0xFF6EE7B7),
-              const Color(0xFF047857),
-            )
-          : (
-              const Color(0xFFD1FAE5),
-              const Color(0xFF047857),
-              const Color(0xFFA7F3D0),
-            ),
-      'POST' => isDark
-          ? (
-              const Color(0xFF1E3A8A),
-              const Color(0xFF93C5FD),
-              const Color(0xFF1D4ED8),
-            )
-          : (
-              const Color(0xFFDBEAFE),
-              const Color(0xFF1D4ED8),
-              const Color(0xFFBFDBFE),
-            ),
-      'PUT' || 'PATCH' => isDark
-          ? (
-              const Color(0xFF78350F),
-              const Color(0xFFFCD34D),
-              const Color(0xFFB45309),
-            )
-          : (
-              const Color(0xFFFEF3C7),
-              const Color(0xFFB45309),
-              const Color(0xFFFDE68A),
-            ),
-      'DELETE' => isDark
-          ? (
-              const Color(0xFF7F1D1D),
-              const Color(0xFFFCA5A5),
-              const Color(0xFFB91C1C),
-            )
-          : (
-              const Color(0xFFFEE2E2),
-              const Color(0xFFB91C1C),
-              const Color(0xFFFECACA),
-            ),
-      'RESP' || 'RESPONSE' => isDark
-          ? (
-              const Color(0xFF4C1D95),
-              const Color(0xFFC4B5FD),
-              const Color(0xFF6D28D9),
-            )
-          : (
-              const Color(0xFFEDE9FE),
-              const Color(0xFF6D28D9),
-              const Color(0xFFDDD6FE),
-            ),
-      _ => isDark
-          ? (
-              const Color(0xFF1E293B),
-              const Color(0xFF94A3B8),
-              const Color(0xFF334155),
-            )
-          : (
-              const Color(0xFFF1F5F9),
-              const Color(0xFF475569),
-              const Color(0xFFCBD5E1),
-            ),
+      'GET' =>
+        isDark
+            ? (
+                const Color(0xFF064E3B),
+                const Color(0xFF6EE7B7),
+                const Color(0xFF047857),
+              )
+            : (
+                const Color(0xFFD1FAE5),
+                const Color(0xFF047857),
+                const Color(0xFFA7F3D0),
+              ),
+      'POST' =>
+        isDark
+            ? (
+                const Color(0xFF1E3A8A),
+                const Color(0xFF93C5FD),
+                const Color(0xFF1D4ED8),
+              )
+            : (
+                const Color(0xFFDBEAFE),
+                const Color(0xFF1D4ED8),
+                const Color(0xFFBFDBFE),
+              ),
+      'PUT' || 'PATCH' =>
+        isDark
+            ? (
+                const Color(0xFF78350F),
+                const Color(0xFFFCD34D),
+                const Color(0xFFB45309),
+              )
+            : (
+                const Color(0xFFFEF3C7),
+                const Color(0xFFB45309),
+                const Color(0xFFFDE68A),
+              ),
+      'DELETE' =>
+        isDark
+            ? (
+                const Color(0xFF7F1D1D),
+                const Color(0xFFFCA5A5),
+                const Color(0xFFB91C1C),
+              )
+            : (
+                const Color(0xFFFEE2E2),
+                const Color(0xFFB91C1C),
+                const Color(0xFFFECACA),
+              ),
+      'RESP' || 'RESPONSE' =>
+        isDark
+            ? (
+                const Color(0xFF4C1D95),
+                const Color(0xFFC4B5FD),
+                const Color(0xFF6D28D9),
+              )
+            : (
+                const Color(0xFFEDE9FE),
+                const Color(0xFF6D28D9),
+                const Color(0xFFDDD6FE),
+              ),
+      _ =>
+        isDark
+            ? (
+                const Color(0xFF1E293B),
+                const Color(0xFF94A3B8),
+                const Color(0xFF334155),
+              )
+            : (
+                const Color(0xFFF1F5F9),
+                const Color(0xFF475569),
+                const Color(0xFFCBD5E1),
+              ),
     };
 
     return Container(
@@ -447,50 +456,54 @@ class _StatusBadge extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final (Color bg, Color text, Color border) = switch (statusCode) {
-      >= 200 && < 300 => isDark
-          ? (
-              const Color(0xFF14532D),
-              const Color(0xFF4ADE80),
-              const Color(0xFF166534),
-            )
-          : (
-              const Color(0xFFDCFCE7),
-              const Color(0xFF15803D),
-              const Color(0xFF86EFAC),
-            ),
-      >= 300 && < 400 => isDark
-          ? (
-              const Color(0xFF0C4A6E),
-              const Color(0xFF38BDF8),
-              const Color(0xFF075985),
-            )
-          : (
-              const Color(0xFFE0F2FE),
-              const Color(0xFF0369A1),
-              const Color(0xFFBAE6FD),
-            ),
-      >= 400 && < 500 => isDark
-          ? (
-              const Color(0xFF7C2D12),
-              const Color(0xFFFB923C),
-              const Color(0xFF9A3412),
-            )
-          : (
-              const Color(0xFFFFEDD5),
-              const Color(0xFFC2410C),
-              const Color(0xFFFED7AA),
-            ),
-      _ => isDark
-          ? (
-              const Color(0xFF7F1D1D),
-              const Color(0xFFF87171),
-              const Color(0xFF991B1B),
-            )
-          : (
-              const Color(0xFFFEE2E2),
-              const Color(0xFFB91C1C),
-              const Color(0xFFFECACA),
-            ),
+      >= 200 && < 300 =>
+        isDark
+            ? (
+                const Color(0xFF14532D),
+                const Color(0xFF4ADE80),
+                const Color(0xFF166534),
+              )
+            : (
+                const Color(0xFFDCFCE7),
+                const Color(0xFF15803D),
+                const Color(0xFF86EFAC),
+              ),
+      >= 300 && < 400 =>
+        isDark
+            ? (
+                const Color(0xFF0C4A6E),
+                const Color(0xFF38BDF8),
+                const Color(0xFF075985),
+              )
+            : (
+                const Color(0xFFE0F2FE),
+                const Color(0xFF0369A1),
+                const Color(0xFFBAE6FD),
+              ),
+      >= 400 && < 500 =>
+        isDark
+            ? (
+                const Color(0xFF7C2D12),
+                const Color(0xFFFB923C),
+                const Color(0xFF9A3412),
+              )
+            : (
+                const Color(0xFFFFEDD5),
+                const Color(0xFFC2410C),
+                const Color(0xFFFED7AA),
+              ),
+      _ =>
+        isDark
+            ? (
+                const Color(0xFF7F1D1D),
+                const Color(0xFFF87171),
+                const Color(0xFF991B1B),
+              )
+            : (
+                const Color(0xFFFEE2E2),
+                const Color(0xFFB91C1C),
+                const Color(0xFFFECACA),
+              ),
     };
 
     return Container(
@@ -518,4 +531,3 @@ class _StatusBadge extends StatelessWidget {
     );
   }
 }
-

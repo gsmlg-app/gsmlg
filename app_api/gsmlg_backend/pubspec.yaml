@@ -1,0 +1,10 @@
+name: gsmlg_backend
+description: GSMLG mobile cloud service client with rotating device sessions.
+version: 1.0.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+
+dev_dependencies:
+  test: ^1.31.1

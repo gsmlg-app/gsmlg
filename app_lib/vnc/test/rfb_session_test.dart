@@ -203,7 +203,10 @@ void main() {
         expect(header.sublist(0, 4), equals([6, 0, 0, 0]));
         final length = ByteData.sublistView(header, 4, 8).getUint32(0);
         expect(length, 5);
-        expect(await pipe.serverReader.readBytes(length), latin1.encode('café!'));
+        expect(
+          await pipe.serverReader.readBytes(length),
+          latin1.encode('café!'),
+        );
       },
     );
 
@@ -307,22 +310,38 @@ void main() {
       expect((await readExtended()).$1, provide | text);
       expect(session.sendClientCutText('你' * 11), isFalse);
       expect(session.sendClientCutText('café'), isTrue);
-      expect(await pipe.serverReader.readBytes(8), [6, 0, 0, 0, 0, 0, 0, 4]);
-      expect(await pipe.serverReader.readBytes(4), latin1.encode('café'));
+      final (action, body) = await readExtended();
+      expect(action, provide | text);
+      expect(zlib.decode(body), [0, 0, 0, 6, ...utf8.encode('café\x00')]);
+
+      // The 32-byte limit includes the UTF-8 terminator. Without Notify,
+      // longer text can only be sent if it fits the legacy Latin-1 format.
+      expect(session.sendClientCutText('a${'é' * 15}'), isTrue);
+      expect((await readExtended()).$1, provide | text);
+      final fallback = 'é' * 16;
+      expect(session.sendClientCutText(fallback), isTrue);
+      expect(await pipe.serverReader.readBytes(8), [6, 0, 0, 0, 0, 0, 0, 16]);
+      expect(await pipe.serverReader.readBytes(16), latin1.encode(fallback));
       pipe.serverSend([2]);
       await loop;
     });
 
     test('bounds inflated data before decoding', () async {
-      final failure = expectLater(session.runMessageLoop(), throwsA(
-        isA<VncProtocolException>().having(
-          (error) => error.message,
-          'message',
-          contains('decompressed size limit'),
+      final failure = expectLater(
+        session.runMessageLoop(),
+        throwsA(
+          isA<VncProtocolException>().having(
+            (error) => error.message,
+            'message',
+            contains('decompressed size limit'),
+          ),
         ),
-      ));
+      );
       await pipe.serverReader.readBytes(10);
-      sendExtended(provide | text, encode('a' * (RfbSession.maxCutTextLength + 1)));
+      sendExtended(
+        provide | text,
+        encode('a' * (RfbSession.maxCutTextLength + 1)),
+      );
       await failure;
     });
   });

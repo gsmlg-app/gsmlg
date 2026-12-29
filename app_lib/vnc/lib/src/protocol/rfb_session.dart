@@ -81,6 +81,7 @@ class RfbSession {
     _genericScrollRemainderX = 0;
     _genericScrollRemainderY = 0;
   }
+
   int _framebufferUpdateCount = 0;
   int _lastYieldDecoderWorkUs = 0;
 

@@ -343,16 +343,15 @@ class ShellSession {
         Stream<List<int>> stream,
         String channel,
       ) {
-        if (persist == null) {
-          return stream.listen(_appendBytes, onError: _onError);
-        }
         final done = Completer<void>();
         streamsDone.add(done.future);
-        final logged = stream.asyncMap((bytes) async {
-          await persist(channel, bytes);
-          return bytes;
-        });
-        return logged.listen(
+        final output = persist == null
+            ? stream
+            : stream.asyncMap((bytes) async {
+                await persist(channel, bytes);
+                return bytes;
+              });
+        return output.listen(
           _appendBytes,
           onError: _onError,
           onDone: done.complete,
@@ -364,15 +363,16 @@ class ShellSession {
       proc.exitCode
           .then((code) async {
             _processExited = true;
+            // Process.exitCode can arrive before either pipe delivers data.
+            // A descendant can also keep a pipe open after the parent exits.
+            await Future.any([
+              Future.wait(streamsDone),
+              _outputDetached.future,
+            ]);
             _timeoutTimer?.cancel();
-            if (streamsDone.isNotEmpty) {
-              await Future.any([
-                Future.wait(streamsDone),
-                _outputDetached.future,
-              ]);
-            }
+            if (_exitCompleter.isCompleted) return;
             _exitCode = code;
-            if (!_exitCompleter.isCompleted) _exitCompleter.complete(code);
+            _exitCompleter.complete(code);
             _notifyWaiters();
             await _runCloseHook();
           })
@@ -586,9 +586,11 @@ class ShellSession {
 
     if (proc != null) {
       // Best-effort termination of child processes spawned by this process.
-      await _terminateProcessTree(proc.pid, forceKill: forceKill);
+      if (!_processExited) {
+        await _terminateProcessTree(proc.pid, forceKill: forceKill);
+      }
       try {
-        proc.kill(processSignal);
+        if (!_processExited) proc.kill(processSignal);
         terminated = true;
       } catch (_) {
         try {
@@ -614,6 +616,8 @@ class ShellSession {
       _exitCode = -1;
       _exitCompleter.complete(-1);
     }
+    // Cancelled subscriptions never deliver onDone.
+    if (!_outputDetached.isCompleted) _outputDetached.complete();
     _notifyWaiters();
 
     return terminated;

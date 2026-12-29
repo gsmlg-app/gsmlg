@@ -1878,6 +1878,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         return 'Remote LLM is not configured';
       }
       if (!await _remoteRepository.isReady(config)) {
+        if (config.backendAccountId != null) {
+          return 'Check your GSMLG Backend connection and sign in with the selected account.';
+        }
         return 'The selected remote LLM account is missing an API key.';
       }
       return null;

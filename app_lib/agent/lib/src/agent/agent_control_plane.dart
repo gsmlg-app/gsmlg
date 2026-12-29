@@ -42,10 +42,12 @@ class AgentControlPlane {
     SendPort? logIngest,
     Stream<SendPort?>? logIngestChanges,
     List<String> Function()? mcpProfiles,
+    Future<String> Function(String, String)? backendToken,
   }) {
     final secrets = VaultSecretReader(vault);
     services = AgentServicesServer(
       journal: journal,
+      backendToken: backendToken,
       secrets: secrets,
       data: DatabaseToolDataSource(database),
       workspaces: workspaces,

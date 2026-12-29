@@ -37,6 +37,23 @@ void main() {
       expect(await firstState, isA<WhoisLoading>());
     });
 
+    blocTest<WhoisBloc, WhoisState>(
+      'cloud lookup returns the chosen server data and records history',
+      build: () =>
+          WhoisBloc(database, cloudLookup: (query) async => ['cloud $query']),
+      act: (bloc) => bloc.add(const WhoisLookup('example.com')),
+      expect: () => [
+        const WhoisLoading(),
+        const WhoisLoaded('example.com', ['cloud example.com']),
+      ],
+      verify: (bloc) async {
+        final entry =
+            await database.select(database.whoisHistoryTable).getSingle();
+        expect(entry.query, 'example.com');
+        expect(entry.result, ['cloud example.com']);
+      },
+    );
+
     group('WhoisState', () {
       test('WhoisInitial props are empty', () {
         const state = WhoisInitial();

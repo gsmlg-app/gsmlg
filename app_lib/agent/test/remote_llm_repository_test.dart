@@ -13,6 +13,102 @@ import 'package:test/test.dart';
 
 void main() {
   group('RemoteLlmRepository', () {
+    final managed = ModelConfig.gsmlgBackend(
+      apiBaseUrl: 'https://backend.example.org/api/v1',
+      accountId: 'alice',
+      model: 'remote-chat',
+    );
+
+    test(
+      'managed chat uses a fresh scoped token and refuses redirects',
+      () async {
+        var requests = 0;
+        final repository = RemoteLlmRepository(
+          vault: _MemoryVaultRepository(),
+          backendToken: (url, owner) async {
+            expect(url, managed.remoteBaseUrl);
+            expect(owner, 'alice');
+            return 'gsa_${++requests}';
+          },
+          client: MockClient((request) async {
+            expect(request.url.path, '/api/v1/chat/completions');
+            expect(request.headers['Authorization'], 'Bearer gsa_$requests');
+            expect(request.headers['Accept'], 'text/event-stream');
+            expect(request.followRedirects, isFalse);
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            expect(body['stream'], isTrue);
+            expect(body['stream_options'], {'include_usage': true});
+            return http.Response(
+              'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n'
+              'data: {"choices":[],"usage":{"total_tokens":5}}\n\n'
+              'data: [DONE]\n\n',
+              200,
+              headers: {'content-type': 'text/event-stream'},
+            );
+          }),
+        );
+        expect(managed.isRemoteConfigured, isTrue);
+        expect(managed.remoteUsesDummyToken, isFalse);
+        for (var i = 0; i < 2; i++) {
+          expect(
+            await repository.generateResponse([], managed).toList(),
+            const [ChatTextChunk('ok')],
+          );
+        }
+        expect(requests, 2);
+        await expectLater(
+          repository
+              .generateResponse(
+                [],
+                managed.copyWith(
+                  remoteAuthType: RemoteAuthType.customHeader,
+                  remoteAuthHeaderName: 'X-Token',
+                ),
+              )
+              .toList(),
+          throwsA(isA<RemoteLlmException>()),
+        );
+        expect(requests, 2);
+      },
+    );
+
+    test(
+      'managed stream fails on server errors and missing terminal frames',
+      () async {
+        for (final body in [
+          'data: {"error":{"message":"failed"}}\n\ndata: [DONE]\n\n',
+          'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n',
+        ]) {
+          final repository = RemoteLlmRepository(
+            vault: _MemoryVaultRepository(),
+            backendToken: (url, owner) async => 'gsa_temporary',
+            client: MockClient((request) async => http.Response(body, 200)),
+          );
+          await expectLater(
+            repository.generateResponse([], managed).toList(),
+            throwsA(isA<RemoteLlmException>()),
+          );
+        }
+      },
+    );
+
+    test('managed tool requests wait for a terminal frame', () async {
+      const partial =
+          'data: {"choices":[{"delta":{"tool_calls":['
+          '{"index":0,"id":"call_1","type":"function","function":'
+          '{"name":"lookup","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}\n\n';
+      final repository = RemoteLlmRepository(
+        vault: _MemoryVaultRepository(),
+        backendToken: (url, owner) async => 'gsa_temporary',
+        client: MockClient((request) async => http.Response(partial, 200)),
+      );
+      // An early tool chunk would fail this first-event assertion.
+      await expectLater(
+        repository.generateResponse([], managed),
+        emitsError(isA<RemoteLlmException>()),
+      );
+    });
+
     test('uses Responses API for OpenAI requests', () async {
       Uri? uri;
       Map<String, dynamic>? body;

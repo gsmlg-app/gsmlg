@@ -226,8 +226,10 @@ class SshTunnelVncTransport implements VncTransport {
 
       final authFuture = client.authenticated;
       // Keep the network timeout while allowing time to inspect the host key.
-      await Future.any([authFuture, verificationStarted.future])
-          .timeout(remainingTimeout());
+      await Future.any([
+        authFuture,
+        verificationStarted.future,
+      ]).timeout(remainingTimeout());
       await Future.any([authFuture, verificationFinished.future]);
       final failure = verificationFailure;
       if (failure != null) throw failure;
@@ -255,11 +257,12 @@ class SshTunnelVncTransport implements VncTransport {
         client: client,
         socket: socket,
       );
-      throw verificationFailure ?? VncSshTunnelException(
-        'Failed to establish SSH tunnel via ${tunnel.host}:${tunnel.port} '
-        'to $remoteHost:$remotePort',
-        e,
-      );
+      throw verificationFailure ??
+          VncSshTunnelException(
+            'Failed to establish SSH tunnel via ${tunnel.host}:${tunnel.port} '
+            'to $remoteHost:$remotePort',
+            e,
+          );
     }
   }
 
