@@ -203,7 +203,10 @@ void main() {
         expect(header.sublist(0, 4), equals([6, 0, 0, 0]));
         final length = ByteData.sublistView(header, 4, 8).getUint32(0);
         expect(length, 5);
-        expect(await pipe.serverReader.readBytes(length), latin1.encode('café!'));
+        expect(
+          await pipe.serverReader.readBytes(length),
+          latin1.encode('café!'),
+        );
       },
     );
 
@@ -314,15 +317,21 @@ void main() {
     });
 
     test('bounds inflated data before decoding', () async {
-      final failure = expectLater(session.runMessageLoop(), throwsA(
-        isA<VncProtocolException>().having(
-          (error) => error.message,
-          'message',
-          contains('decompressed size limit'),
+      final failure = expectLater(
+        session.runMessageLoop(),
+        throwsA(
+          isA<VncProtocolException>().having(
+            (error) => error.message,
+            'message',
+            contains('decompressed size limit'),
+          ),
         ),
-      ));
+      );
       await pipe.serverReader.readBytes(10);
-      sendExtended(provide | text, encode('a' * (RfbSession.maxCutTextLength + 1)));
+      sendExtended(
+        provide | text,
+        encode('a' * (RfbSession.maxCutTextLength + 1)),
+      );
       await failure;
     });
   });

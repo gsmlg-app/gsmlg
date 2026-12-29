@@ -347,7 +347,7 @@ melos:
 
     analyze:flutter:
       exec:
-        command: flutter analyze --fatal-warnings
+        command: dart "$MELOS_ROOT_PATH/tools/analyze_flutter.dart"
         concurrency: 1
         orderDependents: true
       packageFilters:

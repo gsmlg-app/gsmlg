@@ -193,13 +193,20 @@ void main() {
           .where((event) => event is VncErrorEvent)
           .cast<VncErrorEvent>()
           .first;
-      await client.connect(const VncConnectionConfig(
-        host: '127.0.0.1',
-        sshTunnel: VncSshTunnelConfig(host: '127.0.0.1', username: 'test'),
-      ));
-      expect((await error).error, isA<VncSshTunnelException>().having(
-        (error) => error.message, 'message', contains('host key verification'),
-      ));
+      await client.connect(
+        const VncConnectionConfig(
+          host: '127.0.0.1',
+          sshTunnel: VncSshTunnelConfig(host: '127.0.0.1', username: 'test'),
+        ),
+      );
+      expect(
+        (await error).error,
+        isA<VncSshTunnelException>().having(
+          (error) => error.message,
+          'message',
+          contains('host key verification'),
+        ),
+      );
     });
 
     test(

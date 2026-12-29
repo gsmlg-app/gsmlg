@@ -236,9 +236,11 @@ class VncIsolateClient implements VncSessionClient {
     _emit(const VncConnectingEvent());
     if (config.sshTunnel != null && verifySshHostKey == null) {
       _terminalEventEmitted = true;
-      _emit(const VncErrorEvent(
-        VncSshTunnelException('SSH tunnel requires host key verification'),
-      ));
+      _emit(
+        const VncErrorEvent(
+          VncSshTunnelException('SSH tunnel requires host key verification'),
+        ),
+      );
       return;
     }
 
@@ -402,10 +404,12 @@ class VncIsolateClient implements VncSessionClient {
 
     switch (type) {
       case 'verifySshHostKey':
-        unawaited(_handleSshHostKey(
-          message['keyType'] as String,
-          message['fingerprint'] as Uint8List,
-        ));
+        unawaited(
+          _handleSshHostKey(
+            message['keyType'] as String,
+            message['fingerprint'] as Uint8List,
+          ),
+        );
       case 'authRequired':
         _emit(
           VncAuthRequiredEvent(
@@ -501,7 +505,9 @@ class VncIsolateClient implements VncSessionClient {
       case 'clipboard':
         _emit(VncClipboardEvent(message['text'] as String));
       case 'clipboardSendResult':
-        _emit(VncClipboardSendResultEvent(accepted: message['accepted'] as bool));
+        _emit(
+          VncClipboardSendResultEvent(accepted: message['accepted'] as bool),
+        );
       case 'error':
         if (!_terminalEventEmitted) {
           _terminalEventEmitted = true;
@@ -936,6 +942,7 @@ Future<void> _vncWorkerEntryPoint(Map<String, Object?> startMessage) async {
     pendingSshHostKey?.complete(false);
     pendingSshHostKey = null;
   }
+
   VncTransport? transport;
   BufferedByteReader? reader;
   RfbSession? session;
