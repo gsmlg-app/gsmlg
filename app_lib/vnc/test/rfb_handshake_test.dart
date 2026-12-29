@@ -184,6 +184,7 @@ void main() {
       expect(RfbEncoding.lastRect, -224);
       expect(RfbEncoding.cursor, -239);
       expect(RfbEncoding.extendedDesktopSize, -308);
+      expect(RfbEncoding.extendedClipboard, -1063131698);
       expect(RfbEncoding.defaultEncodings, [
         RfbEncoding.zrle,
         RfbEncoding.copyRect,
@@ -193,6 +194,7 @@ void main() {
         RfbEncoding.extendedDesktopSize,
         RfbEncoding.cursor,
         RfbEncoding.lastRect,
+        RfbEncoding.extendedClipboard,
       ]);
 
       expect(RfbSecurityType.invalid, 0);
